@@ -145,37 +145,6 @@ plt.pyplot.title(f"Estimated number of clusters: {num_clusters}")
 plt.pyplot.show()
 
 
-#%% CLUSTER CENTROIDS
-from shapely.geometry import MultiPoint
-
-# grouping stay points by cluster
-grouped = sftdf.groupby('cluster')
-
-c_centroids = [] # empty list
-
-# Iterate over the grouped object (cluster)
-for key, group in grouped:
-
-    print('Cluster number:', key)
-    print('Number of points in cluster:', len(group), "\n")
-    
-    # find centroid of cluster
-    c_array = np.stack([group.lng, group.lat], axis=1)
-    # c_array = np.stack([grouped.lng, grouped.lat], axis=1)
-    print(c_array)
-    c_centroid = (MultiPoint(c_array).centroid.x, MultiPoint(c_array).centroid.y)
-    print('centroid of cluster:', c_centroid)
-    
-    c_centroids.append((key , c_centroid)) # save centroid and cluster number to list
-    
-# list to df
-c_centroids_df = pd.DataFrame(c_centroids, columns=['cluster', 'centroid'])
-c_centroids_df
-# joining centroids to trajectories
-trajectory_clusters = sftdf.merge(c_centroids_df, on='cluster', how='left')
-trajectory_clusters.head()
-
-
 
 #%% saving data
 os.getcwd()
@@ -249,40 +218,16 @@ get_cluster(sftdf_t_a, 0.1, 5)
 sftdf_t_a.head()
 
 
-#%% split df by uid
-# based on Psiodom Sep 25, 2017
-# https://stackoverflow.com/questions/46411031/create-subsets-in-a-loop-according-to-a-column-values-in-pandas-dataframe
-
-for i in sftdf_t_i.uid.unique():
-    print('user id:', i)
-    sftdf_s = sftdf_t_i.loc[sftdf_t_i.uid == i] # subset dataframe for unique user id
-    print(sftdf_s)
-
-
-
-#%% split df by uid
-# based on Psiodom Sep 25, 2017
-# https://stackoverflow.com/questions/46411031/create-subsets-in-a-loop-according-to-a-column-values-in-pandas-dataframe
-
-for i in sftdf_t_i.uid.unique():
-    print('user id:', i)
-    sftdf_s = sftdf_t_i.loc[sftdf_t_i.uid == i] # subset dataframe for unique user id
-    # print(sftdf_s)
-
-    # get clusters
-    get_cluster(sftdf_s, 0.1, 5) # sftdf_s now has column for cluster information
-    #print(type(sftdf_s)) # <class 'skmob.core.trajectorydataframe.TrajDataFrame'>
-    print(sftdf_s)
-
     
 #%% split df by uid
+# based on Psiodom Sep 25, 2017
+# https://stackoverflow.com/questions/46411031/create-subsets-in-a-loop-according-to-a-column-values-in-pandas-dataframe
+
 #sftdf_t_i.columns.values
 csftdf = pd.DataFrame(columns = ['nzl', 'uid', 'lat', 'lng', 'unix_timestamp', 'geom',
        'datetime_unix', 'datetime', 'tid', 'datetime_nz_dt', 'week',
        'week_str', 'weeklyactivity_id', 'geometry', 'leaving_datetime', 'cluster']) # empty df
 
-# based on Psiodom Sep 25, 2017
-# https://stackoverflow.com/questions/46411031/create-subsets-in-a-loop-according-to-a-column-values-in-pandas-dataframe
 
 for i in sftdf_t_i.uid.unique():
     print('user id:', i)
@@ -296,10 +241,13 @@ for i in sftdf_t_i.uid.unique():
 
     csftdf = pd.concat([csftdf,sftdf_s]) # append subdf to df
 
-
-
 #%%
-csftdf
+#print(csftdf) 
+# cluster id will not be unique in full dataset
+print(csftdf.cluster.unique())
+# create unique cluster id per uid
+csftdf['cluster_id'] = csftdf['cluster'].astype(str) + '_' + csftdf['uid']
+print(csftdf.cluster_id.unique())
 
 
 #%%
@@ -311,3 +259,34 @@ csftdf
 
 #user id: ffd4308b4f0dadffe698a2b7597230ad6c8544b4
 #user id: fa9df86b33e585183ba30de8e247bd9fcd549aca
+
+
+#%% CLUSTER CENTROIDS
+#from shapely.geometry import MultiPoint
+
+# grouping stay points by cluster
+#grouped = csftdf.groupby('cluster_id')
+
+#c_centroids = [] # empty list
+
+# Iterate over the grouped object (cluster)
+#for key, group in grouped:
+
+#    print('Cluster number:', key)
+#    print('Number of points in cluster:', len(group), "\n")
+    
+    # find centroid of cluster
+#    c_array = np.stack([group.lng, group.lat], axis=1)
+    # c_array = np.stack([grouped.lng, grouped.lat], axis=1)
+#    print(c_array)
+#    c_centroid = (MultiPoint(c_array).centroid.x, MultiPoint(c_array).centroid.y)
+#    print('centroid of cluster:', c_centroid)
+    
+#    c_centroids.append((key , c_centroid)) # save centroid and cluster number to list
+    
+# list to df
+#c_centroids_df = pd.DataFrame(c_centroids, columns=['cluster_id', 'centroid'])
+#c_centroids_df
+# joining centroids to trajectories
+#trajectory_clusters = sftdf.merge(c_centroids_df, on='cluster_id', how='left')
+#trajectory_clusters.head()
