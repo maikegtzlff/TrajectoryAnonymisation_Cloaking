@@ -68,99 +68,6 @@ len(sftdf.index)
 #sftdf.plot_stops(max_users=250, map_f=m)
 
 
-#%% CLUSTERING (maximum radius 100m, minimum points 5)
-
-# https://anitagraser.com/2020/01/12/movement-data-in-gis-27-extracting-trip-origin-clusters-from-movingpandas-trajectories/
-# https://scikit-learn.org/stable/auto_examples/cluster/plot_dbscan.html#sphx-glr-auto-examples-cluster-plot-dbscan-py
-
-from sklearn.cluster import DBSCAN
-from geopy.distance import great_circle
-from shapely.geometry import MultiPoint
- 
-matrix = sftdf[["lat", "lng"]].to_numpy()
-
-kms_per_radian = 6371.0088
-epsilon = 0.1 / kms_per_radian
- 
-db = DBSCAN(eps=epsilon, min_samples=5, algorithm='ball_tree', metric='haversine').fit(np.radians(matrix))
-
-cluster_labels = db.labels_
-num_clusters = len(set(cluster_labels))
-n_noise_ = list(cluster_labels).count(-1)
-clusters_DBSCAN = pd.Series([matrix[cluster_labels == n] for n in range(num_clusters)])
-print('Number of clusters: {}'.format(num_clusters))
-print("Estimated number of noise points: %d" % n_noise_)
-
-# adding cluster labels
-sftdf['cluster'] = cluster_labels
-sftdf.head() # -1 = noise
-
-
-#%% plot trajectory points
-plt.pyplot.scatter(sftdf['lng'], sftdf['lat'])
-plt.pyplot.title("Stay points")
-plt.pyplot.show()
-
-#%% plot clustering results
-# https://scikit-learn.org/stable/auto_examples/cluster/plot_dbscan.html#sphx-glr-auto-examples-cluster-plot-dbscan-py
-c = np.stack([sftdf.lng, sftdf.lat], axis=1)
-# c = np.stack([sftdf.geometry.x, sftdf.geometry.y], axis=1)
-c
-
-unique_labels = set(cluster_labels)
-core_samples_mask = np.zeros_like(cluster_labels, dtype=bool)
-core_samples_mask[db.core_sample_indices_] = True
-
-colors = [plt.cm.Spectral(each) for each in np.linspace(0, 1, len(unique_labels))]
-for k, col in zip(unique_labels, colors):
-    if k == -1:
-        # Black used for noise.
-        col = [0, 0, 0, 1]
-
-    class_member_mask = cluster_labels == k
-    
-    xy = c[class_member_mask & core_samples_mask]
-    plt.pyplot.plot(
-        xy[:, 0],
-        xy[:, 1],
-        "o",
-        markerfacecolor=tuple(col),
-        markeredgecolor= None,
-        markersize=14,
-        alpha=0.3
-    )
-    
-    xy = c[class_member_mask & ~core_samples_mask]
-    plt.pyplot.plot(
-        xy[:, 0],
-        xy[:, 1],
-        "o",
-        markerfacecolor=tuple(col),
-        markeredgecolor= "k",
-        markersize=6,
-        alpha=0.3
-    ) 
-
-plt.pyplot.title(f"Estimated number of clusters: {num_clusters}")
-plt.pyplot.show()
-
-
-
-#%% saving data
-os.getcwd()
-trajectory_clusters_nogeom = trajectory_clusters.drop(columns='geometry') # remove geometry column to save as geojson
-skmob.io.file.write(trajectory_clusters_nogeom,"Output/Clustering/trajectory_clusters.geojson")
-
-
-
-
-
-
-
-
-
-
-
 
 #%% CLUSTERING per user (maximum radius 100m, minimum points 5)
 
@@ -184,6 +91,11 @@ skmob.io.file.write(trajectory_clusters_nogeom,"Output/Clustering/trajectory_clu
 # https://anitagraser.com/2020/01/12/movement-data-in-gis-27-extracting-trip-origin-clusters-from-movingpandas-trajectories/
 # https://scikit-learn.org/stable/auto_examples/cluster/plot_dbscan.html#sphx-glr-auto-examples-cluster-plot-dbscan-py
 
+import numpy as np
+from sklearn.cluster import DBSCAN
+from geopy.distance import great_circle
+from shapely.geometry import MultiPoint
+
 def get_cluster(gdf, radius, min_points):
     matrix = gdf[["lat", "lng"]].to_numpy()
 
@@ -203,35 +115,20 @@ def get_cluster(gdf, radius, min_points):
 
 
 
-#%%
-sftdf_t_a = sftdf
-sftdf_t_i = sftdf
-
-sftdf_t_i.head()
-
-#%% testing whether function works
-import numpy as np
-from sklearn.cluster import DBSCAN
-from geopy.distance import great_circle
-from shapely.geometry import MultiPoint
-get_cluster(sftdf_t_a, 0.1, 5)
-sftdf_t_a.head()
-
-
     
 #%% split df by uid
 # based on Psiodom Sep 25, 2017
 # https://stackoverflow.com/questions/46411031/create-subsets-in-a-loop-according-to-a-column-values-in-pandas-dataframe
 
-#sftdf_t_i.columns.values
+#sftdf.columns.values
 csftdf = pd.DataFrame(columns = ['nzl', 'uid', 'lat', 'lng', 'unix_timestamp', 'geom',
        'datetime_unix', 'datetime', 'tid', 'datetime_nz_dt', 'week',
        'week_str', 'weeklyactivity_id', 'geometry', 'leaving_datetime', 'cluster']) # empty df
 
 
-for i in sftdf_t_i.uid.unique():
+for i in sftdf.uid.unique():
     print('user id:', i)
-    sftdf_s = sftdf_t_i.loc[sftdf_t_i.uid == i] # subset dataframe for unique user id
+    sftdf_s = sftdf.loc[sftdf.uid == i] # subset dataframe for unique user id
     # print(sftdf_s)
 
     # get clusters
@@ -274,12 +171,12 @@ for key, group in grouped:
 
     print('Cluster number:', key)
     print('Number of points in cluster:', len(group), "\n")
+    print(type(group))
     
     # find centroid of cluster
+    # c_centroid = shapely.geometry.MultiPoint(gdf.geometry).centroid.xy # runs much longer
     c_array = np.stack([group.lng, group.lat], axis=1)
-#    c_array = np.stack([grouped.lng, grouped.lat], axis=1)
-    # ValueError: setting an array element with a sequence. The requested array has an inhomogeneous shape after 2 dimensions. The detected shape was (554, 2) + inhomogeneous part.
-    print(c_array)
+    print(c_array) # array of xy of cluster points
     c_centroid = (MultiPoint(c_array).centroid.x, MultiPoint(c_array).centroid.y)
     print('centroid of cluster:', c_centroid)
     
@@ -292,3 +189,14 @@ c_centroids_df
 trajectory_clusters = csftdf.merge(c_centroids_df, on='cluster_id', how='left')
 trajectory_clusters.head()
 
+
+
+#%% saving data
+print(os.getcwd())
+trajectory_clusters_nogeom = trajectory_clusters.drop(columns='geometry') # remove geometry column to save as geojson
+trajectory_clusters_nogeom['datetime'] = csftdf['datetime'].astype(str)
+trajectory_clusters_nogeom['leaving_datetime'] = csftdf['leaving_datetime'].astype(str)
+skmob.io.file.write(trajectory_clusters_nogeom,"Output/Clustering/trajectory_clusters.geojson")
+
+# %%
+trajectory_clusters_nogeom.dtypes
