@@ -262,31 +262,33 @@ print(csftdf.cluster_id.unique())
 
 
 #%% CLUSTER CENTROIDS
-#from shapely.geometry import MultiPoint
+from shapely.geometry import MultiPoint
 
 # grouping stay points by cluster
-#grouped = csftdf.groupby('cluster_id')
+grouped = csftdf.groupby('cluster_id')
 
-#c_centroids = [] # empty list
+c_centroids = [] # empty list
 
 # Iterate over the grouped object (cluster)
-#for key, group in grouped:
+for key, group in grouped:
 
-#    print('Cluster number:', key)
-#    print('Number of points in cluster:', len(group), "\n")
+    print('Cluster number:', key)
+    print('Number of points in cluster:', len(group), "\n")
     
     # find centroid of cluster
-#    c_array = np.stack([group.lng, group.lat], axis=1)
-    # c_array = np.stack([grouped.lng, grouped.lat], axis=1)
-#    print(c_array)
-#    c_centroid = (MultiPoint(c_array).centroid.x, MultiPoint(c_array).centroid.y)
-#    print('centroid of cluster:', c_centroid)
+    c_array = np.stack([group.lng, group.lat], axis=1)
+#    c_array = np.stack([grouped.lng, grouped.lat], axis=1)
+    # ValueError: setting an array element with a sequence. The requested array has an inhomogeneous shape after 2 dimensions. The detected shape was (554, 2) + inhomogeneous part.
+    print(c_array)
+    c_centroid = (MultiPoint(c_array).centroid.x, MultiPoint(c_array).centroid.y)
+    print('centroid of cluster:', c_centroid)
     
-#    c_centroids.append((key , c_centroid)) # save centroid and cluster number to list
+    c_centroids.append((key , c_centroid)) # save centroid and cluster number to list
     
 # list to df
-#c_centroids_df = pd.DataFrame(c_centroids, columns=['cluster_id', 'centroid'])
-#c_centroids_df
+c_centroids_df = pd.DataFrame(c_centroids, columns=['cluster_id', 'centroid'])
+c_centroids_df
 # joining centroids to trajectories
-#trajectory_clusters = sftdf.merge(c_centroids_df, on='cluster_id', how='left')
-#trajectory_clusters.head()
+trajectory_clusters = csftdf.merge(c_centroids_df, on='cluster_id', how='left')
+trajectory_clusters.head()
+
