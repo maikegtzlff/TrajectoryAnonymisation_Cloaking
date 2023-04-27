@@ -30,12 +30,12 @@ gdf.plot()
 #%% preprocessing: stop detection in skmob
 ## create trajectories (TrajDaTaFrame in Scikit)
 import skmob
-tdf = skmob.TrajDataFrame(gdf, latitude='latitude', longitude = 'longitude', datetime='datetime_nz', user_id='hashed_id', trajectory_id='trajectory_id') 
+#tdf = skmob.TrajDataFrame(gdf, latitude='latitude', longitude = 'longitude', datetime='datetime_nz', user_id='hashed_id', trajectory_id='trajectory_id', crs={'init':'epsg:4167'}) 
+tdf = skmob.TrajDataFrame(gdf, latitude='latitude', longitude = 'longitude', datetime='unix_timestamp', user_id='hashed_id', trajectory_id='trajectory_id', timestamp=True, crs={'init':'epsg:4167'}) 
 
 print('number of users: ', len(tdf.uid.unique()))
 print('number of trajectories: ', len(tdf.tid.unique()))
 
-tdf.head()
 
 ## noise filtering
 
@@ -67,9 +67,12 @@ len(sftdf.index)
 #m = sftdf.plot_trajectory(max_users=250, start_end_markers=False)
 #sftdf.plot_stops(max_users=250, map_f=m)
 
+
 #%% export as csv
 sftdf = pd.DataFrame(sftdf)
 sftdf.to_csv('Output/Clustering/StopDetection/trajectory_stops_A_20_28_04.csv')  
+##### CHANGING TIME ZONE TO AUCKLAND IN R #####
+
 
 #%% CLUSTERING per user (maximum radius 100m, minimum points 5)
 
@@ -117,19 +120,22 @@ def get_cluster(gdf, radius, min_points):
 
 
 
-#%% load data
-# sftdf =  pd.read_csv('Output/Clustering/StopDetection/trajectory_stops_A_20_28_04.csv')
-sftdf = gpd.GeoDataFrame(sftdf, crs='epsg:4167') # convert df to gdf  
+#%% load data with correct time zone
+sftdf =  pd.read_csv('Output/Clustering/StopDetection/trajectory_stops_tz_A_20_28_04.csv')
+#sftdf = gpd.GeoDataFrame(sftdf, crs='epsg:4167') # convert df to gdf
+sftdf = sftdf.drop(columns=['X'])
 
+sftdf.columns.values
 
 #%% split df by uid
 # based on Psiodom Sep 25, 2017
 # https://stackoverflow.com/questions/46411031/create-subsets-in-a-loop-according-to-a-column-values-in-pandas-dataframe
 
-#sftdf.columns.values
+
 csftdf = pd.DataFrame(columns = ['nzl', 'uid', 'lat', 'lng', 'unix_timestamp', 'geom',
        'datetime_unix', 'datetime', 'tid', 'datetime_nz_dt', 'week',
-       'week_str', 'weeklyactivity_id', 'geometry', 'leaving_datetime', 'cluster']) # empty df
+       'week_str', 'weeklyactivity_id', 'geometry', 'leaving_datetime',
+       'datetime_sftdf_nz', 'leaving_datetime_sftdf_nz']) # empty df
 
 
 for i in sftdf.uid.unique():
@@ -144,24 +150,9 @@ for i in sftdf.uid.unique():
 
     csftdf = pd.concat([csftdf,sftdf_s]) # append subdf to df
 
-#%%
-#print(csftdf) 
-# cluster id will not be unique in full dataset
-print(csftdf.cluster.unique())
-# create unique cluster id per uid
+# cluster id will not be unique in full dataset: # create unique cluster id per uid
 csftdf['cluster_id'] = csftdf['cluster'].astype(str) + '_' + csftdf['uid']
-print(csftdf.cluster_id.unique())
 
-
-#%%
-#See the caveats in the documentation: https://pandas.pydata.org/pandas-docs/stable/user_guide/indexing.html#returning-a-view-versus-a-copy
-#  gdf['cluster'] = cluster_labels
-#<ipython-input-4-9b96f8f3c6e2>:21: SettingWithCopyWarning: 
-#A value is trying to be set on a copy of a slice from a DataFrame.
-#Try using .loc[row_indexer,col_indexer] = value instead
-
-#user id: ffd4308b4f0dadffe698a2b7597230ad6c8544b4
-#user id: fa9df86b33e585183ba30de8e247bd9fcd549aca
 
 
 #%% CLUSTER CENTROIDS
@@ -201,3 +192,11 @@ trajectory_clusters.head()
 print(os.getcwd())
 trajectory_clusters.to_csv('Output/Clustering/trajectory_clusters_A_20_28_04.csv')  
 
+
+
+
+
+
+#%% RANKING SIGNIFICANCE OF CLUSTERS
+#%% load data
+# trajectory_clusters =  pd.read_csv('Output/Clustering/trajectory_clusters_A_20_28_04.csv.csv')
