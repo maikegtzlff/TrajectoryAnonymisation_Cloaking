@@ -10,8 +10,10 @@ os.getcwd()
 
 # %% load data
 df = pd.read_csv('raw_data/top250users/A_20_28_04_top250.csv') #, parse_dates=['datetime_nz'])
-df = df.rename(columns={'datetime': 'datetime_unix'})
+#df = df.rename(columns={'datetime': 'datetime_unix'})
 df.head()
+
+
 
 #%% creating trajectory ids
 # remove hours from datetime, stroing dates as string, removing "-" from dates
@@ -87,4 +89,6 @@ print('number of users in filtered df by week: ', df_filtered['weeklyactivity_id
 df_filtered.head()
 
 #%% save filtered df as csv
-df_filtered.to_csv('Output/Filtering/A_20_28_04_top250_over70ppw.csv')  
+df_filtered.to_csv('Output/Filtering/A_20_28_04_top250_over70ppw.csv', index=False)  
+
+
