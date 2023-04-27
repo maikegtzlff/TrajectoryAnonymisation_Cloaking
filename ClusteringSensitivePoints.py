@@ -67,7 +67,9 @@ len(sftdf.index)
 #m = sftdf.plot_trajectory(max_users=250, start_end_markers=False)
 #sftdf.plot_stops(max_users=250, map_f=m)
 
-
+#%% export as csv
+sftdf = pd.DataFrame(sftdf)
+sftdf.to_csv('Output/Clustering/StopDetection/trajectory_stops_A_20_28_04.csv')  
 
 #%% CLUSTERING per user (maximum radius 100m, minimum points 5)
 
@@ -115,7 +117,11 @@ def get_cluster(gdf, radius, min_points):
 
 
 
-    
+#%% load data
+# sftdf =  pd.read_csv('Output/Clustering/StopDetection/trajectory_stops_A_20_28_04.csv')
+sftdf = gpd.GeoDataFrame(sftdf, crs='epsg:4167') # convert df to gdf  
+
+
 #%% split df by uid
 # based on Psiodom Sep 25, 2017
 # https://stackoverflow.com/questions/46411031/create-subsets-in-a-loop-according-to-a-column-values-in-pandas-dataframe
@@ -193,10 +199,5 @@ trajectory_clusters.head()
 
 #%% saving data
 print(os.getcwd())
-trajectory_clusters_nogeom = trajectory_clusters.drop(columns='geometry') # remove geometry column to save as geojson
-trajectory_clusters_nogeom['datetime'] = csftdf['datetime'].astype(str)
-trajectory_clusters_nogeom['leaving_datetime'] = csftdf['leaving_datetime'].astype(str)
-skmob.io.file.write(trajectory_clusters_nogeom,"Output/Clustering/trajectory_clusters.geojson")
+trajectory_clusters.to_csv('Output/Clustering/trajectory_clusters_A_20_28_04.csv')  
 
-# %%
-trajectory_clusters_nogeom.dtypes
