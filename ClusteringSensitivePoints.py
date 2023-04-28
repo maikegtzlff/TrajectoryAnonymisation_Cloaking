@@ -246,3 +246,21 @@ trajectory_clusters_top10 = trajectory_clusters_daynight_n.groupby(by="day_night
 trajectory_clusters_top10 = trajectory_clusters_top10.reset_index() # reset index to get hashed_id and say_night columns
 
 trajectory_clusters_top10
+
+
+#%%
+# add top 10 information to trajectory df
+trajectory_clusters_top10i = trajectory_clusters.merge(trajectory_clusters_top10, on='cluster_id', how='left')
+
+# only keep data points that are in the top 10 = remove NaNs after join
+trajectory_clusters_top10 = trajectory_clusters_top10i.fillna(0) 
+trajectory_clusters_top10 = trajectory_clusters_top10[trajectory_clusters_top10.cluster_day_night != 0]
+
+trajectory_clusters_top10.head()
+
+
+
+
+#%% export to csv
+trajectory_clusters_top10.to_csv('Output/Clustering/trajectory_rankedclusters_A_20_28_04.csv', index=False)  
+
