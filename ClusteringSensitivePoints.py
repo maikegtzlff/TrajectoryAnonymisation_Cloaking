@@ -201,73 +201,74 @@ trajectory_clusters.to_csv('Output/Clustering/trajectory_clusters_A_20_28_04.csv
 #%% load data
 #trajectory_clusters = pd.read_csv('Output/Clustering/trajectory_clusters_A_20_28_04.csv') 
 #trajectory_clusters = trajectory_clusters.drop(columns=['Unnamed: 0'])
-
+user = trajectory_clusters['uid'].value_counts().idxmax() # most common user id in df
+trajectory_clusters_i = trajectory_clusters.loc[trajectory_clusters.uid == user] # subset dataframe for unique user id
+trajectory_clusters_i
 
 #%% ranking significance
-# calculate stop duraction
-trajectory_clusters['datetime_sftdf_nz_dt'] =  pd.to_datetime(trajectory_clusters['datetime_sftdf_nz'], format='%Y-%m-%d %H:%M:%S%f')
-trajectory_clusters['leaving_datetime_sftdf_nz_dt'] =  pd.to_datetime(trajectory_clusters['leaving_datetime_sftdf_nz'], format='%Y-%m-%d %H:%M:%S%f')
-trajectory_clusters['stop_duration_sec'] = (trajectory_clusters['leaving_datetime_sftdf_nz_dt']-trajectory_clusters['datetime_sftdf_nz_dt']).astype('timedelta64[s]')
+#%% function for ranking
+def get_ranking_points(df): # ranking based on the number of stay points in a cluster
+    # calculate stop duraction
+    df['datetime_sftdf_nz_dt'] =  pd.to_datetime(df['datetime_sftdf_nz'], format='%Y-%m-%d %H:%M:%S%f')
+    df['leaving_datetime_sftdf_nz_dt'] =  pd.to_datetime(df['leaving_datetime_sftdf_nz'], format='%Y-%m-%d %H:%M:%S%f')
+    df['stop_duration'] = (df['leaving_datetime_sftdf_nz_dt']-df['datetime_sftdf_nz_dt']).astype('timedelta64[s]')
 
-# class as night time (23 to 5 ) or day time (5 to 23) based on stop start time
-# trajectory_clusters['Time'] = pd.to_datetime(trajectory_clusters['datetime_nz_dt']).dt.time
-trajectory_clusters['hour'] = trajectory_clusters['datetime_sftdf_nz'].str[10:] # remove date
-trajectory_clusters['hour'] = trajectory_clusters['hour'].str[:-6].astype(int) # remove date
-trajectory_clusters['day_night'] = np.where((trajectory_clusters['hour'] >= 5) & (trajectory_clusters['hour'] < 23), 'day', 'night')
+    # classify data point as day or night
+    df['hour'] = df['datetime_sftdf_nz'].str[10:] # remove date
+    df['hour'] = df['hour'].str[:-6].astype(int) # remove date
+    df['day_night'] = np.where((df['hour'] >= 5) & (df['hour'] < 23), 'day', 'night')
 
-trajectory_clusters.head()
+    # count data points by day/ night time occurance by cluster
+    df_daynight = df.groupby(['cluster_id', 'day_night']).count()
+    df_daynight = df_daynight.reset_index() # to get cluster_id and day_night columns
+    df_daynight = df_daynight[['cluster_id', 'day_night', 'uid']].copy() # only keep columns of interest
+    df_daynight = df_daynight.rename(columns={'uid': 'n'}) # rename to meaningful column name
 
+    # get cluster label
+    df_daynight[['cluster', 'uid_drop']] = df_daynight['cluster_id'].str.split('_', expand=True) # split cluster id
+    df_daynight = df_daynight.drop(columns=['uid_drop'])
+    df_daynight['cluster'] = pd.to_numeric(df_daynight['cluster'])
+    noise_label = df_daynight['cluster'].min() # get noise cluster (either -1 or -1.0)
+
+    # remove noise cluster
+    df_daynight_n = df_daynight[df_daynight.cluster != noise_label] 
+    df_daynight_n.sort_values('n', ascending=False)
+
+    # largest day and night time clusters
+    df_daynight_n = df_daynight_n.set_index('cluster_id')
+    df_top5 = df_daynight_n.groupby(by="day_night")["n"].nlargest(4) # returns 4 highest day and night time clusters
+    df_top5 = df_top5.reset_index() # reset index to get hashed_id and say_night columns
+    df_top5 = df_top5.rename(columns={"day_night": "cluster_day_night"})
+
+    # get rank
+    df_top5 = df_top5.reset_index() # reset index to get index as rank
+    df_top5 = df_top5.rename(columns={"index": "rank"})
+    df_top5['rank'] = df_top5['rank'] + 1
+    # only interested in the highest ranking night cluster
+    df_top5 = df_top5.iloc[0:5] # highest ranked nighttime cluster will always be at index 4 (0-3 for day time clusters, night time clusters begin at index 4)
+    
+   # add top 5 information to trajectory df
+    df_top5i = df.merge(df_top5, on='cluster_id', how='left')
+
+    # only keep data points that are in the top 10 = remove NaNs after join
+    df_top5i = df_top5i.fillna(0) 
+    df_top5i = df_top5i[df_top5i.cluster_day_night != 0]
+
+
+
+    return(df_top5i)
+
+    
 
 #%%
-# count data points by day/ night time occurance by cluster
-trajectory_clusters_daynight = trajectory_clusters.groupby(['cluster_id', 'day_night']).count()
-trajectory_clusters_daynight = trajectory_clusters_daynight.reset_index() # to get cluster_id and day_night columns
-trajectory_clusters_daynight = trajectory_clusters_daynight[['cluster_id', 'day_night', 'uid']].copy() # only keep columns of interest
-trajectory_clusters_daynight = trajectory_clusters_daynight.rename(columns={'uid': 'n'}) # rename to meaningful column name
-
-# get cluster label
-trajectory_clusters_daynight[['cluster', 'uid_drop']] = trajectory_clusters_daynight['cluster_id'].str.split('_', expand=True) # split cluster id
-trajectory_clusters_daynight = trajectory_clusters_daynight.drop(columns=['uid_drop'])
-trajectory_clusters_daynight['cluster'] = pd.to_numeric(trajectory_clusters_daynight['cluster'])
-noise_label = trajectory_clusters_daynight['cluster'].min() # get noise cluster (either -1 or -1.0)
-
-# remove noise cluster
-trajectory_clusters_daynight_n = trajectory_clusters_daynight[trajectory_clusters_daynight.cluster != noise_label] 
-trajectory_clusters_daynight_n.sort_values('n', ascending=False)
-
-#check some day/night cluster assignments
-#trajectory_clusters_daynight.head()
-#trajectory_clusters.loc[(trajectory_clusters['cluster_id'] == '-1.0_05001957978e7d64c4c542c191feb5e9d5365a13') & (trajectory_clusters['day_night'] == 'night')]
-
-# largest day and night time clusters
-trajectory_clusters_daynight_n = trajectory_clusters_daynight_n.set_index('cluster_id')
-trajectory_clusters_top10 = trajectory_clusters_daynight_n.groupby(by="day_night")["n"].nlargest(5) 
-trajectory_clusters_top10 = trajectory_clusters_top10.reset_index() # reset index to get hashed_id and say_night columns
-trajectory_clusters_top10 = trajectory_clusters_top10.rename(columns={"day_night": "cluster_day_night"})
-
-# get rank
-trajectory_clusters_top10 = trajectory_clusters_top10.reset_index() # reset index to get hashed_id and say_night columns
-trajectory_clusters_top10 = trajectory_clusters_top10.rename(columns={"index": "rank"})
-trajectory_clusters_top10['rank'] = trajectory_clusters_top10['rank'] + 1
-
-trajectory_clusters_top10
-
-
-
-#%%
-# add top 10 information to trajectory df
-trajectory_clusters_top10i = trajectory_clusters.merge(trajectory_clusters_top10, on='cluster_id', how='left')
-
-# only keep data points that are in the top 10 = remove NaNs after join
-trajectory_clusters_top10i = trajectory_clusters_top10i.fillna(0) 
-trajectory_clusters_top10i = trajectory_clusters_top10i[trajectory_clusters_top10i.cluster_day_night != 0]
-
-trajectory_clusters_top10i.head()
+# running function
+ranked_clusters = get_ranking_points(trajectory_clusters_i) # function should not be applied to the full dataset, only to one individual
 
 
 
 #%% export to csv
-trajectory_clusters_top10i.to_csv('Output/Clustering/trajectory_rankedclusters_A_20_28_04.csv', index=False)  
+ranked_clusters.to_csv('Output/Clustering/trajectory_rankedclusters_A_20_28_04.csv', index=False)  
+
 
 
 
