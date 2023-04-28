@@ -199,8 +199,8 @@ trajectory_clusters.to_csv('Output/Clustering/trajectory_clusters_A_20_28_04.csv
 
 #%% RANKING SIGNIFICANCE OF CLUSTERS
 #%% load data
-trajectory_clusters = pd.read_csv('Output/Clustering/trajectory_clusters_A_20_28_04.csv') 
-trajectory_clusters = trajectory_clusters.drop(columns=['Unnamed: 0'])
+#trajectory_clusters = pd.read_csv('Output/Clustering/trajectory_clusters_A_20_28_04.csv') 
+#trajectory_clusters = trajectory_clusters.drop(columns=['Unnamed: 0'])
 
 
 #%% ranking significance
@@ -216,7 +216,6 @@ trajectory_clusters['hour'] = trajectory_clusters['hour'].str[:-6].astype(int) #
 trajectory_clusters['day_night'] = np.where((trajectory_clusters['hour'] >= 5) & (trajectory_clusters['hour'] < 23), 'day', 'night')
 
 trajectory_clusters.head()
-
 
 
 #%%
@@ -244,8 +243,15 @@ trajectory_clusters_daynight_n.sort_values('n', ascending=False)
 trajectory_clusters_daynight_n = trajectory_clusters_daynight_n.set_index('cluster_id')
 trajectory_clusters_top10 = trajectory_clusters_daynight_n.groupby(by="day_night")["n"].nlargest(5) 
 trajectory_clusters_top10 = trajectory_clusters_top10.reset_index() # reset index to get hashed_id and say_night columns
+trajectory_clusters_top10 = trajectory_clusters_top10.rename(columns={"day_night": "cluster_day_night"})
+
+# get rank
+trajectory_clusters_top10 = trajectory_clusters_top10.reset_index() # reset index to get hashed_id and say_night columns
+trajectory_clusters_top10 = trajectory_clusters_top10.rename(columns={"index": "rank"})
+trajectory_clusters_top10['rank'] = trajectory_clusters_top10['rank'] + 1
 
 trajectory_clusters_top10
+
 
 
 #%%
@@ -253,14 +259,17 @@ trajectory_clusters_top10
 trajectory_clusters_top10i = trajectory_clusters.merge(trajectory_clusters_top10, on='cluster_id', how='left')
 
 # only keep data points that are in the top 10 = remove NaNs after join
-trajectory_clusters_top10 = trajectory_clusters_top10i.fillna(0) 
-trajectory_clusters_top10 = trajectory_clusters_top10[trajectory_clusters_top10.cluster_day_night != 0]
+trajectory_clusters_top10i = trajectory_clusters_top10i.fillna(0) 
+trajectory_clusters_top10i = trajectory_clusters_top10i[trajectory_clusters_top10i.cluster_day_night != 0]
 
-trajectory_clusters_top10.head()
-
+trajectory_clusters_top10i.head()
 
 
 
 #%% export to csv
-trajectory_clusters_top10.to_csv('Output/Clustering/trajectory_rankedclusters_A_20_28_04.csv', index=False)  
+trajectory_clusters_top10i.to_csv('Output/Clustering/trajectory_rankedclusters_A_20_28_04.csv', index=False)  
+
+
+
+
 
