@@ -70,7 +70,7 @@ len(sftdf.index)
 
 #%% export as csv
 sftdf = pd.DataFrame(sftdf)
-sftdf.to_csv('Output/Clustering/StopDetection/trajectory_stops_A_20_28_04.csv')  
+sftdf.to_csv('Output/Clustering/StopDetection/trajectory_stops_A_20_28_04.csv', index=False)  
 ##### CHANGING TIME ZONE TO AUCKLAND IN R #####
 
 
@@ -190,7 +190,7 @@ trajectory_clusters.head()
 
 #%% saving data
 print(os.getcwd())
-trajectory_clusters.to_csv('Output/Clustering/trajectory_clusters_A_20_28_04.csv')  
+trajectory_clusters.to_csv('Output/Clustering/trajectory_clusters_A_20_28_04.csv', index=False)  
 
 
 
@@ -199,4 +199,50 @@ trajectory_clusters.to_csv('Output/Clustering/trajectory_clusters_A_20_28_04.csv
 
 #%% RANKING SIGNIFICANCE OF CLUSTERS
 #%% load data
-# trajectory_clusters =  pd.read_csv('Output/Clustering/trajectory_clusters_A_20_28_04.csv.csv')
+trajectory_clusters = pd.read_csv('Output/Clustering/trajectory_clusters_A_20_28_04.csv') 
+trajectory_clusters = trajectory_clusters.drop(columns=['Unnamed: 0'])
+
+
+#%% ranking significance
+# calculate stop duraction
+trajectory_clusters['datetime_sftdf_nz_dt'] =  pd.to_datetime(trajectory_clusters['datetime_sftdf_nz'], format='%Y-%m-%d %H:%M:%S%f')
+trajectory_clusters['leaving_datetime_sftdf_nz_dt'] =  pd.to_datetime(trajectory_clusters['leaving_datetime_sftdf_nz'], format='%Y-%m-%d %H:%M:%S%f')
+trajectory_clusters['stop_duration_sec'] = (trajectory_clusters['leaving_datetime_sftdf_nz_dt']-trajectory_clusters['datetime_sftdf_nz_dt']).astype('timedelta64[s]')
+
+# class as night time (23 to 5 ) or day time (5 to 23) based on stop start time
+# trajectory_clusters['Time'] = pd.to_datetime(trajectory_clusters['datetime_nz_dt']).dt.time
+trajectory_clusters['hour'] = trajectory_clusters['datetime_sftdf_nz'].str[10:] # remove date
+trajectory_clusters['hour'] = trajectory_clusters['hour'].str[:-6].astype(int) # remove date
+trajectory_clusters['day_night'] = np.where((trajectory_clusters['hour'] >= 5) & (trajectory_clusters['hour'] < 23), 'day', 'night')
+
+trajectory_clusters.head()
+
+
+
+#%%
+# count data points by day/ night time occurance by cluster
+trajectory_clusters_daynight = trajectory_clusters.groupby(['cluster_id', 'day_night']).count()
+trajectory_clusters_daynight = trajectory_clusters_daynight.reset_index() # to get cluster_id and day_night columns
+trajectory_clusters_daynight = trajectory_clusters_daynight[['cluster_id', 'day_night', 'uid']].copy() # only keep columns of interest
+trajectory_clusters_daynight = trajectory_clusters_daynight.rename(columns={'uid': 'n'}) # rename to meaningful column name
+
+# get cluster label
+trajectory_clusters_daynight[['cluster', 'uid_drop']] = trajectory_clusters_daynight['cluster_id'].str.split('_', expand=True) # split cluster id
+trajectory_clusters_daynight = trajectory_clusters_daynight.drop(columns=['uid_drop'])
+trajectory_clusters_daynight['cluster'] = pd.to_numeric(trajectory_clusters_daynight['cluster'])
+noise_label = trajectory_clusters_daynight['cluster'].min() # get noise cluster (either -1 or -1.0)
+
+# remove noise cluster
+trajectory_clusters_daynight_n = trajectory_clusters_daynight[trajectory_clusters_daynight.cluster != noise_label] 
+trajectory_clusters_daynight_n.sort_values('n', ascending=False)
+
+#check some day/night cluster assignments
+#trajectory_clusters_daynight.head()
+#trajectory_clusters.loc[(trajectory_clusters['cluster_id'] == '-1.0_05001957978e7d64c4c542c191feb5e9d5365a13') & (trajectory_clusters['day_night'] == 'night')]
+
+# largest day and night time clusters
+trajectory_clusters_daynight_n = trajectory_clusters_daynight_n.set_index('cluster_id')
+trajectory_clusters_top10 = trajectory_clusters_daynight_n.groupby(by="day_night")["n"].nlargest(5) 
+trajectory_clusters_top10 = trajectory_clusters_top10.reset_index() # reset index to get hashed_id and say_night columns
+
+trajectory_clusters_top10
