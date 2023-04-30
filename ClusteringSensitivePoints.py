@@ -234,9 +234,8 @@ def get_ranking_points(df): # ranking based on the number of stay points in a cl
     df_daynight_n = df_daynight[df_daynight.cluster != noise_label] 
     df_daynight_n.sort_values('n', ascending=False)
 
-
+    # check if data frame is empty after removing noise clusters
     if not df_daynight_n.empty:
-        print('df not empty after removing noise')
         # largest day and night time clusters
         df_daynight_n = df_daynight_n.set_index('cluster_id')
         df_top5 = df_daynight_n.groupby(by="day_night")["n"].nlargest(4) # returns 4 highest day and night time clusters
@@ -281,28 +280,17 @@ for i in trajectory_clusters.uid.unique():
     #print(trajectory_clusters_s)
 
     # get clusters
-    get_ranking_points(trajectory_clusters_s) 
-    #print(trajectory_clusters_s)
+    ranked_custers = get_ranking_points(trajectory_clusters_s) 
+    print(ranked_custers)
     
-    rnmb_trajectory_clusters = pd.concat([rnmb_trajectory_clusters, trajectory_clusters_s]) # append trajectory_clusters_s to rnmb_trajectory_clusters
+    rnmb_trajectory_clusters = pd.concat([rnmb_trajectory_clusters, ranked_custers]) # append trajectory_clusters_s to rnmb_trajectory_clusters
 
 #%%
 rnmb_trajectory_clusters
 
-#%% check that there are no noisy clusters in the output (if so why & fix it)
-rnmb_trajectory_clusters.loc[rnmb_trajectory_clusters.cluster == -1.0]
-#%%
-
-trajectory_clusters.loc[trajectory_clusters.cluster == -1.0]
-
-#%%
-# running function
-ranked_clusters = get_ranking_points(trajectory_clusters_i) # function should not be applied to the full dataset, only to one individual
-
-
 
 #%% export to csv
-ranked_clusters.to_csv('Output/Clustering/trajectory_rankedclusters_A_20_28_04.csv', index=False)  
+rnmb_trajectory_clusters.to_csv('Output/Clustering/trajectory_rankedclusters_A_20_28_04.csv', index=False)  
 
 
 
