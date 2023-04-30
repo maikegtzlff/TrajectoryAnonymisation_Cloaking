@@ -269,41 +269,31 @@ trajectory_clusters.columns.values # for empty df
 # based on Psiodom Sep 25, 2017
 # https://stackoverflow.com/questions/46411031/create-subsets-in-a-loop-according-to-a-column-values-in-pandas-dataframe
 
-#NOT WORKING
 rnmb_trajectory_clusters = pd.DataFrame(columns = ['nzl', 'uid', 'lat', 'lng', 'unix_timestamp', 'geom',
        'datetime_unix', 'datetime', 'tid', 'datetime_nz_dt', 'week',
        'week_str', 'weeklyactivity_id', 'geometry', 'leaving_datetime',
        'datetime_sftdf_nz', 'leaving_datetime_sftdf_nz', 'cluster',
        'cluster_id', 'centroid']) # empty df
 
-count = 0
 for i in trajectory_clusters.uid.unique():
     print('user id:', i)
     trajectory_clusters_s = trajectory_clusters.loc[trajectory_clusters.uid == i] # subset dataframe for unique user id
     #print(trajectory_clusters_s)
 
-    
-    print('iterations run: ', count)
-    count = count +1
-
     # get clusters
     get_ranking_points(trajectory_clusters_s) 
     #print(trajectory_clusters_s)
     
-
     rnmb_trajectory_clusters = pd.concat([rnmb_trajectory_clusters, trajectory_clusters_s]) # append trajectory_clusters_s to rnmb_trajectory_clusters
 
 #%%
 rnmb_trajectory_clusters
 
+#%% check that there are no noisy clusters in the output (if so why & fix it)
+rnmb_trajectory_clusters.loc[rnmb_trajectory_clusters.cluster == -1.0]
 #%%
-'00bc32c9825a1ab2aecbc4f0d37935b2fc5b0edf' 
-'03ee52a8d55642e58eb2cd800bb7ef2c6f2c4ac6'
-trajectory_clusters.uid.unique()
 
-
-
-
+trajectory_clusters.loc[trajectory_clusters.cluster == -1.0]
 
 #%%
 # running function
