@@ -125,7 +125,7 @@ sftdf =  pd.read_csv('Output/Clustering/StopDetection/trajectory_stops_tz_A_20_2
 #sftdf = gpd.GeoDataFrame(sftdf, crs='epsg:4167') # convert df to gdf
 sftdf = sftdf.drop(columns=['X'])
 
-sftdf.columns.values
+sftdf.columns.values # for empty dataframe
 
 #%% split df by uid
 # based on Psiodom Sep 25, 2017
@@ -234,31 +234,76 @@ def get_ranking_points(df): # ranking based on the number of stay points in a cl
     df_daynight_n = df_daynight[df_daynight.cluster != noise_label] 
     df_daynight_n.sort_values('n', ascending=False)
 
-    # largest day and night time clusters
-    df_daynight_n = df_daynight_n.set_index('cluster_id')
-    df_top5 = df_daynight_n.groupby(by="day_night")["n"].nlargest(4) # returns 4 highest day and night time clusters
-    df_top5 = df_top5.reset_index() # reset index to get hashed_id and say_night columns
-    df_top5 = df_top5.rename(columns={"day_night": "cluster_day_night"})
 
-    # get rank
-    df_top5 = df_top5.reset_index() # reset index to get index as rank
-    df_top5 = df_top5.rename(columns={"index": "rank"})
-    df_top5['rank'] = df_top5['rank'] + 1
-    # only interested in the highest ranking night cluster
-    df_top5 = df_top5.iloc[0:5] # highest ranked nighttime cluster will always be at index 4 (0-3 for day time clusters, night time clusters begin at index 4)
+    if not df_daynight_n.empty:
+        print('df not empty after removing noise')
+        # largest day and night time clusters
+        df_daynight_n = df_daynight_n.set_index('cluster_id')
+        df_top5 = df_daynight_n.groupby(by="day_night")["n"].nlargest(4) # returns 4 highest day and night time clusters
+        df_top5 = df_top5.reset_index() # reset index to get hashed_id and say_night columns
+        df_top5 = df_top5.rename(columns={"day_night": "cluster_day_night"})
+
+        # get rank
+        df_top5 = df_top5.reset_index() # reset index to get index as rank
+        df_top5 = df_top5.rename(columns={"index": "rank"})
+        df_top5['rank'] = df_top5['rank'] + 1
+        # only interested in the highest ranking night cluster
+        df_top5 = df_top5.iloc[0:5] # highest ranked nighttime cluster will always be at index 4 (0-3 for day time clusters, night time clusters begin at index 4)
     
-   # add top 5 information to trajectory df
-    df_top5i = df.merge(df_top5, on='cluster_id', how='left')
+        # add top 5 information to trajectory df
+        df_top5i = df.merge(df_top5, on='cluster_id', how='left')
 
-    # only keep data points that are in the top 10 = remove NaNs after join
-    df_top5i = df_top5i.fillna(0) 
-    df_top5i = df_top5i[df_top5i.cluster_day_night != 0]
+        # only keep data points that are in the top 10 = remove NaNs after join
+        df_top5i = df_top5i.fillna(0) 
+        df_top5i = df_top5i[df_top5i.cluster_day_night != 0]
 
+        return(df_top5i)
 
+    else:
+        print('only noisy clusters')
 
-    return(df_top5i)
+#%%
+trajectory_clusters.columns.values # for empty df
+
+ #%% split df by uid
+# based on Psiodom Sep 25, 2017
+# https://stackoverflow.com/questions/46411031/create-subsets-in-a-loop-according-to-a-column-values-in-pandas-dataframe
+
+#NOT WORKING
+rnmb_trajectory_clusters = pd.DataFrame(columns = ['nzl', 'uid', 'lat', 'lng', 'unix_timestamp', 'geom',
+       'datetime_unix', 'datetime', 'tid', 'datetime_nz_dt', 'week',
+       'week_str', 'weeklyactivity_id', 'geometry', 'leaving_datetime',
+       'datetime_sftdf_nz', 'leaving_datetime_sftdf_nz', 'cluster',
+       'cluster_id', 'centroid']) # empty df
+
+count = 0
+for i in trajectory_clusters.uid.unique():
+    print('user id:', i)
+    trajectory_clusters_s = trajectory_clusters.loc[trajectory_clusters.uid == i] # subset dataframe for unique user id
+    #print(trajectory_clusters_s)
 
     
+    print('iterations run: ', count)
+    count = count +1
+
+    # get clusters
+    get_ranking_points(trajectory_clusters_s) 
+    #print(trajectory_clusters_s)
+    
+
+    rnmb_trajectory_clusters = pd.concat([rnmb_trajectory_clusters, trajectory_clusters_s]) # append trajectory_clusters_s to rnmb_trajectory_clusters
+
+#%%
+rnmb_trajectory_clusters
+
+#%%
+'00bc32c9825a1ab2aecbc4f0d37935b2fc5b0edf' 
+'03ee52a8d55642e58eb2cd800bb7ef2c6f2c4ac6'
+trajectory_clusters.uid.unique()
+
+
+
+
 
 #%%
 # running function
