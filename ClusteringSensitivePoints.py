@@ -247,7 +247,7 @@ def get_ranking_points(df): # ranking based on the number of stay points in a cl
         # add top 5 information to trajectory df
         df_top5i = df.merge(df_top5, on='cluster_id', how='left')
 
-        # only keep data points that are in the top 10 = remove NaNs after join
+        # only keep data points that are in the top 5 = remove NaNs after join
         df_top5i = df_top5i.fillna(0) 
         df_top5i = df_top5i[df_top5i.cluster_day_night != 0]
 
@@ -356,4 +356,119 @@ for i in trajectory_clusters.uid.unique():
 
 #%%
 rstpd_trajectory_clusters
+
+
+
+
+
+# %%
+#%% combined ranking: 50/50 based on time spent at location and frequency of visits
+
+def get_ranking(df):
+    # prep data
+    # classify data point as day or night
+    df['hour'] = df['datetime_sftdf_nz'].str[10:] # remove date
+    df['hour'] = df['hour'].str[:-6].astype(int) # remove date
+    df['day_night'] = np.where((df['hour'] >= 5) & (df['hour'] < 23), 'day', 'night')
+
+    # get cluster labels
+    df[['cluster', 'uid_drop']] = df['cluster_id'].str.split('_', expand=True) # split cluster id
+    df = df.drop(columns=['uid_drop'])
+    df['cluster'] = pd.to_numeric(df['cluster'])
+
+    # remove noisy clusters
+    noise_label = df['cluster'].min() # get noise cluster (either -1 or -1.0)
+    df_daynight_n = df[df.cluster != noise_label] 
+
+    # check if data frame is empty after removing noise clusters
+    if not df_daynight_n.empty:
+        # get number of points by cluster
+        df_daynight_n = df_daynight_n.groupby(['cluster_id', 'day_night']).count()
+        df_daynight_n = df_daynight_n.reset_index() # to get cluster_id and day_night columns
+        df_daynight_n = df_daynight_n[['cluster_id', 'day_night', 'uid']].copy() # only keep columns of interest
+        df_daynight_n = df_daynight_n.rename(columns={'uid': 'n'}) # rename to meaningful column name
+
+        # largest day and night time clusters
+        df_daynight_n = df_daynight_n.set_index('cluster_id')
+        df_top5 = df_daynight_n.groupby(by="day_night")["n"].nlargest(4) # returns 4 highest day and night time clusters
+        df_top5 = df_top5.reset_index() # reset index to get hashed_id and say_night columns
+        df_top5 = df_top5.rename(columns={"day_night": "cluster_day_night"})
+
+        # get rank
+        df_top5 = df_top5.reset_index(names=['rank_points']) # reset index to get index as rank
+        df_top5['rank_points'] = df_top5['rank_points'] + 1
+        # only interested in the highest ranking night cluster
+        df_top5 = df_top5.iloc[0:5] # highest ranked nighttime cluster will always be at index 4 (0-3 for day time clusters, night time clusters begin at index 4)
+    
+        # add top 5 information to trajectory df
+        df_top5_p = df.merge(df_top5, on='cluster_id', how='left')
+  
+
+
+        # get time spent at cluster
+        # calculate stop duraction
+        df_top5_p['datetime_sftdf_nz_dt'] =  pd.to_datetime(df_top5_p['datetime_sftdf_nz'], format='%Y-%m-%d %H:%M:%S%f')
+        df_top5_p['leaving_datetime_sftdf_nz_dt'] =  pd.to_datetime(df_top5_p['leaving_datetime_sftdf_nz'], format='%Y-%m-%d %H:%M:%S%f')
+        df_top5_p['stop_duration'] = (df_top5_p['leaving_datetime_sftdf_nz_dt']-df_top5_p['datetime_sftdf_nz_dt']).astype('timedelta64[s]')
+
+        # find clusters with longest stop durations (by day/night)
+        df_daynight_time = df_top5_p.set_index('cluster_id') # get info on cluster id
+        df_top5_pt = df_daynight_time.groupby(by="day_night")["stop_duration"].nlargest(4) # returns 4 highest day and night time clusters
+        df_top5_pt = df_top5_pt.reset_index() # reset index to get hashed_id and day_night columns
+        df_top5_pt = df_top5_pt.rename(columns={"day_night": "cluster_day_night"})
+
+        # only interested in the highest ranking night cluster
+        df_top5_pt = df_top5_pt.iloc[0:5] # highest ranked nighttime cluster will always be at index 4 (0-3 for day time clusters, night time clusters begin at index 4)
+        # get rank
+        df_top5_pt = df_top5_pt.sort_values('stop_duration', ascending=False)
+        df_top5_pt = df_top5_pt.reset_index(drop=True) # reset index to get order
+        df_top5_pt = df_top5_pt.reset_index(names=['rank_time']) # reset index to get index as rank
+        df_top5_pt['rank_time'] = df_top5_pt['rank_time'] + 1 # because index starts at 0
+        df_top5_pt = df_top5_pt.rename(columns={"stop_duration": "stop_duration_cluster"}) # longest stop duration in cluster, used for ranking
+
+        # add top 5 information to trajectory df
+        df_top5_r = df_top5_p.merge(df_top5_pt, on='cluster_id', how='left')
+
+
+
+        # weight 50/50 to get ranking
+        # ranking value = 0.5 * number of points in cluster + 0.5 * time spent at cluster 
+        df_top5_r['rank_5050'] = 0.5*df_top5_r['rank_points'] + 0.5*df_top5_r['rank_time'] 
+        #print(df_top5_r.rank_5050.unique()) # ranks: 1, 1.5, 2, 2.5, 3, 3.5, 4, 4.5, 5
+
+        # only interested in the top 5 ranks
+        df_top5_r = df_top5_r.fillna(0) 
+        df_top5_r = df_top5_r[df_top5_r.rank_5050 != 0]
+        
+        return(df_top5_r)
+
+    else:
+        print('only noisy clusters')
+
+
+
+
+#%% get ranking by uid
+trajectory_clusters.columns.values # for empty df
+
+ #%% split df by uid
+r_trajectory_clusters = pd.DataFrame(columns = ['nzl', 'uid', 'lat', 'lng', 'unix_timestamp', 'geom',
+       'datetime_unix', 'datetime', 'tid', 'datetime_nz_dt', 'week',
+       'week_str', 'weeklyactivity_id', 'geometry', 'leaving_datetime',
+       'datetime_sftdf_nz', 'leaving_datetime_sftdf_nz', 'cluster',
+       'cluster_id', 'centroid']) # empty df
+
+for i in trajectory_clusters.uid.unique():
+    print('user id:', i)
+    trajectory_clusters_s = trajectory_clusters.loc[trajectory_clusters.uid == i] # subset dataframe for unique user id
+    #print(trajectory_clusters_s)
+
+    # get clusters
+    ranked_custers = get_ranking(trajectory_clusters_s) 
+    #print(ranked_custers)
+    
+    r_trajectory_clusters = pd.concat([r_trajectory_clusters, ranked_custers]) # append trajectory_clusters_s to rnmb_trajectory_clusters
+
+#%%
+r_trajectory_clusters
 # %%
