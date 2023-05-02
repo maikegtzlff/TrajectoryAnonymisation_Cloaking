@@ -378,12 +378,12 @@ def get_ranking(df):
 
     # remove noisy clusters
     noise_label = df['cluster'].min() # get noise cluster (either -1 or -1.0)
-    df_daynight_n = df[df.cluster != noise_label] 
+    df_n = df[df.cluster != noise_label] 
 
     # check if data frame is empty after removing noise clusters
     if not df_daynight_n.empty:
         # get number of points by cluster
-        df_daynight_n = df_daynight_n.groupby(['cluster_id', 'day_night']).count()
+        df_daynight_n = df_n.groupby(['cluster_id', 'day_night']).count()
         df_daynight_n = df_daynight_n.reset_index() # to get cluster_id and day_night columns
         df_daynight_n = df_daynight_n[['cluster_id', 'day_night', 'uid']].copy() # only keep columns of interest
         df_daynight_n = df_daynight_n.rename(columns={'uid': 'n'}) # rename to meaningful column name
@@ -401,7 +401,7 @@ def get_ranking(df):
         df_top5 = df_top5.iloc[0:5] # highest ranked nighttime cluster will always be at index 4 (0-3 for day time clusters, night time clusters begin at index 4)
     
         # add top 5 information to trajectory df
-        df_top5_p = df.merge(df_top5, on='cluster_id', how='left')
+        df_top5_p = df_n.merge(df_top5, on='cluster_id', how='left')
   
 
 
@@ -471,4 +471,7 @@ for i in trajectory_clusters.uid.unique():
 
 #%%
 r_trajectory_clusters
-# %%
+# %% test rank by frequency (points)
+print("ranks by frequency ", r_trajectory_clusters.rank_points.unique())
+print("ranks by time spent at location ", r_trajectory_clusters.rank_time vf.unique())
+
