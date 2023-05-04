@@ -148,6 +148,7 @@ def get_ranking(df):
 
         # weight 50/50 to get ranking
         # df_top5_r0 = df_top5_r.fillna(0) # setting nan to 0 for ranking
+        df_top5_r0 = df_top5_combined
         df_top5_r0[['rerank_points', 'rerank_time']] = df_top5_combined[['rank_points', 'rank_time']].fillna(0) 
 
         # ranking value = 0.5 * number of points in cluster + 0.5 * time spent at cluster 
