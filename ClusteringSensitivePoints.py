@@ -543,14 +543,16 @@ for i in trajectory_clusters.uid.unique():
     #print(trajectory_clusters_s)
 
     # get clusters
-    ranked_custers = get_ranking(trajectory_clusters_s) 
+    ranked_clusters = get_ranking(trajectory_clusters_s) 
     #print(ranked_custers)
     
-    r_trajectory_clusters = pd.concat([r_trajectory_clusters, ranked_custers]) # append trajectory_clusters_s to rnmb_trajectory_clusters
+    r_trajectory_clusters = pd.concat([r_trajectory_clusters, ranked_clusters]) # append trajectory_clusters_s to rnmb_trajectory_clusters
 
 #%%
+r_trajectory_clusters.to_csv('Output/Clustering/SensitivePoints/trajectory_significant_A_20_28_04.csv', index=False)  
 r_trajectory_clusters
-# %% test rank by frequency (points)
-print("ranks by frequency ", r_trajectory_clusters.rank_points.unique())
-print("ranks by time spent at location ", r_trajectory_clusters.rank_time vf.unique())
+
+
+
+
 
