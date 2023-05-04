@@ -56,7 +56,7 @@ def get_ranking(df):
         df_count_i_id = df_count_i.set_index('cluster_id')
         df_count_dn = df_count_i_id.groupby(by="day_night")["n"].nlargest(4) # returns 4 highest day and night time clusters
         df_count_dn_id = df_count_dn.reset_index() # reset index to get cluster_id and day_night columns
-        df_count_dn_id = df_count_dn_id.rename(columns={"day_night": "cluster_day_night"})
+        df_count_dn_id = df_count_dn_id.rename(columns={"day_night": "cluster_day_night_count"})
         print('got largest day/night cluster')
 
         # get rank
@@ -91,7 +91,6 @@ def get_ranking(df):
         df_top5_count = df_n.merge(df_count_dn_top5_tidy_r, on='cluster_id', how='left') # merge to input data with no noise
         print('added frequency rank info to df')
 
-
         # RANKING BY TIME SPENT AT LOCATION
         print('ranking by time spent at location')
         # get time spent at cluster
@@ -114,7 +113,7 @@ def get_ranking(df):
         df_top5_count_ndt_s_cid = df_top5_count_ndt_s_id.set_index('cluster_id')
         df_time_r = df_top5_count_ndt_s_cid.groupby('day_night')["stop_duration"].nlargest(4) # returns 4 highest day and night time clusters
         df_time_r_id = df_time_r.reset_index() # reset index to get cluster_id and day_night columns
-        df_time_r_id = df_time_r_id.rename(columns={"day_night": "cluster_day_night"})
+        df_time_r_id = df_time_r_id.rename(columns={"day_night": "cluster_day_night_time"})
         # only intersted in the highest ranking night time cluster as a proxy for home location
         # keeping the top 4 day time clusters, and the highest ranking night time location
         df_time_top5_dn = df_time_r_id.iloc[0:5] # highest ranked nighttime cluster will always be at index 4 (0-3 for day time clusters, night time clusters begin at index 4)
@@ -138,6 +137,7 @@ def get_ranking(df):
         # update cluster_day_night column to day & night for home location?
         # drop duplicates
         df_time_dn_top5_tidy = df_time_top5_dn_r.loc[df_time_top5_dn_r['rank_mulitple'] == False ]
+        df_time_dn_top5_tidy = df_time_dn_top5_tidy.drop(columns=['rank_mulitple']) 
         print('removed duplicate clusters')
 
         # re-rank
@@ -177,3 +177,5 @@ df_top5_r5050.to_csv('Output/Clustering/trajectory_ranks_5050_0.csv', index=Fals
 
 #%% testing function
 get_ranking(trajectory_clusters_s)
+
+
