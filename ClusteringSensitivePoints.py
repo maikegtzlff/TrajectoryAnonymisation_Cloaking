@@ -7,8 +7,8 @@ import numpy as np
 import os
 
 # set working directory
-#os.chdir('H:/DataProcessing/MovementAnonymisation/')
-os.chdir('C:/Users/Anaconda/OneDrive - The University of Auckland/DataProcessing/CopyOfHDrive_280423/')
+os.chdir('H:/DataProcessing/MovementAnonymisation/')
+#os.chdir('C:/Users/Anaconda/OneDrive - The University of Auckland/DataProcessing/CopyOfHDrive_280423/')
 
 os.getcwd()
 
@@ -25,7 +25,7 @@ gdf = gdf.set_crs(4167, allow_override=True)
 gdf.crs
 
 print(len(gdf))
-gdf.plot()
+#gdf.plot()
 
 
 
@@ -154,6 +154,7 @@ csftdf['cluster_id'] = csftdf['cluster'].astype(str) + '_' + csftdf['uid']
 
 
 #%% CLUSTER CENTROIDS
+import shapely
 from shapely.geometry import MultiPoint
 
 # grouping stay points by cluster
@@ -169,7 +170,7 @@ for key, group in grouped:
     print(type(group))
     
     # find centroid of cluster
-    # c_centroid = shapely.geometry.MultiPoint(gdf.geometry).centroid.xy # runs much longer
+    #c_centroid = shapely.geometry.MultiPoint(gdf.geometry).centroid.xy # runs much longer - about 35 minutes, centorid not as point geometry but as tuple: ([174.7776560434242], [-36.87243252447589])
     c_array = np.stack([group.lng, group.lat], axis=1)
     print(c_array) # array of xy of cluster points
     c_centroid = (MultiPoint(c_array).centroid.x, MultiPoint(c_array).centroid.y)
@@ -179,11 +180,17 @@ for key, group in grouped:
     
 # list to df
 c_centroids_df = pd.DataFrame(c_centroids, columns=['cluster_id', 'centroid'])
-c_centroids_df
+# get latitude and longitude of centroids (for geopandas df)
+c_centroids_df[['centroid_lng', 'centroid_lat']] = c_centroids_df["centroid"].apply(lambda x: pd.Series(str(x).split(",")))
+c_centroids_df['centroid_lng'] = c_centroids_df['centroid_lng'].astype(str)
+c_centroids_df['centroid_lng'] = c_centroids_df['centroid_lng'].str[1:] 
+c_centroids_df['centroid_lat'] = c_centroids_df['centroid_lat'].str[:-1]
+c_centroids_df['centroid_lng'] = c_centroids_df['centroid_lng'].astype(float)
+c_centroids_df['centroid_lat'] = c_centroids_df['centroid_lat'].astype(float)
+
 # joining centroids to trajectories
 trajectory_clusters = csftdf.merge(c_centroids_df, on='cluster_id', how='left')
 trajectory_clusters.head()
-
 
 
 #%% saving data
