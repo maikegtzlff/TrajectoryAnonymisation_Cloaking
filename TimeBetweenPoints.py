@@ -161,10 +161,17 @@ akl_ti_descstats
 
 #%% scatterplot: total number of points vs median time difference between trajectory points (by user)
 
+import matplotlib.pyplot as plt
+plt.scatter(x= akl_ti_descstats['median_time_diff_s_id'], y= akl_ti_descstats['n'], alpha=0.5)
+plt.title("total trajectory points vs median time between trajectory points by user id")
+plt.xlabel('median time between trajectory points')
+plt.ylabel('total number of trajectory points')
+plt.show()
 
-
-
-
+#%%
+#### write to csv ####
+akl_ti_descstats.to_csv('Output/Filtering/A_20_28_04_descriptivestatistics.csv', index=False)
+# akl_ti_descstats = pd.read_csv('Output/Filtering/A_20_28_04_descriptivestatistics.csv') 
 
 
 #%% min and max median, standard deviation
