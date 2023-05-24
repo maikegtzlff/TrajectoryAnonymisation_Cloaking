@@ -119,28 +119,61 @@ akl_td_nd_nnan # only keep True
 akl_td_nd_nnan_ = akl_td_nd_nnan.loc[(akl_td_nd_nnan['time_diff_s_id_nnan'] == True)]
 akl_td_nd_nnan_ # 23,711,041 rows
 
-#%% median time between trajectory points for a user
-# get median time interval per user
-akl_ti_m = akl_td_nd_nnan_.groupby(["hashed_id"])["time_diff_s_id"].median() 
-akl_ti_m
-akl_ti_m_df = akl_ti_m.to_frame()
-akl_ti_m_df
+#%%  min and max, standard deviation of time between points
+print(akl_td_nd_nnan_.time_diff_s_id.describe())
+print('std', float(1.460063e+04))
+print('min', float(1.000000e+00), 'seconds')
+print('max', float(6.825740e+05), 'seconds')
 
-# check for nan for median
-akl_ti_m_df[akl_ti_m_df['time_diff_s_id'].isna()] # no nan
+#%% min and max, standard deviation of time between points PER USER
+akl_td_nd_nnan_min = akl_td_nd_nnan_.groupby(["hashed_id"])["time_diff_s_id"].min().to_frame().reset_index()
+akl_td_nd_nnan_min.rename(columns = {'time_diff_s_id':'min_time_diff_s_id'}, inplace = True)
 
-# some hashed_id have NaN for median - why? only one data point per user? hence only NaN values as time interval?
-#akl_ti_m_nan = akl_ti_m_df[akl_ti_m_df['time_diff_s_id'].isna()] # 26,479 rows with NaN, out of 166,188 unique ids
-#akl_ti_m_nan
+akl_td_nd_nnan_max = akl_td_nd_nnan_.groupby(["hashed_id"])["time_diff_s_id"].max().to_frame().reset_index()
+akl_td_nd_nnan_max.rename(columns = {'time_diff_s_id':'max_time_diff_s_id'}, inplace = True)
+
+
+akl_td_nd_nnan_std = akl_td_nd_nnan_.groupby(["hashed_id"])["time_diff_s_id"].std().to_frame().reset_index()
+akl_td_nd_nnan_std.rename(columns = {'time_diff_s_id':'std_time_diff_s_id'}, inplace = True)
+
+
+akl_td_nd_nnan_mean = akl_td_nd_nnan_.groupby(["hashed_id"])["time_diff_s_id"].mean().to_frame().reset_index()
+akl_td_nd_nnan_mean.rename(columns = {'time_diff_s_id':'mean_time_diff_s_id'}, inplace = True)
+
+
+akl_ti_median = akl_td_nd_nnan_.groupby(["hashed_id"])["time_diff_s_id"].median().to_frame().reset_index()
+akl_ti_median.rename(columns = {'time_diff_s_id':'median_time_diff_s_id'}, inplace = True)
+
+#%% total points by user
+akl_ti_tpoints = akl.groupby(["hashed_id"]).count()
+akl_ti_tpoints = akl_ti_tpoints[['nzl']].copy().reset_index()
+akl_ti_tpoints.rename(columns = {'nzl':'n'}, inplace = True)
+
+akl_ti_tpoints
+
+#%% merge dfs
+from functools import reduce
+data_frames = [akl_ti_tpoints, akl_td_nd_nnan_min, akl_td_nd_nnan_max, akl_td_nd_nnan_std, akl_td_nd_nnan_mean, akl_ti_median]
+akl_ti_descstats = reduce(lambda  left,right: pd.merge(left,right,on=['hashed_id'],
+                                            how='outer'), data_frames)
+
+akl_ti_descstats
+
+#%% scatterplot: total number of points vs median time difference between trajectory points (by user)
+
+
+
+
+
+
+
+#%% min and max median, standard deviation
+akl_ti_median_df_id.describe()
+# min 1 sec median time difference between points
+# max 668229 sec median time difference between points
+# stdv 62850.324561
 
 #%%
-akl_ti_m_df_id = akl_ti_m_df.reset_index() # reset index to get hashed_id column 
-akl_ti_m_df_id # 139,709 rows = unique users
-
-
-#%%
-
-
 #### distribution of median time between consecutive trajectory points ####
 
 #%% distribution
@@ -152,5 +185,4 @@ akl_ti_m_df_id # 139,709 rows = unique users
 # < 30 seconds interval: high quality
 # < 60 seconds interval: high quality
 
-#%% scatterplot: total number of points vs median time difference between trajectory points (by user)
 
