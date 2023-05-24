@@ -26,7 +26,7 @@ akl['datetime_nz_dt'] = pd.to_datetime(akl['datetime_nz'])
 akl.dtypes
 
 
-
+#### calculate time between consecutive trajectory points ####
 #%% time intervals between trajectory points
 # order trajectory points by user and timestamp - interested in calculating the difference between consecutive points by user
 akl_s = akl.sort_values(by=["hashed_id", "unix_timestamp"], ascending = [True, True])
@@ -73,50 +73,57 @@ akl_td_id_index.iloc[197:199]
 
 
 
-
-##### did not use duplicated function appropriately #####
-#%% identify duplicate timestamps of users
-akl_td_id_index_timestampd = akl_td_id_index
-akl_td_id_index_timestampd['datetime_d'] = akl_td_id_index_timestampd.datetime_nz_dt.duplicated()
-
-akl_td_id_index_timestampd['str_datetime_nz_dt'] = akl_td_id_index_timestampd['datetime_nz_dt'].astype(str)
-akl_td_id_index_timestampd['str_datetime_nz_dt_d'] = akl_td_id_index_timestampd.str_datetime_nz_dt.duplicated()
-
-akl_td_id_index_timestampd
-# does not work as expected. identified duplicate when there is none.
-
-#%% reset index, see if duplicated function works correctly now
-akl_td_id_index_s = akl_td_id_index.sort_values(by=["hashed_id", "unix_timestamp"], ascending = [True, True])
-akl_td_id_index_s # same order as before
-#%%
-akl_td_id_index_s_i = akl_td_id_index_s.reset_index() # to have an index in correct order
-akl_td_id_index_s_i
-#%% find duplicates
-akl_td_id_index_s_i_d = akl_td_id_index_s_i
-akl_td_id_index_s_i_d['unix_d'] = akl_td_id_index_timestampd.unix_timestamp.duplicated()
-akl_td_id_index_s_i_d
-
-#####
-
 #%% find duplicates of user id and timestamp combination
+# only flag second occurnace and onwards as duplicate, first occurance will have a time difference to the previous point
 akl_td_id_index_sub = akl_td_id_index
-akl_td_id_index_sub['sub_duplicated'] = akl_td_id_index_sub.duplicated(subset = ['hashed_id', 'unix_timestamp']) # must be exact the same in both columns
+akl_td_id_index_sub['sub_duplicated'] = akl_td_id_index_sub.duplicated(keep = 'first', subset = ['hashed_id', 'unix_timestamp']) # must be exact the same in both columns
 akl_td_id_index_sub
-#%%
-akl_td_id_index_sub.sub_duplicated.unique()
-
 
 #%% including the geometry in the subset
-akl_td_id_index_sub['sub_geom_duplicated'] = akl_td_id_index_sub.duplicated(subset = ['hashed_id', 'unix_timestamp', 'geom']) # must be exact the same in both columns
-akl_td_id_index_sub
+#akl_td_id_index_sub['sub_geom_duplicated'] = akl_td_id_index_sub.duplicated(subset = ['hashed_id', 'unix_timestamp', 'geom']) # must be exact the same in both columns
+#akl_td_id_index_sub
 #%%
-akl_td_id_index_sub.sub_duplicated.unique()
+#akl_td_id_index_sub.sub_duplicated.unique()
 
 #%% compare number of True duplicates identified with 2 vs 3 subsets
 subset_t_id = akl_td_id_index_sub.loc[(akl_td_id_index_sub['sub_duplicated'] == True)]
-subset_t_id_geom = akl_td_id_index_sub.loc[(akl_td_id_index_sub['sub_geom_duplicated'] == True)]
+#subset_t_id_geom = akl_td_id_index_sub.loc[(akl_td_id_index_sub['sub_geom_duplicated'] == True)]
 print('Number of duplicates based on id and timestamp: ', subset_t_id.shape[0])
-print('Number of duplicates based on id, timestamp and geometry: ', subset_t_id_geom.shape[0])
+#print('Number of duplicates based on id, timestamp and geometry: ', subset_t_id_geom.shape[0])
 #Number of duplicates based on id and timestamp:  994169
 #Number of duplicates based on id, timestamp and geometry:  55
+#look at points with same user id and timestamp 
+subset_t_id
+# subset_t_id.time_diff_s_id.unique()
+# subset_t_id.sub_duplicated.unique()
+
+#%% treat 0 sec time difference as outlier, remove from dataframe
+akl_td_nd = akl_td_id_index_sub.loc[(akl_td_id_index_sub['sub_duplicated'] == False)] # keep trajectory points that only occur once per user and timestamp
+akl_td_nd # 23877229 points
+
+#%% check for 0 second time difference
+# Check Column Contains a Value in DataFrame
+TestForOSecTD = (akl_td_nd['time_diff_s_id'].isin([0])) 
+TestForOSecTD.unique() # False, no 0 in column
+#%% minimum time 
+akl_td_nd.time_diff_s_id.min() # minimum time between consecutive trajectory points is 1 second
+
+
+
+#### calculate median time between consecutive trajectory points for each user####
+#%% median time between trajectory points for a user
+
+
+#### distribution of median time between consecutive trajectory points ####
+
+#%% distribution
+
+
+#### classify users based on median time between consecutive trajectory points ####
+#%% classification of median time between trajectory points
+# <10 seconds intervals: very high quality (from GPS receivers, or apps focussed on tracking)
+# < 30 seconds interval: high quality
+# < 60 seconds interval: high quality
+
+#%% scatterplot: total number of points vs median time difference between trajectory points (by user)
 
