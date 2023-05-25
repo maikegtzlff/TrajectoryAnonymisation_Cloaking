@@ -269,4 +269,21 @@ akl_ti_descstats_o70_bins
 # < 60 seconds interval: high quality
 
 #%%
+akl_td_nd # 23,877,229 rows
+#%%
 #### adding descriptive statistics information to trajectory points ####
+
+# only keeep users from the descriptive statistics df (i.e. over 70 points per user, not two points collected at the same time for the same user)
+# many-to-one, inner 
+akl_bins = pd.merge(
+    akl_td_nd, akl_ti_descstats_o70_bins, on=['hashed_id', 'hashed_id']
+    )
+
+akl_bins # 22,486,444 rows 
+
+#%%
+akl_bins.head()
+
+#%% write to csv
+akl_bins.to_csv('Output/Filtering/A_20_28_04_points_descriptivestatistics.csv', index=False)
+#akl_bins = pd.read_csv('Output/Filtering/A_20_28_04_points_descriptivestatistics.csv') 
