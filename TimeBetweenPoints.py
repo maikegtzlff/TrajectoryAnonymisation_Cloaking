@@ -170,8 +170,10 @@ plt.show()
 
 #%%
 #### write to csv ####
-akl_ti_descstats.to_csv('Output/Filtering/A_20_28_04_descriptivestatistics.csv', index=False)
-# akl_ti_descstats = pd.read_csv('Output/Filtering/A_20_28_04_descriptivestatistics.csv') 
+akl_ti_descstats_ = akl_ti_descstats.loc[(akl_ti_descstats['n'] != 1)] # remove users with only one point in df (cause NaN means etc)
+akl_ti_descstats_
+#akl_ti_descstats_.to_csv('Output/Filtering/A_20_28_04_descriptivestatistics.csv', index=False)
+akl_ti_descstats = pd.read_csv('Output/Filtering/A_20_28_04_descriptivestatistics.csv') 
 
 
 #%% min and max median, standard deviation
@@ -182,14 +184,89 @@ akl_ti_median_df_id.describe()
 
 #%%
 #### distribution of median time between consecutive trajectory points ####
+#%%
+akl_ti_descstats # 140,103 users
+# only interested in uers with at least 70 trajectory points
+akl_ti_descstats_o70 = akl_ti_descstats.loc[(akl_ti_descstats['n'] >= 70)]
+akl_ti_descstats_o70 # 38,598 users
 
-#%% distribution
+#%% scatterplot: total number of points vs median time difference between trajectory points (by user)
+import matplotlib.pyplot as plt
+plt.scatter(x= akl_ti_descstats_o70['median_time_diff_s_id'], y= akl_ti_descstats_o70['n'], alpha=0.5)
+plt.title("total trajectory points vs median time between trajectory points by user (users with at least 70 trajectory points)")
+plt.xlabel('median time between trajectory points')
+plt.ylabel('total number of trajectory points')
+plt.show()
 
+#%%
+akl_ti_descstats_o70.median_time_diff_s_id.max() # 14,155
+
+#%% distribution of median time between points
+bins = [0, 9, 15, 60, 180, 600, 900, 1800, 15000]
+akl_ti_descstats_o70["median_time_diff_s_id"].hist(bins=bins)
+#akl_ti_descstats_o70["median_time_diff_s_id"].hist(bins=np.arange(min(akl_ti_descstats_o70.median_time_diff_s_id), max(akl_ti_descstats_o70.median_time_diff_s_id) + 60, 60))
+plt.title("Distribution of median of time intervals between trajectory points by users with at least 70 trajectory points")
+plt.xlabel("median of seconds between points by user")
+#plt.xticks(rotation=0)
+plt.xticks(bins)
+plt.ylabel("Frequency")
+plt.xlim(0,1800) # setting limits for counts / not including outliers
+#plt.ylim(0,4000) # setting limits for counts / not including outliers
+
+plt.show()
+
+#%%
+print('min: ', akl_ti_descstats_o70.median_time_diff_s_id.min())
+print('max: ', akl_ti_descstats_o70.median_time_diff_s_id.max())
+
+
+
+
+#%%
+akl_ti_mean_df_count_n = akl_ti_descstats_o70.mean_time_diff_s_id.value_counts().to_frame() # count of mean time intervals 
+akl_ti_mean_df_count_p = akl_ti_descstats_o70.mean_time_diff_s_id.value_counts(normalize=True).to_frame() # %
+
+print(akl_ti_mean_df_count_n)
+print(akl_ti_mean_df_count_p)
+
+# describe disrtibution of mean
+akl_ti_mean_df_count_n_t = akl_ti_mean_df_count_n.reset_index() # to get mean_time_diff_s_id column
+akl_ti_mean_df_count_n_t_s = akl_ti_mean_df_count_n_t.sort_values('mean_time_diff_s_id', ascending=True) # the lower the stdv time the better
+
+akl_ti_mean_df_count_p_t = akl_ti_mean_df_count_p.reset_index() # to get mean_time_diff_s_id column
+akl_ti_mean_df_count_p_t_s = akl_ti_mean_df_count_p_t.sort_values('mean_time_diff_s_id', ascending=True) # the lower the stdv time the better
+
+#merge count and proportion df
+akl_ti_mean_df_cp = pd.merge(akl_ti_mean_df_count_n_t_s, akl_ti_mean_df_count_p_t_s)
+akl_ti_mean_df_cp
+#%%
+print(f"Skewness: {akl_ti_mean_df_count_n_t_s['mean_time_diff_s_id'].skew()}")
+print(f"Kurtosis: {akl_ti_mean_df_count_n_t_s['mean_time_diff_s_id'].kurt()}")
+
+
+
+#%%
+#### standard deviation ####
+akl_ti_descstats_o70["std_time_diff_s_id"].hist(bins=np.arange(min(akl_ti_descstats_o70.median_time_diff_s_id), max(akl_ti_descstats_o70.median_time_diff_s_id) + 60, 60))
+plt.title("Distribution of stdv of time intervals between trajectory points by users with at least 70 trajectort points")
+plt.xlabel("stdvv of time between points")
+plt.xticks(rotation=0)
+plt.ylabel("Frequency")
+#plt.xlim(0,1300) # setting limits for counts / not including outliers
+plt.show()
 
 #### classify users based on median time between consecutive trajectory points ####
 #%% classification of median time between trajectory points
+akl_ti_descstats_o70_bins = akl_ti_descstats_o70
+#bins = [0, 9, 15, 60, 180, 600, 900, 1800, 15000] # includes the edges
+labels = ['< 10 s', '10 to 15 s', '16 to 60 s', '61 to 180 s', '181 to 600 s', '601 to 900 s', '901 to 1800 s', '1801 to 15000 s']
+akl_ti_descstats_o70_bins['bin'] = pd.cut(x = akl_ti_descstats_o70_bins['median_time_diff_s_id'], bins = bins, labels = labels, include_lowest = True)
+akl_ti_descstats_o70_bins
 # <10 seconds intervals: very high quality (from GPS receivers, or apps focussed on tracking)
+
 # < 30 seconds interval: high quality
+
 # < 60 seconds interval: high quality
 
-
+#%%
+#### adding descriptive statistics information to trajectory points ####
