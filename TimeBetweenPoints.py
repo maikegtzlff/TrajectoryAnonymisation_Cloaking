@@ -170,14 +170,14 @@ plt.show()
 
 #%%
 #### write to csv ####
-akl_ti_descstats_ = akl_ti_descstats.loc[(akl_ti_descstats['n'] != 1)] # remove users with only one point in df (cause NaN means etc)
-akl_ti_descstats_
+#akl_ti_descstats_ = akl_ti_descstats.loc[(akl_ti_descstats['n'] != 1)] # remove users with only one point in df (cause NaN means etc)
+#akl_ti_descstats_
 #akl_ti_descstats_.to_csv('Output/Filtering/A_20_28_04_descriptivestatistics.csv', index=False)
 akl_ti_descstats = pd.read_csv('Output/Filtering/A_20_28_04_descriptivestatistics.csv') 
-
+print(1 in akl_ti_descstats['n'].unique())
 
 #%% min and max median, standard deviation
-akl_ti_median_df_id.describe()
+#akl_ti_median_df_id.describe()
 # min 1 sec median time difference between points
 # max 668229 sec median time difference between points
 # stdv 62850.324561
@@ -202,7 +202,7 @@ plt.show()
 akl_ti_descstats_o70.median_time_diff_s_id.max() # 14,155
 
 #%% distribution of median time between points
-bins = [0, 9, 15, 60, 180, 600, 900, 1800, 15000]
+bins = [0, 9, 15, 60, 180, 300, 600, 900, 1800, 15000]
 akl_ti_descstats_o70["median_time_diff_s_id"].hist(bins=bins)
 #akl_ti_descstats_o70["median_time_diff_s_id"].hist(bins=np.arange(min(akl_ti_descstats_o70.median_time_diff_s_id), max(akl_ti_descstats_o70.median_time_diff_s_id) + 60, 60))
 plt.title("Distribution of median of time intervals between trajectory points by users with at least 70 trajectory points")
@@ -210,7 +210,7 @@ plt.xlabel("median of seconds between points by user")
 #plt.xticks(rotation=0)
 plt.xticks(bins)
 plt.ylabel("Frequency")
-plt.xlim(0,1800) # setting limits for counts / not including outliers
+plt.xlim(0,600) # setting limits for counts / not including outliers
 #plt.ylim(0,4000) # setting limits for counts / not including outliers
 
 plt.show()
@@ -218,7 +218,6 @@ plt.show()
 #%%
 print('min: ', akl_ti_descstats_o70.median_time_diff_s_id.min())
 print('max: ', akl_ti_descstats_o70.median_time_diff_s_id.max())
-
 
 
 
@@ -252,38 +251,7 @@ plt.title("Distribution of stdv of time intervals between trajectory points by u
 plt.xlabel("stdvv of time between points")
 plt.xticks(rotation=0)
 plt.ylabel("Frequency")
-#plt.xlim(0,1300) # setting limits for counts / not including outliers
+#plt.xlim(0,600) # setting limits for counts / not including outliers
 plt.show()
 
-#### classify users based on median time between consecutive trajectory points ####
-#%% classification of median time between trajectory points
-akl_ti_descstats_o70_bins = akl_ti_descstats_o70
-#bins = [0, 9, 15, 60, 180, 600, 900, 1800, 15000] # includes the edges
-labels = ['< 10 s', '10 to 15 s', '16 to 60 s', '61 to 180 s', '181 to 600 s', '601 to 900 s', '901 to 1800 s', '1801 to 15000 s']
-akl_ti_descstats_o70_bins['bin'] = pd.cut(x = akl_ti_descstats_o70_bins['median_time_diff_s_id'], bins = bins, labels = labels, include_lowest = True)
-akl_ti_descstats_o70_bins
-# <10 seconds intervals: very high quality (from GPS receivers, or apps focussed on tracking)
 
-# < 30 seconds interval: high quality
-
-# < 60 seconds interval: high quality
-
-#%%
-akl_td_nd # 23,877,229 rows
-#%%
-#### adding descriptive statistics information to trajectory points ####
-
-# only keeep users from the descriptive statistics df (i.e. over 70 points per user, not two points collected at the same time for the same user)
-# many-to-one, inner 
-akl_bins = pd.merge(
-    akl_td_nd, akl_ti_descstats_o70_bins, on=['hashed_id', 'hashed_id']
-    )
-
-akl_bins # 22,486,444 rows 
-
-#%%
-akl_bins.head()
-
-#%% write to csv
-akl_bins.to_csv('Output/Filtering/A_20_28_04_points_descriptivestatistics.csv', index=False)
-#akl_bins = pd.read_csv('Output/Filtering/A_20_28_04_points_descriptivestatistics.csv') 
