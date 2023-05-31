@@ -41,13 +41,6 @@ print(len(gdf))
 #gdf_topuser.plot()
 
 
-#%%
-gdf.head() # no trajectory id
-#%% create trajectory id
-gdf['trajectory_id'] = gdf['datetime_nz'] + gdf['hashed_id']
-gdf.head() 
-
-
 
 #%% #### calculate time between consecutive trajectory points ####
 #%% time intervals between trajectory points
@@ -115,3 +108,46 @@ df_dist_nf
 
 #%%
 df_dist_nf.to_csv('Output/Clustering/NoiseFiltering/top250_noisefiltered_A_20_28_04.csv', index = False)
+
+
+
+
+
+
+
+
+
+
+
+
+#%% noise filtering in skmob # noise filtering the manually noise filtered data
+
+#%% adding trajectory id
+gdf['datetime_nz_dt'] = pd.to_datetime(gdf['datetime_nz'])
+gdf['date'] = gdf['datetime_nz_dt'].dt.date
+gdf['trajectory_id'] = gdf['hashed_id'] + '_' + gdf['date'].astype(str)
+gdf.head()
+
+#%% preprocessing: create trajectories (TrajDaTaFrame in Scikit)
+tdf = skmob.TrajDataFrame(gdf, latitude='latitude', longitude = 'longitude', datetime='datetime_nz', user_id='hashed_id', trajectory_id='trajectory_id', crs={'init':'epsg:4167'}) 
+
+print('number of users: ', len(tdf.uid.unique()))
+print('number of trajectories: ', len(tdf.tid.unique()))
+tdf.head()
+
+#%% noise filtering
+from skmob.preprocessing import filtering
+# filter out all points with a speed (in km/h) from the previous point higher than 500 km/h
+ftdf = filtering.filter(tdf, max_speed_kmh=150)
+print(ftdf.parameters)
+
+n_deleted_points = len(tdf) - len(ftdf) # number of deleted points
+print('points deleted:', n_deleted_points) # 303728
+
+#%% 
+print('points data sample:', len(tdf)) # after manually noise filtering
+print('points after noise filtering (max speed = 150 km/h) sample:', len(ftdf)) # after skmob noise filtering manually: 2746628 skmob: 2754119
+
+#%% 
+ftdf.to_csv('Output/Clustering/NoiseFiltering/A_20_28_04_descriptivestatistics_binstimedifference_top250_ftdf_150kmh.csv', index=False)
+
