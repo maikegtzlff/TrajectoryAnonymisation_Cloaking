@@ -283,3 +283,87 @@ c_top2_df = pd.DataFrame(
 
 df_metrics = pd.concat([nf_df, c_a_df, c_top5_df, c_top2_df])
 df_metrics
+
+
+#%%
+df_metrics.to_csv('Output/Masking/Cloaking/Cloaking_metrics.csv', index=False)  
+
+
+
+
+
+
+#%%% scatterplots
+# radius of gyration before and after cloaking
+# combine df for rg
+
+rg_df_ = rg_df.rename(columns={'radius_of_gyration': 'nf_radius_of_gyration'})
+rg_cloaked_all_df_ = rg_cloaked_all_df.rename(columns={'radius_of_gyration': 'all_radius_of_gyration'})
+rg_cloaked_top5_df_ = rg_cloaked_top5_df.rename(columns={'radius_of_gyration': 'top5_radius_of_gyration'})
+rg_cloaked_top2_df_ = rg_cloaked_top2_df.rename(columns={'radius_of_gyration': 'top2_radius_of_gyration'})
+
+#%%
+rg_cloaking = pd.merge(pd.merge(pd.merge(rg_df_, rg_cloaked_all_df_, on='uid'), rg_cloaked_top5_df_, on='uid'), rg_cloaked_top2_df_, on='uid')
+rg_cloaking
+
+#%%
+plt.scatter(rg_cloaking.top2_radius_of_gyration, rg_cloaking.nf_radius_of_gyration)
+
+plt.title('raidus of gyration before cloaking vs after cloaking')
+plt.xlabel('radius of gyration after cloaking top 2')
+plt.ylabel('radius of gyration')
+
+plt.show()
+
+#%%
+plt.scatter(rg_cloaking.top5_radius_of_gyration, rg_cloaking.nf_radius_of_gyration)
+
+plt.title('raidus of gyration before cloaking vs after cloaking')
+plt.xlabel('radius of gyration after cloaking top 5')
+plt.ylabel('radius of gyration')
+
+plt.show()
+
+#%%
+plt.scatter(rg_cloaking.all_radius_of_gyration, rg_cloaking.nf_radius_of_gyration)
+
+plt.title('raidus of gyration before cloaking vs after cloaking')
+plt.xlabel('radius of gyration after cloaking all potentially significant points')
+plt.ylabel('radius of gyration')
+
+plt.show()
+
+
+#%% radius of gyration vs information loss
+# rg_cloaking # combined radius of gyration
+# df_cloaked # % information loss
+df_cloaked_rg = pd.merge(df_cloaked, rg_cloaking, on='uid')# merge dfs
+df_cloaked_rg
+
+
+#%%
+plt.scatter(df_cloaked_rg.per_lst_pts_cloaking_top2, df_cloaked_rg.nf_radius_of_gyration)
+
+plt.title('raidus of gyration before cloaking vs information loss')
+plt.xlabel('information loss after cloaking top 2')
+plt.ylabel('radius of gyration')
+
+plt.show()
+
+#%%
+plt.scatter(df_cloaked_rg.per_lst_pts_cloaking_top5, df_cloaked_rg.nf_radius_of_gyration)
+
+plt.title('raidus of gyration before cloaking vs information loss')
+plt.xlabel('information loss after cloaking top 5')
+plt.ylabel('radius of gyration')
+
+plt.show()
+
+#%%
+plt.scatter(df_cloaked_rg.per_lst_pts_cloaking_a, df_cloaked_rg.nf_radius_of_gyration)
+
+plt.title('raidus of gyration before cloaking vs information loss')
+plt.xlabel('information loss after cloaking all potentially significant points')
+plt.ylabel('radius of gyration')
+
+plt.show()
