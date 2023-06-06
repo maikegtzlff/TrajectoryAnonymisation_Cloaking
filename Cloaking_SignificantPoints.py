@@ -59,8 +59,6 @@ r_trajectory_noisefiltered_pts_count_u = r_trajectory_noisefiltered.groupby(['ui
 r_trajectory_noisefiltered_pts_count_u
 
 
-
-
 #%%
 # 1.1) radius of gyration before masking
 import skmob
@@ -82,16 +80,10 @@ print('total number of points lost: ', tdf.shape[0] - tdf_nf_cloaked_all.shape[0
 rg_cloaked_all_df = radius_of_gyration(tdf_nf_cloaked_all)
 rg_cloaked_all_df
 
-
-
 #%%
 # 3.2) number of points by user after cloaking
 df_cloaking_a_pts_count_u = tdf_nf_cloaked_all.groupby(['uid']).size().reset_index(name='pts_cloaking_a')
 df_cloaking_a_pts_count_u
-
-
-
-
 
 #%% 4) merge df and calculate number of points lost
 df_cloaked = pd.merge(r_trajectory_noisefiltered_pts_count_u, df_cloaking_a_pts_count_u, on = ['uid', 'uid'], how = 'outer') # based on user
@@ -156,6 +148,75 @@ df_metrics
 
 #%% CLOAKING: top 5
 
+r_trajectory_sig.rank_5050.unique()
+#%%  create list of top 5 
+# removing rank 999 
+r_trajectory_sig_top5 = r_trajectory_sig.loc[r_trajectory_sig['rank_5050'] != 9.99e+02 ]
+# list of points to remove
+list_top5_clustered_points = r_trajectory_sig_top5['point_id'].values.tolist() 
+print('number of points in list: ', len(list_top5_clustered_points)) # 21462, before: 21,486 = -24 points
+
+#%% CLOAKING tdf of top5 
+print('number of points before cloaking: ', tdf.shape[0] )
+tdf_nf_cloaked_top5 = tdf[~tdf.point_id.isin(list_top5_clustered_points)]
+print('number of points after cloaking top 5: ', tdf_nf_cloaked_top5.shape[0])
+print('total number of points lost: ', tdf.shape[0] - tdf_nf_cloaked_top5.shape[0]) # 22377
+
+
+#%% 3.1) radius of gryation after cloaking
+rg_cloaked_top5_df = radius_of_gyration(tdf_nf_cloaked_top5)
+rg_cloaked_top5_df
+
+#%%
+# 3.2) number of points by user after cloaking
+df_cloaking_top5_pts_count_u = tdf_nf_cloaked_top5.groupby(['uid']).size().reset_index(name='pts_cloaking_top5')
+df_cloaking_top5_pts_count_u
+
+#%% 4) merge df and calculate number of points lost
+
+df_cloaked = pd.merge(df_cloaked, df_cloaking_top5_pts_count_u, on = ['uid', 'uid'], how = 'outer') # based on user
+df_cloaked['lst_pts_cloaking_top5'] = df_cloaked.pts_nf - df_cloaked.pts_cloaking_top5
+df_cloaked['per_lst_pts_cloaking_top5'] = 100-(df_cloaked.pts_cloaking_top5 / df_cloaked.pts_nf *100)
+
+df_cloaked 
+
+#%%
+c_top5_df = pd.DataFrame(
+    {'method': ['cloaked top 5'], 
+    # total number of points
+    'min_t_n_pts': [df_cloaking_top5_pts_count_u.pts_cloaking_top5.min()],
+    'max_t_n_pts': [df_cloaking_top5_pts_count_u.pts_cloaking_top5.max()],
+    'mean_t_n_pts': [df_cloaking_top5_pts_count_u.pts_cloaking_top5.mean()], 
+    'median_t_n_pts': [df_cloaking_top5_pts_count_u.pts_cloaking_top5.median()], 
+    'stdv_t_n_pts': [df_cloaking_top5_pts_count_u.pts_cloaking_top5.std()],
+    # number of points lost
+    'min_n_pts_lst': [df_cloaked.lst_pts_cloaking_top5.min()],
+    'max_n_pts_lst': [df_cloaked.lst_pts_cloaking_top5.max()],
+    'mean_n_pts_lst': [df_cloaked.lst_pts_cloaking_top5.mean()], 
+    'median_n_pts_lst': [df_cloaked.lst_pts_cloaking_top5.median()], 
+    'stdv_n_pts_lst': [df_cloaked.lst_pts_cloaking_top5.std()],
+    # percentage of points lost
+    'min_per_pts_lst': [df_cloaked.per_lst_pts_cloaking_top5.min()],
+    'max_per_pts_lst': [df_cloaked.per_lst_pts_cloaking_top5.max()],
+    'mean_per_pts_lst': [df_cloaked.per_lst_pts_cloaking_top5.mean()], 
+    'median_per_pts_lst': [df_cloaked.per_lst_pts_cloaking_top5.median()], 
+    'stdv_per_pts_lst': [df_cloaked.per_lst_pts_cloaking_top5.std()],
+    # radius of gyration
+    'min_r_gyr': [rg_cloaked_top5_df.radius_of_gyration.min()],
+    'max_r_gyr': [rg_cloaked_top5_df.radius_of_gyration.max()],
+    'mean_r_gyr': [rg_cloaked_top5_df.radius_of_gyration.mean()], 
+    'median_r_gyr': [rg_cloaked_top5_df.radius_of_gyration.median()], 
+    'stdv_r_gyr': [rg_cloaked_top5_df.radius_of_gyration.std()]
+    }
+    )
+
+
+
+df_metrics = pd.concat([nf_df, c_a_df, c_top5_df])
+df_metrics
+
+
 
 
 #%% CLOAKING: top 2
+# keeping ranks <= 2
