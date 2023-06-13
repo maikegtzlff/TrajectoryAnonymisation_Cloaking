@@ -151,12 +151,12 @@ def get_cloaking(top_rank, c_gdf, buffer_dist, t_gdf):
 
 
 #%% define function to calculate information loss
-def get_information_loss(tgdf, mgdf):
+def get_information_loss(tgdf, mgdf, mmethod, desc=True):
     '''
     calcualtes number of points lost
     tgdf = raw trajectory gdf (noise filtered etc)
     mgdf = masked trajectory gdf
-
+    desc = argument to return description of information loss or information loss by users, True or False, default True
     '''
     # number of points before masking
     tgdf_count_u= tgdf.groupby(['uid']).size().reset_index(name='n_pts_raw')
@@ -167,34 +167,26 @@ def get_information_loss(tgdf, mgdf):
     # join df and calculate number of points lost
     t_masked_diff = pd.merge(tgdf_count_u, mgdf_count_u, how="outer", on=['uid', 'uid'])
     t_masked_diff['diff_pts_amasking'] = t_masked_diff['n_pts_raw']-t_masked_diff['n_pts_amasking']
-    return(t_masked_diff)
 
-
-#%% define function to fill df of describtive statistics
-def get_il_description(mmethod, t_masked_diff, n_pts_amasking):
-    '''
-    df describing the masking method, and average information loss per user
-    mmethod = masking method, as string, i.e. 'tpop top2 b200m'
-    t_masked_diff = df of information loss by user
-    n_pts_amasking = column of information loss, i.e. 'diff_pts_amasking'
-    ''' 
-    il_desc = pd.DataFrame(
-        {'method': [mmethod], 
-        # total number of points (by user) in buffers
-        'min_n_pts_u': [t_masked_diff[n_pts_amasking].min()],
-        'max_n_pts_u': [t_masked_diff[n_pts_amasking].max()],
-        'mean_n_pts_u': [t_masked_diff[n_pts_amasking]mean()], 
-        'median_n_pts_u': [t_masked_diff[n_pts_amasking]median()], 
-        'stdv_n_pts_u': [t_masked_diff[n_pts_amasking].std()]
-        }
-    )
-
-    return(il_desc)
-
-
-
-
-
+    # deciding which df to return
+    if desc == False:
+        return(t_masked_diff)
+    elif desc == True:
+        il_desc = pd.DataFrame(
+            {'method': [mmethod], 
+            # total number of points (by user) in buffers
+            'min_n_pts_u': [t_masked_diff['n_pts_amasking'].min()],
+            'max_n_pts_u': [t_masked_diff['n_pts_amasking'].max()],
+            'mean_n_pts_u': [t_masked_diff['n_pts_amasking'].mean()], 
+            'median_n_pts_u': [t_masked_diff['n_pts_amasking'].median()], 
+            'stdv_n_pts_u': [t_masked_diff['n_pts_amasking'].std()]
+            }
+        )
+        return(il_desc)
+        
+    else:
+        print('desc must be True of False to return df')
+        
 
 
 #%% cloaking
@@ -202,11 +194,9 @@ claoked_ta = get_cloaking(2, c_2193, 200, t_2193)
 claoked_ta
 
 #%% calculate information loss
-c_top2_b200_il = get_information_loss(t_2193, cloaked)
-c_top2_b200_il
+claoked_ta_il = get_information_loss(t_2193, claoked_ta, 'cloaking top2 b200m')
+claoked_ta_il
 
-#%%
-c_top2_b200_il_desc = get_il_description('tpop top2 b200m', c_top2_b200_il, 'diff_pts_amasking' )
-c_top2_b200_il_desc
+
 
 
