@@ -148,7 +148,6 @@ tpip_top2_b200 = get_tpip(2, c_2193, 200, t_2193)
 tpip_top2_b200
 
 
-
 #%% counts of points within sensitive buffers by user
 
 tpip_top2_b200_count_u = tpip_top2_b200.groupby(['uid']).size().reset_index(name='n_pip')
@@ -168,34 +167,70 @@ tpip_top2_b200_ds = pd.DataFrame(
 tpip_top2_b200_ds
 
 
+
+#%% define function to remove points in buffers (pip) from df
+
+def get_cloaking(tpip, tgdf):
+    '''
+    removes points in polygon from gdf
+    tpip = points in polygon
+    tgdf = trajectory gdf
+    '''
+    # array of points to remove
+    tpip_a = tpip.point_id.unique()
+    tpip_cloaked = tgdf[~tgdf['point_id'].isin(tpip_a)] # keeps points not in list = removes points in list
+
+    return(tpip_cloaked)
+
 #%% remove point in buffers (tpip) from df 
-# array of points to remove - unique point id
-tpip_top2_b200_pid = tpip_top2_b200.point_id.unique()
+cloaked = get_cloaking(tpip_top2_b200,t_2193)
+cloaked
 
-t_2193_cloaked_top2_b200 = t_2193[~t_2193['point_id'].isin(tpip_top2_b200_pid)] # keeps points not in list = removes points in list
+#%% define function to calculate information loss
+def get_information_loss(tgdf, mgdf):
+    '''
+    calcualtes number of points lost
+    tgdf = raw trajectory gdf (noise filtered etc)
+    mgdf = masked trajectory gdf
 
-#%% calculate points lost
-t_2193_cloaked_top2_b200_count_u = t_2193_cloaked_top2_b200.groupby(['uid']).size().reset_index(name='n_pts_acloaking_top2_b200')
-t_2193_count_u= t_2193.groupby(['uid']).size().reset_index(name='n_pts_raw')
+    '''
+    # number of points before masking
+    tgdf_count_u= tgdf.groupby(['uid']).size().reset_index(name='n_pts_raw')
 
-# join counts based on uid to calculate difference
-t_2193_cloaked_top2_b200_diff = pd.merge(t_2193_count_u, t_2193_cloaked_top2_b200_count_u, how="outer", on=['uid', 'uid'])
+    # number of points after masking
+    mgdf_count_u = mgdf.groupby(['uid']).size().reset_index(name='n_pts_amasking')
 
-# calculate points cloaked
-t_2193_cloaked_top2_b200_diff['diff_pts_acloaking_top2_b200'] = t_2193_cloaked_top2_b200_diff['n_pts_raw']-t_2193_cloaked_top2_b200_diff['n_pts_acloaking_top2_b200']
-t_2193_cloaked_top2_b200_diff
+    # join df and calculate number of points lost
+    t_masked_diff = pd.merge(tgdf_count_u, mgdf_count_u, how="outer", on=['uid', 'uid'])
+    t_masked_diff['diff_pts_amasking'] = t_masked_diff['n_pts_raw']-t_masked_diff['n_pts_amasking']
+    return(t_masked_diff)
 
+#%%
+c_top2_b200_il = get_information_loss(t_2193, cloaked)
+c_top2_b200_il
+#%% define function to fill df of describtive statistics
+def get_il_description(mmethod, t_masked_diff, n_pts_amasking):
+    '''
+    df describing the masking method, and average information loss per user
+    mmethod = masking method, as string, i.e. 'tpop top2 b200m'
+    t_masked_diff = df of information loss by user
+    n_pts_amasking = column of information loss, i.e. 'diff_pts_amasking'
+    ''' 
+    il_desc = pd.DataFrame(
+        {'method': [mmethod], 
+        # total number of points (by user) in buffers
+        'min_n_pts_u': [t_masked_diff[n_pts_amasking].min()],
+        'max_n_pts_u': [t_masked_diff[n_pts_amasking].max()],
+        'mean_n_pts_u': [t_masked_diff[n_pts_amasking]mean()], 
+        'median_n_pts_u': [t_masked_diff[n_pts_amasking]median()], 
+        'stdv_n_pts_u': [t_masked_diff[n_pts_amasking].std()]
+        }
+    )
 
-t_2193_cloaked_top2_b200_diff_ds = pd.DataFrame(
-    {'method': ['tpip top2 200m'], 
-    # total number of points (by user) in buffers
-    'min_n_pts_u': [t_2193_cloaked_top2_b200_diff.diff_pts_acloaking_top2_b200.min()],
-    'max_n_pts_u': [t_2193_cloaked_top2_b200_diff.diff_pts_acloaking_top2_b200.max()],
-    'mean_n_pts_u': [t_2193_cloaked_top2_b200_diff.diff_pts_acloaking_top2_b200.mean()], 
-    'median_n_pts_u': [t_2193_cloaked_top2_b200_diff.diff_pts_acloaking_top2_b200.median()], 
-    'stdv_n_pts_u': [t_2193_cloaked_top2_b200_diff.diff_pts_acloaking_top2_b200.std()]
-    }
-)
+    return(il_desc)
 
-t_2193_cloaked_top2_b200_diff_ds
+#%%
+c_top2_b200_il_desc = get_il_description('tpop top2 b200m', c_top2_b200_il, 'diff_pts_amasking' )
+c_top2_b200_il_desc
+
 
