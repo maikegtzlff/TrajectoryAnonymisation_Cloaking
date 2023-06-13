@@ -144,12 +144,58 @@ def get_tpip(top_rank, c_gdf, buffer_dist, t_gdf):
 
 #%%
 
-tpip_top2_b200 = get_tpip(2, c_2193, 200, t_2193.head(5000))
+tpip_top2_b200 = get_tpip(2, c_2193, 200, t_2193)
 tpip_top2_b200
 
 
 
 #%% counts of points within sensitive buffers by user
-tpip_top2_b200.groupby(['uid']).count()
 
+tpip_top2_b200_count_u = tpip_top2_b200.groupby(['uid']).size().reset_index(name='n_pip')
+tpip_top2_b200_count_u
+
+tpip_top2_b200_ds = pd.DataFrame(
+    {'method': ['tpip top2 200m'], 
+    # total number of points (by user) in buffers
+    'min_n_pts_u': [tpip_top2_b200_count_u.n_pip.min()],
+    'max_n_pts_u': [tpip_top2_b200_count_u.n_pip.max()],
+    'mean_n_pts_u': [tpip_top2_b200_count_u.n_pip.mean()], 
+    'median_n_pts_u': [tpip_top2_b200_count_u.n_pip.median()], 
+    'stdv_n_pts_u': [tpip_top2_b200_count_u.n_pip.std()]
+    }
+)
+
+tpip_top2_b200_ds
+
+
+#%% remove point in buffers (tpip) from df 
+# array of points to remove - unique point id
+tpip_top2_b200_pid = tpip_top2_b200.point_id.unique()
+
+t_2193_cloaked_top2_b200 = t_2193[~t_2193['point_id'].isin(tpip_top2_b200_pid)] # keeps points not in list = removes points in list
+
+#%% calculate points lost
+t_2193_cloaked_top2_b200_count_u = t_2193_cloaked_top2_b200.groupby(['uid']).size().reset_index(name='n_pts_acloaking_top2_b200')
+t_2193_count_u= t_2193.groupby(['uid']).size().reset_index(name='n_pts_raw')
+
+# join counts based on uid to calculate difference
+t_2193_cloaked_top2_b200_diff = pd.merge(t_2193_count_u, t_2193_cloaked_top2_b200_count_u, how="outer", on=['uid', 'uid'])
+
+# calculate points cloaked
+t_2193_cloaked_top2_b200_diff['diff_pts_acloaking_top2_b200'] = t_2193_cloaked_top2_b200_diff['n_pts_raw']-t_2193_cloaked_top2_b200_diff['n_pts_acloaking_top2_b200']
+t_2193_cloaked_top2_b200_diff
+
+
+t_2193_cloaked_top2_b200_diff_ds = pd.DataFrame(
+    {'method': ['tpip top2 200m'], 
+    # total number of points (by user) in buffers
+    'min_n_pts_u': [t_2193_cloaked_top2_b200_diff.diff_pts_acloaking_top2_b200.min()],
+    'max_n_pts_u': [t_2193_cloaked_top2_b200_diff.diff_pts_acloaking_top2_b200.max()],
+    'mean_n_pts_u': [t_2193_cloaked_top2_b200_diff.diff_pts_acloaking_top2_b200.mean()], 
+    'median_n_pts_u': [t_2193_cloaked_top2_b200_diff.diff_pts_acloaking_top2_b200.median()], 
+    'stdv_n_pts_u': [t_2193_cloaked_top2_b200_diff.diff_pts_acloaking_top2_b200.std()]
+    }
+)
+
+t_2193_cloaked_top2_b200_diff_ds
 
