@@ -56,9 +56,10 @@ c_2193.plot() # plot of all centroids
 
 
 
-#%% define function to buffer and intersect
-def get_tpip(top_rank, c_gdf, buffer_dist, t_gdf):
-    '''identifies trajectory points within sensitive buffers
+#%% define function to cloak gdf
+def get_cloaking(top_rank, c_gdf, buffer_dist, t_gdf):
+    '''
+    identifies trajectory points within sensitive buffers and removes these from the trajctory gdf
     top_rank = number of top ranks
     c_gdf = gdf of centroids to be buffers
     buffer_dist = buffer distance (in unit of crs, m)
@@ -138,53 +139,16 @@ def get_tpip(top_rank, c_gdf, buffer_dist, t_gdf):
     if 'True' in tpip_df['point_id_d'].unique():
         print('at least one point intersects with multiple buffers, keeping first occurence')
         # keep non-duplicates
-        tpip_df = tpip_df.loc[tpip_df['point_id_d']==False]
+        tpip_df = tpip_df.loc[tpip_df['point_id_d']==False] # points have the geometry of the buffer they intersect with
 
-    return(tpip_df) # points have the geometry of the buffer they intersect with
-
-#%%
-
-tpip_top2_b200 = get_tpip(2, c_2193, 200, t_2193)
-tpip_top2_b200
-
-
-#%% counts of points within sensitive buffers by user
-
-tpip_top2_b200_count_u = tpip_top2_b200.groupby(['uid']).size().reset_index(name='n_pip')
-tpip_top2_b200_count_u
-
-tpip_top2_b200_ds = pd.DataFrame(
-    {'method': ['tpip top2 200m'], 
-    # total number of points (by user) in buffers
-    'min_n_pts_u': [tpip_top2_b200_count_u.n_pip.min()],
-    'max_n_pts_u': [tpip_top2_b200_count_u.n_pip.max()],
-    'mean_n_pts_u': [tpip_top2_b200_count_u.n_pip.mean()], 
-    'median_n_pts_u': [tpip_top2_b200_count_u.n_pip.median()], 
-    'stdv_n_pts_u': [tpip_top2_b200_count_u.n_pip.std()]
-    }
-)
-
-tpip_top2_b200_ds
-
-
-
-#%% define function to remove points in buffers (pip) from df
-
-def get_cloaking(tpip, tgdf):
-    '''
-    removes points in polygon from gdf
-    tpip = points in polygon
-    tgdf = trajectory gdf
-    '''
-    # array of points to remove
-    tpip_a = tpip.point_id.unique()
-    tpip_cloaked = tgdf[~tgdf['point_id'].isin(tpip_a)] # keeps points not in list = removes points in list
+    # removing pip from trajectory gdf
+    tpip_a = tpip_df.point_id.unique() # array of points to remove
+    tpip_cloaked = t_gdf[~t_gdf['point_id'].isin(tpip_a)] # keeps points not in list = removes points in list
 
     return(tpip_cloaked)
 
-#%% remove point in buffers (tpip) from df 
-cloaked = get_cloaking(tpip_top2_b200,t_2193)
-cloaked
+
+
 
 #%% define function to calculate information loss
 def get_information_loss(tgdf, mgdf):
@@ -205,9 +169,7 @@ def get_information_loss(tgdf, mgdf):
     t_masked_diff['diff_pts_amasking'] = t_masked_diff['n_pts_raw']-t_masked_diff['n_pts_amasking']
     return(t_masked_diff)
 
-#%%
-c_top2_b200_il = get_information_loss(t_2193, cloaked)
-c_top2_b200_il
+
 #%% define function to fill df of describtive statistics
 def get_il_description(mmethod, t_masked_diff, n_pts_amasking):
     '''
@@ -228,6 +190,20 @@ def get_il_description(mmethod, t_masked_diff, n_pts_amasking):
     )
 
     return(il_desc)
+
+
+
+
+
+
+
+#%% cloaking
+claoked_ta = get_cloaking(2, c_2193, 200, t_2193)
+claoked_ta
+
+#%% calculate information loss
+c_top2_b200_il = get_information_loss(t_2193, cloaked)
+c_top2_b200_il
 
 #%%
 c_top2_b200_il_desc = get_il_description('tpop top2 b200m', c_top2_b200_il, 'diff_pts_amasking' )
