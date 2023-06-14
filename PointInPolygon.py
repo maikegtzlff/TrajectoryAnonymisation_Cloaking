@@ -5,8 +5,12 @@ import os
 import numpy as np
 import pandas as pd 
 import geopandas as gpd
-import matplotlib.pyplot as plt
 import shapely
+
+import matplotlib.pyplot as plt
+from matplotlib import rcParams
+plt.style.use("ggplot")
+rcParams['figure.figsize'] = (12, 6)
 
 import skmob
 from skmob.measures.individual import radius_of_gyration
@@ -164,35 +168,50 @@ def get_information_loss(tgdf, mgdf, mmethod, desc=True):
     # % of points lost
     t_masked_diff['diff_per_pts_amasking'] = t_masked_diff['diff_n_pts_amasking']/t_masked_diff['n_pts_raw']*100
 
+    # radius of gyration
+    m_rg = skmob.measures.individual.radius_of_gyration(mgdf)
+    m_rg.rename(columns={'radius_of_gyration': 'radius_of_gyration_km'}, inplace= True)
+    m_rg['radius_of_gyration_m'] = m_rg['radius_of_gyration_km'] * 1000 
+
+    # join df 
+    t_masked_diff_rg = pd.merge(t_masked_diff, m_rg, how="outer", on=['uid', 'uid'])
+
     # deciding which df to return
     if desc == False:
-        return(t_masked_diff)
+        return(t_masked_diff_rg)
     elif desc == True:
         il_desc = pd.DataFrame(
             {'method': [mmethod], 
             # total number of points after masking
-            'total_n_pts': [t_masked_diff['n_pts_amasking'].sum()],
-            'min_n_pts_u': [t_masked_diff['n_pts_amasking'].min()],
-            'max_n_pts_u': [t_masked_diff['n_pts_amasking'].max()],
-            'mean_n_pts_u': [t_masked_diff['n_pts_amasking'].mean()], 
-            'median_n_pts_u': [t_masked_diff['n_pts_amasking'].median()], 
-            'stdv_n_pts_u': [t_masked_diff['n_pts_amasking'].std()], 
+            'total_n_pts': [t_masked_diff_rg['n_pts_amasking'].sum()],
+            'min_n_pts_u': [t_masked_diff_rg['n_pts_amasking'].min()],
+            'max_n_pts_u': [t_masked_diff_rg['n_pts_amasking'].max()],
+            'mean_n_pts_u': [t_masked_diff_rg['n_pts_amasking'].mean()], 
+            'median_n_pts_u': [t_masked_diff_rg['n_pts_amasking'].median()], 
+            'stdv_n_pts_u': [t_masked_diff_rg['n_pts_amasking'].std()], 
+            # radius of gyration
+            'min_r_gyr_m': [t_masked_diff_rg['radius_of_gyration_m'].min()],
+            'max_r_gyr_m': [t_masked_diff_rg['radius_of_gyration_m'].max()],
+            'mean_r_gyr_m': [t_masked_diff_rg['radius_of_gyration_m'].mean()], 
+            'median_r_gyr_m': [t_masked_diff_rg['radius_of_gyration_m'].median()], 
+            'stdv_r_gyr_m': [t_masked_diff_rg['radius_of_gyration_m'].std()], 
             # total number of points lost in data sample
-            'total_n_pts_lst': [t_masked_diff['diff_n_pts_amasking'].sum()],
-            'total_per_pts_lst': [t_masked_diff['diff_n_pts_amasking'].sum()/t_masked_diff['n_pts_raw'].sum()*100],
+            'total_n_pts_lst': [t_masked_diff_rg['diff_n_pts_amasking'].sum()],
+            'total_per_pts_lst': [t_masked_diff_rg['diff_n_pts_amasking'].sum()/t_masked_diff_rg['n_pts_raw'].sum()*100],
             # total number of points (by user) removed
-            'min_n_pts_lst_u': [t_masked_diff['diff_n_pts_amasking'].min()],
-            'max_n_pts_lst_u': [t_masked_diff['diff_n_pts_amasking'].max()],
-            'mean_n_pts_lst_u': [t_masked_diff['diff_n_pts_amasking'].mean()], 
-            'median_n_pts_lst_u': [t_masked_diff['diff_n_pts_amasking'].median()], 
-            'stdv_n_pts_lst_u': [t_masked_diff['diff_n_pts_amasking'].std()],
+            'min_n_pts_lst_u': [t_masked_diff_rg['diff_n_pts_amasking'].min()],
+            'max_n_pts_lst_u': [t_masked_diff_rg['diff_n_pts_amasking'].max()],
+            'mean_n_pts_lst_u': [t_masked_diff_rg['diff_n_pts_amasking'].mean()], 
+            'median_n_pts_lst_u': [t_masked_diff_rg['diff_n_pts_amasking'].median()], 
+            'stdv_n_pts_lst_u': [t_masked_diff_rg['diff_n_pts_amasking'].std()],
             # percentage of points (by user) removed
-            'min_per_pts_lst_u': [t_masked_diff['diff_per_pts_amasking'].min()],
-            'max_per_pts_lst_u': [t_masked_diff['diff_per_pts_amasking'].max()],
-            'mean_per_pts_lst_u': [t_masked_diff['diff_per_pts_amasking'].mean()], 
-            'median_per_pts_lst_u': [t_masked_diff['diff_per_pts_amasking'].median()], 
-            'stdv_per_pts_lst_u': [t_masked_diff['diff_per_pts_amasking'].std()]             
+            'min_per_pts_lst_u': [t_masked_diff_rg['diff_per_pts_amasking'].min()],
+            'max_per_pts_lst_u': [t_masked_diff_rg['diff_per_pts_amasking'].max()],
+            'mean_per_pts_lst_u': [t_masked_diff_rg['diff_per_pts_amasking'].mean()], 
+            'median_per_pts_lst_u': [t_masked_diff_rg['diff_per_pts_amasking'].median()], 
+            'stdv_per_pts_lst_u': [t_masked_diff_rg['diff_per_pts_amasking'].std()]             
             }
+
         )
         return(il_desc)
         
@@ -204,23 +223,37 @@ def get_information_loss(tgdf, mgdf, mmethod, desc=True):
 #%% description of trajectories 
 def get_desc_t(tgdf, desc=True):
 
+    # radius of gyration
+    rg = skmob.measures.individual.radius_of_gyration(tgdf)
+    rg.rename(columns={'radius_of_gyration': 'radius_of_gyration_km'}, inplace= True)
+    rg['radius_of_gyration_m'] = rg['radius_of_gyration_km'] * 1000 
+
     # number of points before masking
     tgdf_count_u= tgdf.groupby(['uid']).size().reset_index(name='n_pts_raw')
 
+    # join rg to count info
+    tgdf_count_rg_u = pd.merge(tgdf_count_u, rg, how="outer", on=['uid', 'uid'])
+
     # deciding which df to return
     if desc == False:
-        return(tgdf_count_u)
+        return(tgdf_count_rg_u)
     elif desc == True:
         il_desc = pd.DataFrame(
             {'method': ['raw trajectories'], 
             # total number of points before masking
-            'total_n_pts': [tgdf_count_u['n_pts_raw'].sum()],            
+            'total_n_pts': [tgdf_count_rg_u['n_pts_raw'].sum()],            
             # total number of points 
-            'min_n_pts_u': [tgdf_count_u['n_pts_raw'].min()],
-            'max_n_pts_u': [tgdf_count_u['n_pts_raw'].max()],
-            'mean_n_pts_u': [tgdf_count_u['n_pts_raw'].mean()], 
-            'median_n_pts_u': [tgdf_count_u['n_pts_raw'].median()], 
-            'stdv_n_pts_u': [tgdf_count_u['n_pts_raw'].std()]             
+            'min_n_pts_u': [tgdf_count_rg_u['n_pts_raw'].min()],
+            'max_n_pts_u': [tgdf_count_rg_u['n_pts_raw'].max()],
+            'mean_n_pts_u': [tgdf_count_rg_u['n_pts_raw'].mean()], 
+            'median_n_pts_u': [tgdf_count_rg_u['n_pts_raw'].median()], 
+            'stdv_n_pts_u': [tgdf_count_rg_u['n_pts_raw'].std()],
+            # radius of gyration
+            'min_r_gyr_m': [tgdf_count_rg_u['radius_of_gyration_m'].min()],
+            'max_r_gyr_m': [tgdf_count_rg_u['radius_of_gyration_m'].max()],
+            'mean_r_gyr_m': [tgdf_count_rg_u['radius_of_gyration_m'].mean()], 
+            'median_r_gyr_m': [tgdf_count_rg_u['radius_of_gyration_m'].median()], 
+            'stdv_r_gyr_m': [tgdf_count_rg_u['radius_of_gyration_m'].std()]             
             }
         )
         return(il_desc)
@@ -232,46 +265,158 @@ def get_desc_t(tgdf, desc=True):
 
 
 
+
 #%% MASKING AND TABLE COMPARING MASKING OUTCOMES
-#%% min, meax etc number of points of raw trajectroy
 il = get_desc_t(t_2193)
 il.round(2)
 
-#%% cloaking top 2 ranks
+#%% min, meax etc number of points of raw trajectroy
+r =  get_desc_t(t_2193, False)
+r
+#%% histogram of number of points by user
+r.plot.hist(bins=24)
+plt.title('Distribution of raw trajectory points by user')
+plt.xlabel('Number of trajectory points by user')
+#plt.xlim(0,8000) # setting limits for counts / not including outliers
+plt.show()
+
+
+
+
+
+
+#%% CLOAKING TOP 2 RANKS
 cloaked_t2_b200 = get_cloaking(2, c_2193, 200, t_2193)
 cloaked_t2_b500 = get_cloaking(2, c_2193, 500, t_2193)
-#%%
-# calculate information loss
+#%% calculate information loss
 cloaked_t2_b200_il = get_information_loss(t_2193, cloaked_t2_b200, 'cloaking top2 b200m')
 cloaked_t2_b500_il = get_information_loss(t_2193, cloaked_t2_b500, 'cloaking top2 b500m')
-
+# adding to table
 il = pd.concat([il, cloaked_t2_b200_il,cloaked_t2_b500_il]) 
 il.round(2)
 
 
-#%% cloaking top 5 ranks
+
+#%% CLOAKING TOP 5 RANKS
 cloaked_t5_b200 = get_cloaking(5, c_2193, 200, t_2193)
 cloaked_t5_b500 = get_cloaking(5, c_2193, 500, t_2193)
-#%%
-# calculate information loss
+#%% calculate information loss
 cloaked_t5_b200_il = get_information_loss(t_2193, cloaked_t5_b200, 'cloaking top5 b200m')
 cloaked_t5_b500_il = get_information_loss(t_2193, cloaked_t5_b500, 'cloaking top5 b500m')
-
+#  adding to table
 il = pd.concat([il, cloaked_t5_b200_il, cloaked_t5_b500_il]) 
 il.round(2)
 
-#%%
-#%% cloaking top 10 ranks
+
+
+#%% CLOAKING TOP 10 RANKS
 cloaked_t10_b200 = get_cloaking(10, c_2193, 200, t_2193)
 cloaked_t10_b500 = get_cloaking(10, c_2193, 500, t_2193)
-#%%
-# calculate information loss
+#%%% calculate information loss
 cloaked_t10_b200_il = get_information_loss(t_2193, cloaked_t10_b200, 'cloaking top10 b200m')
 cloaked_t10_b500_il = get_information_loss(t_2193, cloaked_t10_b500, 'cloaking top10 b500m')
-
+# adding to table
 il = pd.concat([il, cloaked_t10_b200_il, cloaked_t10_b500_il]) 
 il.round(2)
 
 
 
 
+#%% DISTRIBUTIONS
+#%% Distributions top2 ranks, 200m buffer
+c_t2_b200_il =  get_information_loss(t_2193, cloaked_t2_b200, 'cloaking top2 b200m', False)
+c_t2_b200_il
+# histogram of trajectory points after masking
+c_t2_b200_il['n_pts_amasking'].plot.hist(bins=24)
+plt.title('Distribution of trajectory points lost after cloaking - cloaking based on top 2 ranks, buffer 200m')
+plt.xlabel('Number of trajectory points by user')
+#plt.xlim(0,8000) # setting limits for counts / not including outliers
+plt.show()
+#%% histogram of percentage of trajectory points lost
+c_t2_b200_il['diff_per_pts_amasking'].plot.hist(bins=12)
+plt.title('Distribution of percentage of trajectory points lost after cloaking - cloaking based on top 2 ranks, buffer 200m')
+plt.xlabel('percentage of trajectory points lost by user')
+#plt.xlim(0,8000) # setting limits for counts / not including outliers
+plt.show()
+
+#%% Distributions top 2 ranks, 500m buffer
+c_t2_b500_il =  get_information_loss(t_2193, cloaked_t2_b500, 'cloaking top2 b500m', False)
+c_t2_b500_il
+# histogram of trajectory points after masking
+c_t2_b500_il['n_pts_amasking'].plot.hist(bins=24)
+plt.title('Distribution of trajectory points lost after cloaking - cloaking based on top 2 ranks, buffer 500m')
+plt.xlabel('Number of trajectory points by user')
+#plt.xlim(0,8000) # setting limits for counts / not including outliers
+plt.show()
+#%% histogram of percentage of trajectory points lost
+c_t2_b500_il['diff_per_pts_amasking'].plot.hist(bins=12)
+plt.title('Distribution of percentage of trajectory points lost after cloaking - cloaking based on top 2 ranks, buffer 500m')
+plt.xlabel('percentage of trajectory points lost by user')
+#plt.xlim(0,8000) # setting limits for counts / not including outliers
+plt.show()
+
+
+#%% Distributions top 5 ranks, 200m buffer
+c_t5_b200_il =  get_information_loss(t_2193, cloaked_t5_b200, 'cloaking top5 b200m', False)
+c_t5_b200_il
+#%histogram of trajectory points after masking
+c_t5_b200_il['n_pts_amasking'].plot.hist(bins=24)
+plt.title('Distribution of trajectory points lost after cloaking - cloaking based on top 5 ranks, buffer 200m')
+plt.xlabel('Number of trajectory points by user')
+#plt.xlim(0,8000) # setting limits for counts / not including outliers
+plt.show()
+#%% histogram of percentage of trajectory points lost
+c_t5_b200_il['diff_per_pts_amasking'].plot.hist(bins=12)
+plt.title('Distribution of percentage of trajectory points lost after cloaking - cloaking based on top 5 ranks, buffer 200m')
+plt.xlabel('percentage of trajectory points lost by user')
+#plt.xlim(0,8000) # setting limits for counts / not including outliers
+plt.show()
+
+#%% Distributions top 5 ranks, 500m buffer
+c_t5_b500_il =  get_information_loss(t_2193, cloaked_t5_b500, 'cloaking top5 b500m', False)
+c_t5_b500_il
+#%histogram of trajectory points after masking
+c_t5_b500_il['n_pts_amasking'].plot.hist(bins=24)
+plt.title('Distribution of trajectory points lost after cloaking - cloaking based on top 5 ranks, buffer 500m')
+plt.xlabel('Number of trajectory points by user')
+#plt.xlim(0,8000) # setting limits for counts / not including outliers
+plt.show()
+#%% histogram of percentage of trajectory points lost
+c_t5_b500_il['diff_per_pts_amasking'].plot.hist(bins=12)
+plt.title('Distribution of percentage of trajectory points lost after cloaking - cloaking based on top 5 ranks, buffer 500m')
+plt.xlabel('percentage of trajectory points lost by user')
+#plt.xlim(0,8000) # setting limits for counts / not including outliers
+plt.show()
+
+
+#%% Distributions top 10 ranks, 200m buffer
+c_t10_b200_il =  get_information_loss(t_2193, cloaked_t10_b200, 'cloaking top10 b200m', False)
+c_t10_b200_il
+#%histogram of trajectory points after masking
+c_t10_b200_il['n_pts_amasking'].plot.hist(bins=24)
+plt.title('Distribution of trajectory points lost after cloaking - cloaking based on top 10 ranks, buffer 200m')
+plt.xlabel('Number of trajectory points by user')
+#plt.xlim(0,8000) # setting limits for counts / not including outliers
+plt.show()
+#%% histogram of percentage of trajectory points lost
+c_t10_b200_il['diff_per_pts_amasking'].plot.hist(bins=12)
+plt.title('Distribution of percentage of trajectory points lost after cloaking - cloaking based on top 10 ranks, buffer 200m')
+plt.xlabel('percentage of trajectory points lost by user')
+#plt.xlim(0,8000) # setting limits for counts / not including outliers
+plt.show()
+
+#%% Distributions top 10 ranks, 500m buffer
+c_t10_b500_il =  get_information_loss(t_2193, cloaked_t10_b500, 'cloaking top10 b500m', False)
+c_t10_b500_il
+#histogram of trajectory points after masking
+c_t10_b500_il['n_pts_amasking'].plot.hist(bins=24)
+plt.title('Distribution of trajectory points lost after cloaking - cloaking based on top 10 ranks, buffer 500m')
+plt.xlabel('Number of trajectory points by user')
+#plt.xlim(0,8000) # setting limits for counts / not including outliers
+plt.show()
+#%% histogram of percentage of trajectory points lost
+c_t10_b500_il['diff_per_pts_amasking'].plot.hist(bins=12)
+plt.title('Distribution of percentage of trajectory points lost after cloaking - cloaking based on top 10 ranks, buffer 500m')
+plt.xlabel('percentage of trajectory points lost by user')
+#plt.xlim(0,8000) # setting limits for counts / not including outliers
+plt.show()
