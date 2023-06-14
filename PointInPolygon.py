@@ -31,21 +31,14 @@ t_2193.head(250).plot()
 
 
 
-#%% look at cluster centroids to create buffers
+#%% look at cluster centroids to create gfd of potentially sensitive locations
 c = t_2193[t_2193['centroid'].notnull()]
 c.head()
 
-#%%
-c[['cluster', 'cluster_id', 'centroid', 'centroid_lng', 'centroid_lat']]
-
-#%%
-c['geometry']
 #%% set geometry column to centroids, ensure crs is correct
 c['centroid_geometry'] = [shapely.Point(xy) for xy in zip(c.centroid_lng, c.centroid_lat)] 
-c[['cluster', 'cluster_id', 'centroid', 'centroid_lng', 'centroid_lat', 'centroid_geometry']]
 
 c = c.set_geometry('centroid_geometry')
-print(c.geometry)
 print('crs after setting geometry to centroids: ', c.crs)
 
 c_2193 = c.set_crs(4326, allow_override=True).to_crs(2193)
@@ -63,7 +56,8 @@ def get_cloaking(top_rank, c_gdf, buffer_dist, t_gdf):
     top_rank = number of top ranks
     c_gdf = gdf of centroids to be buffers
     buffer_dist = buffer distance (in unit of crs, m)
-    t_gdf = gdf of all trajectories in sample '''
+    t_gdf = gdf of all trajectories in sample 
+    '''
 
     # for buffering: one point representing the centroid of a cluster - not multiple
     c_gdf['centroids_d']=c_gdf.duplicated(subset=['cluster_id']) # cluster_id is unique for each user (cluster + uid)
@@ -174,12 +168,14 @@ def get_information_loss(tgdf, mgdf, mmethod, desc=True):
     elif desc == True:
         il_desc = pd.DataFrame(
             {'method': [mmethod], 
+            # total number of points lost in data sample
+            'total_n_pts_lst': [t_masked_diff['diff_pts_amasking'].sum()],
             # total number of points (by user) in buffers
-            'min_n_pts_u': [t_masked_diff['n_pts_amasking'].min()],
-            'max_n_pts_u': [t_masked_diff['n_pts_amasking'].max()],
-            'mean_n_pts_u': [t_masked_diff['n_pts_amasking'].mean()], 
-            'median_n_pts_u': [t_masked_diff['n_pts_amasking'].median()], 
-            'stdv_n_pts_u': [t_masked_diff['n_pts_amasking'].std()]
+            'min_n_pts_u': [t_masked_diff['diff_pts_amasking'].min()],
+            'max_n_pts_u': [t_masked_diff['diff_pts_amasking'].max()],
+            'mean_n_pts_u': [t_masked_diff['diff_pts_amasking'].mean()], 
+            'median_n_pts_u': [t_masked_diff['diff_pts_amasking'].median()], 
+            'stdv_n_pts_u': [t_masked_diff['diff_pts_amasking'].std()]
             }
         )
         return(il_desc)
@@ -189,13 +185,40 @@ def get_information_loss(tgdf, mgdf, mmethod, desc=True):
         
 
 
-#%% cloaking
-claoked_ta = get_cloaking(2, c_2193, 200, t_2193)
-claoked_ta
+#%% cloaking top 2 ranks
+cloaked_t2_b200 = get_cloaking(2, c_2193, 200, t_2193)
+cloaked_t2_b500 = get_cloaking(2, c_2193, 500, t_2193)
+#%%
+# calculate information loss
+cloaked_t2_b200_il = get_information_loss(t_2193, cloaked_t2_b200, 'cloaking top2 b200m')
+cloaked_t2_b500_il = get_information_loss(t_2193, cloaked_t2_b500, 'cloaking top2 b500m')
 
-#%% calculate information loss
-claoked_ta_il = get_information_loss(t_2193, claoked_ta, 'cloaking top2 b200m')
-claoked_ta_il
+il = pd.concat([cloaked_t2_b200_il,cloaked_t2_b500_il]) 
+il.round(2)
+
+
+#%% cloaking top 5 ranks
+cloaked_t5_b200 = get_cloaking(5, c_2193, 200, t_2193)
+cloaked_t5_b500 = get_cloaking(5, c_2193, 500, t_2193)
+#%%
+# calculate information loss
+cloaked_t5_b200_il = get_information_loss(t_2193, cloaked_t5_b200, 'cloaking top5 b200m')
+cloaked_t5_b500_il = get_information_loss(t_2193, cloaked_t5_b500, 'cloaking top5 b500m')
+
+il = pd.concat([il, cloaked_t5_b200_il, cloaked_t5_b500_il]) 
+il.round(2)
+
+#%%
+#%% cloaking top 10 ranks
+cloaked_t10_b200 = get_cloaking(10, c_2193, 200, t_2193)
+cloaked_t10_b500 = get_cloaking(10, c_2193, 500, t_2193)
+#%%
+# calculate information loss
+cloaked_t10_b200_il = get_information_loss(t_2193, cloaked_t10_b200, 'cloaking top10 b200m')
+cloaked_t10_b500_il = get_information_loss(t_2193, cloaked_t10_b500, 'cloaking top10 b500m')
+
+il = pd.concat([il, cloaked_t10_b200_il, cloaked_t10_b500_il]) 
+il.round(2)
 
 
 
