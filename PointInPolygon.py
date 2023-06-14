@@ -164,28 +164,34 @@ def get_information_loss(tgdf, mgdf, mmethod, desc=True):
     # % of points lost
     t_masked_diff['diff_per_pts_amasking'] = t_masked_diff['diff_n_pts_amasking']/t_masked_diff['n_pts_raw']*100
 
-
-
     # deciding which df to return
     if desc == False:
         return(t_masked_diff)
     elif desc == True:
         il_desc = pd.DataFrame(
             {'method': [mmethod], 
+            # total number of points after masking
+            'total_n_pts': [t_masked_diff['n_pts_amasking'].sum()],
+            'min_n_pts_u': [t_masked_diff['n_pts_amasking'].min()],
+            'max_n_pts_u': [t_masked_diff['n_pts_amasking'].max()],
+            'mean_n_pts_u': [t_masked_diff['n_pts_amasking'].mean()], 
+            'median_n_pts_u': [t_masked_diff['n_pts_amasking'].median()], 
+            'stdv_n_pts_u': [t_masked_diff['n_pts_amasking'].std()], 
             # total number of points lost in data sample
             'total_n_pts_lst': [t_masked_diff['diff_n_pts_amasking'].sum()],
+            'total_per_pts_lst': [t_masked_diff['diff_n_pts_amasking'].sum()/t_masked_diff['n_pts_raw'].sum()*100],
             # total number of points (by user) removed
-            'min_n_pts_u': [t_masked_diff['diff_n_pts_amasking'].min()],
-            'max_n_pts_u': [t_masked_diff['diff_n_pts_amasking'].max()],
-            'mean_n_pts_u': [t_masked_diff['diff_n_pts_amasking'].mean()], 
-            'median_n_pts_u': [t_masked_diff['diff_n_pts_amasking'].median()], 
-            'stdv_n_pts_u': [t_masked_diff['diff_n_pts_amasking'].std()],
+            'min_n_pts_lst_u': [t_masked_diff['diff_n_pts_amasking'].min()],
+            'max_n_pts_lst_u': [t_masked_diff['diff_n_pts_amasking'].max()],
+            'mean_n_pts_lst_u': [t_masked_diff['diff_n_pts_amasking'].mean()], 
+            'median_n_pts_lst_u': [t_masked_diff['diff_n_pts_amasking'].median()], 
+            'stdv_n_pts_lst_u': [t_masked_diff['diff_n_pts_amasking'].std()],
             # percentage of points (by user) removed
-            'min_per_pts_u': [t_masked_diff['diff_per_pts_amasking'].min()],
-            'max_per_pts_u': [t_masked_diff['diff_per_pts_amasking'].max()],
-            'mean_per_pts_u': [t_masked_diff['diff_per_pts_amasking'].mean()], 
-            'median_per_pts_u': [t_masked_diff['diff_per_pts_amasking'].median()], 
-            'stdv_per_pts_u': [t_masked_diff['diff_per_pts_amasking'].std()]             
+            'min_per_pts_lst_u': [t_masked_diff['diff_per_pts_amasking'].min()],
+            'max_per_pts_lst_u': [t_masked_diff['diff_per_pts_amasking'].max()],
+            'mean_per_pts_lst_u': [t_masked_diff['diff_per_pts_amasking'].mean()], 
+            'median_per_pts_lst_u': [t_masked_diff['diff_per_pts_amasking'].median()], 
+            'stdv_per_pts_lst_u': [t_masked_diff['diff_per_pts_amasking'].std()]             
             }
         )
         return(il_desc)
@@ -195,6 +201,42 @@ def get_information_loss(tgdf, mgdf, mmethod, desc=True):
         
 
 
+#%% description of trajectories 
+def get_desc_t(tgdf, desc=True):
+
+    # number of points before masking
+    tgdf_count_u= tgdf.groupby(['uid']).size().reset_index(name='n_pts_raw')
+
+    # deciding which df to return
+    if desc == False:
+        return(tgdf_count_u)
+    elif desc == True:
+        il_desc = pd.DataFrame(
+            {'method': ['raw trajectories'], 
+            # total number of points before masking
+            'total_n_pts': [tgdf_count_u['n_pts_raw'].sum()],            
+            # total number of points 
+            'min_n_pts_u': [tgdf_count_u['n_pts_raw'].min()],
+            'max_n_pts_u': [tgdf_count_u['n_pts_raw'].max()],
+            'mean_n_pts_u': [tgdf_count_u['n_pts_raw'].mean()], 
+            'median_n_pts_u': [tgdf_count_u['n_pts_raw'].median()], 
+            'stdv_n_pts_u': [tgdf_count_u['n_pts_raw'].std()]             
+            }
+        )
+        return(il_desc)
+        
+    else:
+        print('desc must be True of False to return df')
+
+
+
+
+
+#%% MASKING AND TABLE COMPARING MASKING OUTCOMES
+#%% min, meax etc number of points of raw trajectroy
+il = get_desc_t(t_2193)
+il.round(2)
+
 #%% cloaking top 2 ranks
 cloaked_t2_b200 = get_cloaking(2, c_2193, 200, t_2193)
 cloaked_t2_b500 = get_cloaking(2, c_2193, 500, t_2193)
@@ -203,7 +245,7 @@ cloaked_t2_b500 = get_cloaking(2, c_2193, 500, t_2193)
 cloaked_t2_b200_il = get_information_loss(t_2193, cloaked_t2_b200, 'cloaking top2 b200m')
 cloaked_t2_b500_il = get_information_loss(t_2193, cloaked_t2_b500, 'cloaking top2 b500m')
 
-il = pd.concat([cloaked_t2_b200_il,cloaked_t2_b500_il]) 
+il = pd.concat([il, cloaked_t2_b200_il,cloaked_t2_b500_il]) 
 il.round(2)
 
 
