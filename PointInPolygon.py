@@ -160,7 +160,11 @@ def get_information_loss(tgdf, mgdf, mmethod, desc=True):
 
     # join df and calculate number of points lost
     t_masked_diff = pd.merge(tgdf_count_u, mgdf_count_u, how="outer", on=['uid', 'uid'])
-    t_masked_diff['diff_pts_amasking'] = t_masked_diff['n_pts_raw']-t_masked_diff['n_pts_amasking']
+    t_masked_diff['diff_n_pts_amasking'] = t_masked_diff['n_pts_raw']-t_masked_diff['n_pts_amasking']
+    # % of points lost
+    t_masked_diff['diff_per_pts_amasking'] = t_masked_diff['diff_n_pts_amasking']/t_masked_diff['n_pts_raw']*100
+
+
 
     # deciding which df to return
     if desc == False:
@@ -169,13 +173,19 @@ def get_information_loss(tgdf, mgdf, mmethod, desc=True):
         il_desc = pd.DataFrame(
             {'method': [mmethod], 
             # total number of points lost in data sample
-            'total_n_pts_lst': [t_masked_diff['diff_pts_amasking'].sum()],
-            # total number of points (by user) in buffers
-            'min_n_pts_u': [t_masked_diff['diff_pts_amasking'].min()],
-            'max_n_pts_u': [t_masked_diff['diff_pts_amasking'].max()],
-            'mean_n_pts_u': [t_masked_diff['diff_pts_amasking'].mean()], 
-            'median_n_pts_u': [t_masked_diff['diff_pts_amasking'].median()], 
-            'stdv_n_pts_u': [t_masked_diff['diff_pts_amasking'].std()]
+            'total_n_pts_lst': [t_masked_diff['diff_n_pts_amasking'].sum()],
+            # total number of points (by user) removed
+            'min_n_pts_u': [t_masked_diff['diff_n_pts_amasking'].min()],
+            'max_n_pts_u': [t_masked_diff['diff_n_pts_amasking'].max()],
+            'mean_n_pts_u': [t_masked_diff['diff_n_pts_amasking'].mean()], 
+            'median_n_pts_u': [t_masked_diff['diff_n_pts_amasking'].median()], 
+            'stdv_n_pts_u': [t_masked_diff['diff_n_pts_amasking'].std()],
+            # percentage of points (by user) removed
+            'min_per_pts_u': [t_masked_diff['diff_per_pts_amasking'].min()],
+            'max_per_pts_u': [t_masked_diff['diff_per_pts_amasking'].max()],
+            'mean_per_pts_u': [t_masked_diff['diff_per_pts_amasking'].mean()], 
+            'median_per_pts_u': [t_masked_diff['diff_per_pts_amasking'].median()], 
+            'stdv_per_pts_u': [t_masked_diff['diff_per_pts_amasking'].std()]             
             }
         )
         return(il_desc)
