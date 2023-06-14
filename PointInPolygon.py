@@ -28,10 +28,59 @@ t_gdf = gpd.GeoDataFrame(
     t, geometry=gpd.points_from_xy(t.lng, t.lat))
 
 #%% set crs
-t_2193 = t_gdf.set_crs(4326, allow_override=True).to_crs(2193)
-print(t_2193.crs)
-print(t_2193.head())
-t_2193.head(250).plot()
+t_2193_r = t_gdf.set_crs(4326, allow_override=True).to_crs(2193)
+print(t_2193_r.crs)
+print(t_2193_r.head())
+t_2193_r.head(250).plot()
+
+
+
+#%% calculate length of trajectory 
+t_2193_r.drop(columns=['uid_distance_straight_line_km'], inplace=True)
+t_2193_r.head()
+
+#%% Computes the distance (in kilometers) travelled straight line by a set of individuals in a TrajDataFrame.
+# The input TrajDataFrame must be sorted in ascending order by datetime.
+t_2193_s_dt = t_2193_r.sort_values(['uid','datetime_nz_dt'], ascending=True) 
+t_2193_s_dt.head()
+#%%
+t_2193_l = skmob.measures.individual.distance_straight_line(t_2193_s_dt, show_progress=True)
+t_2193_l.rename(columns={'distance_straight_line':'uid_distance_straight_line_km'}, inplace = True)
+t_2193_l.head()
+
+#%% distribution of trajectory length
+print('max distance by a user in m: ', t_2193_l['uid_distance_straight_line_km'].max()) # 2409 km
+print('min distance by a user in m: ', t_2193_l['uid_distance_straight_line_km'].min()) # 0.001 km = 1m
+print('mean distance by a user in m: ', t_2193_l['uid_distance_straight_line_km'].mean()) # 139 km
+print('median distance by a user in m: ', t_2193_l['uid_distance_straight_line_km'].median()) # 57 km
+print('stdv distance by a user in m: ', t_2193_l['uid_distance_straight_line_km'].std()) # 209 km
+
+t_2193_l.plot.hist(bins=24)
+plt.title('Distribution of trajectory lenght by user')
+plt.xlabel('trajectory length in km')
+#plt.xlim(0,50) # setting limits for counts / not including outliers
+plt.show()
+
+#%% add user trajectory length to df
+t_2193_dist = pd.merge(t_2193_r, t_2193_l, on= 'uid')
+t_2193_dist
+
+#%% filter trajectories with a length of more than 500m
+t_2193 = t_2193_dist.loc[t_2193_dist['uid_distance_straight_line_km']>=0.5]
+
+print('Number of points before trajectoy length constrain: ', t_2193_dist.shape[0])
+print('Number of points after applying minimum of 500m trajectory lenght: ', t_2193.shape[0])
+print('Number of points with a total trajectory length under 500m: ',  t_2193_dist.shape[0] - t_2193.shape[0])
+
+print('Number of users before trajectoy length constrain: ', t_2193_dist.uid.nunique())
+print('Number of users after applying minimum of 500m trajectory lenght: ', t_2193.uid.nunique())
+print('Number of users with a total trajectory length under 500m: ',  t_2193_dist.uid.nunique() - t_2193.uid.nunique())
+t_2193.head()
+
+#%% export as csv
+t_2193.to_csv('Output/Filtering/t_2193_A_20_28_04.csv', index=False)  
+
+
 
 
 
@@ -49,7 +98,7 @@ c_2193 = c.set_crs(4326, allow_override=True).to_crs(2193)
 print('crs after setting the crs', c_2193.crs)
 c_2193.plot() # plot of all centroids
 
-#%% buffer distanced based on ranking
+
 
 
 
@@ -274,7 +323,7 @@ il.round(2)
 r =  get_desc_t(t_2193, False)
 r
 #%% histogram of number of points by user
-r.plot.hist(bins=24)
+r['n_pts_raw'].plot.hist(bins=24)
 plt.title('Distribution of raw trajectory points by user')
 plt.xlabel('Number of trajectory points by user')
 #plt.xlim(0,8000) # setting limits for counts / not including outliers
@@ -318,6 +367,105 @@ cloaked_t10_b500_il = get_information_loss(t_2193, cloaked_t10_b500, 'cloaking t
 # adding to table
 il = pd.concat([il, cloaked_t10_b200_il, cloaked_t10_b500_il]) 
 il.round(2)
+
+
+#%% write to csv
+il.to_csv('Output/Masking/Metrics/Cloaking_informationloss.csv', index=False) 
+#%% read csv
+il =  pd.read_csv('Output/Masking/Metrics/Cloaking_informationloss.csv')  
+il.round(2)
+
+
+
+
+#%% subset users by sampling rate (under / over 60 seconds)
+t_2193_u60 = t_2193.loc[t_2193['median_time_diff_s_id'] < 60]
+t_2193_o60 = t_2193.loc[t_2193['median_time_diff_s_id'] >= 60]
+print('Number of users with median sampling rate under 60 seconds', t_2193_u60.uid.nunique()) # 742
+print('Number of users with median sampling rate 60 seconds or over', t_2193_o60.uid.nunique()) # 745
+
+print('Number of points with median sampling rate under 60 seconds', t_2193_u60.shape[0]) # 1,278,201
+print('Number of points with median sampling rate 60 seconds or over', t_2193_o60.shape[0]) # 1,462,687
+
+#%%
+t_2193_u30 = t_2193.loc[t_2193['median_time_diff_s_id'] < 30]
+t_2193_o30 = t_2193.loc[t_2193['median_time_diff_s_id'] >= 30]
+print('Number of users with median sampling rate under 30 seconds', t_2193_u30.uid.nunique()) # 519
+print('Number of users with median sampling rate 30 seconds or over', t_2193_o30.uid.nunique()) # 968
+
+print('Number of points with median sampling rate under 30 seconds', t_2193_u30.shape[0]) # 667,701
+print('Number of points with median sampling rate 30 seconds or over', t_2193_o30.shape[0]) # 2,073,187
+
+#%% distribution of median sampling rates
+t_2193['median_time_diff_s_id'].plot.hist(bins=10)
+plt.title('Distribution of median sampling rate by user')
+plt.xlabel('Median sampling rates in seconds')
+#plt.xlim(0,8000) # setting limits for counts / not including outliers
+plt.show()
+
+
+
+
+#%% cloaking users with median sampling rates under 60 seconds
+il_u6 = get_desc_t(t_2193_u60)
+il_u6.round(2)
+
+#%% min, meax etc number of points of raw trajectroy
+r_u60 =  get_desc_t(t_2193_u60, False)
+r_u60
+#%% histogram of number of points by user
+r_u60['n_pts_raw'].plot.hist(bins=24)
+plt.title('Distribution of raw trajectory points by user - users with a median sampling rate under 60 seconds')
+plt.xlabel('Number of trajectory points by user')
+#plt.xlim(0,8000) # setting limits for counts / not including outliers
+plt.show()
+
+
+#%% cloaking top 2 ranks
+cloaked_u60_t2_b200 = get_cloaking(2, c_2193, 200, t_2193_u60)
+cloaked_u60_t2_b500 = get_cloaking(2, c_2193, 500, t_2193_u60)
+#%%% calculate information loss
+cloaked_u60_t2_b200_il = get_information_loss(t_2193_u60, cloaked_u60_t2_b200, 'cloaking u60 top2 b200m')
+cloaked_u60_t2_b500_il = get_information_loss(t_2193_u60, cloaked_u60_t2_b500, 'cloaking u660 top2 b500m')
+# adding to table
+il_u6 = pd.concat([il_u6, cloaked_u60_t2_b200_il, cloaked_u60_t2_b500_il]) 
+il_u6.round(2)
+
+# cloaking top 5 ranks
+
+# cloaking top 10 ranks
+
+#%% cloaking users with median sampling rates of 60 seconds and over
+# cloaking top 2 ranks
+
+# cloaking top 5 ranks
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
 
 
 
@@ -404,6 +552,7 @@ plt.title('Distribution of percentage of trajectory points lost after cloaking -
 plt.xlabel('percentage of trajectory points lost by user')
 #plt.xlim(0,8000) # setting limits for counts / not including outliers
 plt.show()
+
 
 #%% Distributions top 10 ranks, 500m buffer
 c_t10_b500_il =  get_information_loss(t_2193, cloaked_t10_b500, 'cloaking top10 b500m', False)
