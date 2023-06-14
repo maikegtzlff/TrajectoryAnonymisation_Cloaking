@@ -432,13 +432,79 @@ il_u6 = pd.concat([il_u6, cloaked_u60_t2_b200_il, cloaked_u60_t2_b500_il])
 il_u6.round(2)
 
 # cloaking top 5 ranks
+cloaked_u60_t5_b200 = get_cloaking(5, c_2193, 200, t_2193_u60)
+cloaked_u60_t5_b500 = get_cloaking(5, c_2193, 500, t_2193_u60)
+#%%% calculate information loss
+cloaked_u60_t5_b200_il = get_information_loss(t_2193_u60, cloaked_u60_t5_b200, 'cloaking u60 top5 b200m')
+cloaked_u60_t5_b500_il = get_information_loss(t_2193_u60, cloaked_u60_t5_b500, 'cloaking u660 top5 b500m')
+# adding to table
+il_u6 = pd.concat([il_u6, cloaked_u60_t5_b200_il, cloaked_u60_t5_b500_il]) 
+il_u6.round(2)
 
+#%%
 # cloaking top 10 ranks
+cloaked_u60_t10_b200 = get_cloaking(10, c_2193, 200, t_2193_u60)
+cloaked_u60_t10_b500 = get_cloaking(10, c_2193, 500, t_2193_u60)
+#%%% calculate information loss
+cloaked_u60_t10_b200_il = get_information_loss(t_2193_u60, cloaked_u60_t10_b200, 'cloaking u60 top10 b200m')
+cloaked_u60_t10_b500_il = get_information_loss(t_2193_u60, cloaked_u60_t10_b500, 'cloaking u660 top10 b500m')
+# adding to table
+il_u6 = pd.concat([il_u6, cloaked_u60_t10_b200_il, cloaked_u60_t10_b500_il]) 
+il_u6.round(2)
+
+#%%
+il_u6.to_csv('Output/Masking/Metrics/Cloaking_u60s_informationloss.csv', index=False) 
+
+
 
 #%% cloaking users with median sampling rates of 60 seconds and over
-# cloaking top 2 ranks
+#%% cloaking users with median sampling rates under 60 seconds
+il_o60 = get_desc_t(t_2193_o60)
+il_o60.round(2)
+
+#%% min, meax etc number of points of raw trajectroy
+r_o60 =  get_desc_t(t_2193_o60, False)
+r_o60
+#%% histogram of number of points by user
+r_o60['n_pts_raw'].plot.hist(bins=24)
+plt.title('Distribution of raw trajectory points by user - users with a median sampling rate over 60 seconds')
+plt.xlabel('Number of trajectory points by user')
+#plt.xlim(0,8000) # setting limits for counts / not including outliers
+plt.show()
+
+#%% cloaking top 2 ranks
+cloaked_o60_t2_b200 = get_cloaking(2, c_2193, 200, t_2193_o60)
+cloaked_o60_t2_b500 = get_cloaking(2, c_2193, 500, t_2193_o60)
+#%%% calculate information loss
+cloaked_o60_t2_b200_il = get_information_loss(t_2193_o60, cloaked_o60_t2_b200, 'cloaking o60 top2 b200m')
+cloaked_o60_t2_b500_il = get_information_loss(t_2193_o60, cloaked_o60_t2_b500, 'cloaking o60 top2 b500m')
+# adding to table
+il_o6 = pd.concat([il_o6, cloaked_o60_t2_b200_il, cloaked_o60_t2_b500_il]) 
+il_o6.round(2)
 
 # cloaking top 5 ranks
+cloaked_o60_t5_b200 = get_cloaking(5, c_2193, 200, t_2193_o60)
+cloaked_o60_t5_b500 = get_cloaking(5, c_2193, 500, t_2193_o60)
+#%%% calculate information loss
+cloaked_o60_t5_b200_il = get_information_loss(t_2193_o60, cloaked_o60_t5_b200, 'cloaking o60 top5 b200m')
+cloaked_o60_t5_b500_il = get_information_loss(t_2193_o60, cloaked_o60_t5_b500, 'cloaking o660 top5 b500m')
+# adding to table
+il_o6 = pd.concat([il_o6, cloaked_o60_t5_b200_il, cloaked_o60_t5_b500_il]) 
+il_o6.round(2)
+
+#%%
+# cloaking top 10 ranks
+cloaked_o60_t10_b200 = get_cloaking(10, c_2193, 200, t_2193_o60)
+cloaked_o60_t10_b500 = get_cloaking(10, c_2193, 500, t_2193_o60)
+#%%% calculate information loss
+cloaked_o60_t10_b200_il = get_information_loss(t_2193_o60, cloaked_o60_t10_b200, 'cloaking o60 top10 b200m')
+cloaked_o60_t10_b500_il = get_information_loss(t_2193_o60, cloaked_o60_t10_b500, 'cloaking o660 top10 b500m')
+# adding to table
+il_o6 = pd.concat([il_o6, cloaked_o60_t10_b200_il, cloaked_o60_t10_b500_il]) 
+il_o6.round(2)
+
+#%%
+il_o6.to_csv('Output/Masking/Metrics/Cloaking_o60s_informationloss.csv', index=False) 
 
 
 
