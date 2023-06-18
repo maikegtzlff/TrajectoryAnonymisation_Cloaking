@@ -103,7 +103,7 @@ c_2193.plot() # plot of all centroids
 
 
 #%% define function to cloak gdf
-def get_cloaking(top_rank, c_gdf, buffer_dist, t_gdf):
+def get_cloaking(top_rank, centroids_gdf, buffer_dist, t_gdf):
     '''
     identifies trajectory points within sensitive buffers and removes these from the trajctory gdf
     top_rank = number of top ranks
@@ -112,18 +112,14 @@ def get_cloaking(top_rank, c_gdf, buffer_dist, t_gdf):
     t_gdf = gdf of all trajectories in sample 
     '''
 
-    # for buffering: one point representing the centroid of a cluster - not multiple
-    c_gdf['centroids_d']=c_gdf.duplicated(subset=['cluster_id']) # cluster_id is unique for each user (cluster + uid)
-    centroids = c_gdf.loc[c_gdf['centroids_d'] == False]
-
     # subset centroid data by rank
-    top_c = centroids.loc[centroids['rank_5050'] <= top_rank]
+    top_c = centroids_gdf.loc[centroids_gdf['rank_5050'] <= top_rank]
     print(top_c.crs)
     print('ranks included: ', top_c.rank_5050.unique())
-    top_c.set_index(['uid','cluster_id', 'point_id'], inplace=True) # to keep cluster id and uid while buffering
+    top_c.set_index(['uid','cluster_id'], inplace=True) # to keep cluster id and uid while buffering
     #top_c.head()
 
-    # buffering
+    # buffering centroids
     buffered = top_c.buffer(buffer_dist) # creates geopandas Series
     buffered_gdf = buffered.reset_index() # to get a gdf
     buffered_gdf.rename(columns={0: 'buffer_geometry'}, inplace=True) # rename geometry column
@@ -132,10 +128,10 @@ def get_cloaking(top_rank, c_gdf, buffer_dist, t_gdf):
     #buffered_gdf.plot()
     #buffered_gdf.head() 
 
-    # point in polygon
-    tpip_list = [] # empty list
 
-    u_array = t_gdf['uid'].unique() # array of uids
+    # point in polygon
+    tpip_list = [] # empty list for trajecytory points in polygon (buffer)
+    u_array = t_gdf['uid'].unique() # array of uids of trajectory sample
 
     for u in u_array:
         print(u)
@@ -151,45 +147,42 @@ def get_cloaking(top_rank, c_gdf, buffer_dist, t_gdf):
         print('number of buffers based on significant locations of user ', n_b_u)
 
         # point in polygon (if polygons are present)
-        if not b_u.empty:
-            # spatial join
-            intersect = gpd.sjoin(t_u, b_u[['cluster_id', 'buffer_geometry']], how='right', predicate='intersects') # geometry column of buffers = '0'
+        if n_b_u > 0:
+            # spatial join  of trajectories with buffer
+            #intersect = t_u.sjoin(b_u, how="left") # works, uid_left and uid_right are the same
+            intersect = t_u.sjoin(b_u, how="inner") # inner join: Note the lack of NaNs; dropped anything that didn't intersect
             print('Number of points after intersect ', intersect.shape[0])
-
             # remove NaN rows
-            intersect.dropna(subset=['cluster_id_left'], inplace=True)
-            print('Number of points after removing NaN ', intersect.shape[0])
+            #intersect.dropna(subset=['cluster_id_left'], inplace=True)
+            #print('Number of points after removing NaN ', intersect.shape[0])
 
             # check for duplicate points
             intersect['point_id_d'] = intersect.duplicated(subset=['point_id'])
             print('duplicete points?', intersect['point_id_d'].unique())
 
-            if 'True' in intersect['point_id_d'].unique():
-                print('at least one point intersects with multiple buffers, keeping first occurence')
-                # keep non-duplicates
-                intersect = intersect.loc[intersect['point_id_d']==False]
+            # keep non-duplicates, regardless of True or False
+            intersect_u = intersect.loc[intersect['point_id_d']==False]
 
             # count number of points
-            n_i_p_u = intersect.shape[0]
+            n_i_p_u = intersect_u.shape[0]
             print('Number of points by user that intersect with a buffer ', n_i_p_u)
 
             # appending to list
-            tpip_list.append(intersect)
+            tpip_list.append(intersect_u)
 
         else:
             print('user has no buffers to intersect trajectories')
 
     # list to df
     tpip_df = pd.concat(tpip_list) # points in polygons, to be removed
+    print('Number of points in trajectory sample to be removed: ', tpip_df.point_id.nunique()) # 17,753
+
     # check for duplicate points
     tpip_df['point_id_d'] = tpip_df.duplicated(subset='point_id')
-    if 'True' in tpip_df['point_id_d'].unique():
-        print('at least one point intersects with multiple buffers, keeping first occurence')
-        # keep non-duplicates
-        tpip_df = tpip_df.loc[tpip_df['point_id_d']==False] # points have the geometry of the buffer they intersect with
+    tpip_df_u = tpip_df.loc[tpip_df['point_id_d']==False] # keep non-duplicates / first occurence of duplicate points
 
     # removing pip from trajectory gdf
-    tpip_a = tpip_df.point_id.unique() # array of points to remove
+    tpip_a = tpip_df_u.point_id.unique() # array of points to remove
     tpip_cloaked = t_gdf[~t_gdf['point_id'].isin(tpip_a)] # keeps points not in list = removes points in list
 
     return(tpip_cloaked)
