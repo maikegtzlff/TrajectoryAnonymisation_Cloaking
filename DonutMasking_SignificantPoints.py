@@ -1,100 +1,56 @@
 #%% import packages and set working directory
 import os
+import numpy as np
 import pandas as pd 
 import geopandas as gpd
+import shapely
+
 import matplotlib.pyplot as plt
+from matplotlib import rcParams
+plt.style.use("ggplot")
+rcParams['figure.figsize'] = (12, 6)
+
+import skmob
+from skmob.measures.individual import radius_of_gyration
 
 import maskmypy
 from maskmypy import Donut
-
 
 # set working directory
 os.chdir('H:/DataProcessing/MovementAnonymisation/')
 os.getcwd()
 
-# %% load data
-r_trajectory_sig = pd.read_csv('Output/Clustering/SensitivePoints/trajectory_significant_A_20_28_04.csv') 
-r_trajectory_noisefiltered = pd.read_csv('Output/Clustering/NoiseFiltering/A_20_28_04_descriptivestatistics_binstimedifference_top250_ftdf_150kmh.csv') 
+#%% load data
+t = pd.read_csv('Output/Filtering/t_2193_u_sig_A_20_28_04.csv')  # users must have at least one significant location
+t['datetime_nz_dt'] = pd.to_datetime(t['datetime'])
+t_gdf = gpd.GeoDataFrame(
+    t, geometry=gpd.points_from_xy(t.lng, t.lat))
 
-#%%
-df_metrics = pd.read_csv('Output/Masking/Cloaking/Cloaking_metrics.csv')  
-df_metrics
+# set crs
+t_2193 = t_gdf.set_crs(4326, allow_override=True).to_crs(2193)
+print(t_2193.crs)
+print(t_2193.head())
+t_2193.head(250).plot()
 
-#%% prep data: need for point_ids
-# need for point_id
-r_trajectory_sig['point_id'] = r_trajectory_sig['uid'] + '_' + r_trajectory_sig['unix_timestamp'].astype(str)
-r_trajectory_noisefiltered['point_id'] = r_trajectory_noisefiltered['uid'] + '_' + r_trajectory_noisefiltered['unix_timestamp'].astype(str)
+#%% sensitive locations = centroids of clusters
+c_gdf = gpd.GeoDataFrame(
+    t, geometry=gpd.points_from_xy(t.centroid_lng, t.centroid_lat))
 
-# list of points to remove
-list_all_clustered_points = r_trajectory_sig['point_id'].values.tolist() 
-print('number of points in list: ', len(list_all_clustered_points)) # 21,486
+# set crs
+c_2193 = c_gdf.set_crs(4326, allow_override=True).to_crs(2193)
+print(c_2193.crs)
+print(c_2193.head())
+c_2193.head(100000).plot()
 
-#  create list of top 5 
-# removing rank 999 
-r_trajectory_sig_top5 = r_trajectory_sig.loc[r_trajectory_sig['rank_5050'] != 9.99e+02 ]
-# list of points to remove
-list_top5_clustered_points = r_trajectory_sig_top5['point_id'].values.tolist() 
-print('number of points in list: ', len(list_top5_clustered_points)) # 21462, before: 21,486 = -24 points
-
-# keeping ranks <= 2
-r_trajectory_sig_top2 = r_trajectory_sig.loc[r_trajectory_sig['rank_5050'] <= 2 ]
-# list of points to remove
-list_top2_clustered_points = r_trajectory_sig_top2['point_id'].values.tolist() 
-print('number of points in list: ', len(list_top2_clustered_points)) # 20134, top5: 21462, before: 21,486 = -24 points, - 1352
-
-
-# %%
-r_trajectory_sig.dtypes
-#%%
-gdf = gpd.GeoDataFrame(
-    r_trajectory_sig, geometry=gpd.points_from_xy(r_trajectory_sig.lng, r_trajectory_sig.lat))
-
-gdf = gdf.set_crs(4167, allow_override=True)
-print(gdf.crs)
-gdf.head()
+#%% only one point per centroid
+c_2193['cluster_id_d'] = c_2193.duplicated(subset=['cluster_id']) 
+# keep False (not duplicated/ first occurance)
+c_2193_u = c_2193.loc[c_2193['cluster_id_d'] == False]
+c_2193_u.head()
 
 
 
-#%% 
-
-#%%
-#1∘ of latitude is 10,000/90=111 kilometers, and 0.001∘=0.111 kilometers or 111 meters
-# 222 meters = 0.002
-
-#%% all sensitive points
-donutmask_200m = Donut(
-    gdf, # Name of the sensitive geodataframe
-    max_distance=0.002, # The maximum possible distance that points are displaced
-    donut_ratio=0.5, # The ratio used to define the minimum distance points are displaced
-    distribution='uniform', # The distribution to use when displacing points. Other options include 'gaussian' and 'areal'. 'Areal' distribution means points are more likely to be displaced further within the range.
-    #container=container # Optional, a geodataframe used to ensure that points do not leave a particular area.
-)
-
-donutmask_200m.execute()
-donutmask_200m = donutmask_200m.masked
-donutmask_200m
-#%%
-donutmask_200m.geometry
-#%%
-donutmask_200m['donut_geom']= donutmask_200m['geometry']
-donutmask_200m['lon_d'] = donutmask_200m.donut_geom.x
-donutmask_200m['lat_d'] = donutmask_200m.donut_geom.y
-donutmask_200m
-
-#%%
-gdf_geom = gdf[['point_id', 'geometry']].copy()
-gdf_geom = gdf_geom.rename(columns={'geometry':'raw_geometry'})
-gdf_geom['lon_r'] = gdf_geom.raw_geometry.x
-gdf_geom['lat_r'] = gdf_geom.raw_geometry.y
-gdf_geom.head()
-
-
-#%% merge
-donutmask_200m_geom = pd.merge(donutmask_200m, gdf_geom, on='point_id')
-donutmask_200m_geom
-
-#%% calculate distance between raw and masked points
-#%% haversine distance
+#%% function for haversine distance
 # https://stackoverflow.com/questions/66296081/how-to-pass-columns-in-two-data-frames-to-haversine-function
 # Feb 20, 2021 j-i-l
 
@@ -116,213 +72,307 @@ def haversine_array(lon1, lat1, lon2, lat2):
     km = 6367 * c
     return km
 
-#%% calculate haversine distance
-lon1 = donutmask_200m_geom['lon_d'].astype(float)
-lat1 = donutmask_200m_geom['lat_d'].astype(float)
-lon2 = donutmask_200m_geom['lon_r'].astype(float)
-lat2 = donutmask_200m_geom['lat_r'].astype(float)
-
-donutmask_200m_geom['haversine_dist_km'] = haversine_array(lon1, lat1, lon2, lat2)
-donutmask_200m_geom['haversine_dist_m'] = donutmask_200m_geom['haversine_dist_km'] * 1000
-donutmask_200m_geom.head()
-
-
-
-#%% by user, get min, max etc of point difference
 #%%
-#donutmask_200m_geom.groupby(['uid']).min()
-# TypeError: cannot perform min with type geometry
-donutmask_200m_geom_metrics_ = donutmask_200m_geom[['uid', 'haversine_dist_m']].copy()
-donutmask_200m_geom_metrics = donutmask_200m_geom_metrics_.groupby('uid').agg({'haversine_dist_m': ['min', 'max', 'mean', 'median', 'std']})
-
-donutmask_200m_geom_metrics = donutmask_200m_geom_metrics.droplevel(0, axis=1) 
-donutmask_200m_geom_metrics = donutmask_200m_geom_metrics.reset_index()
-donutmask_200m_geom_metrics
-
-
-
-#%% join displaced points back to df
-# 1) remove significant points from df
-# keep the points that are not in the list
-r_trajectory_noisefiltered_i_sig = r_trajectory_noisefiltered
-r_trajectory_noisefiltered_i_sig['significane_all'] = r_trajectory_noisefiltered_i_sig.point_id.isin(list_all_clustered_points) # False = not in list
-r_trajectory_noisefiltered_no_sig = r_trajectory_noisefiltered_i_sig.loc[r_trajectory_noisefiltered_i_sig['significane_all'] == False]
-print('number of trajectory points before donut masking', r_trajectory_noisefiltered.shape[0]) # 275,4119
-print('number of points removed to be displaced: ', r_trajectory_noisefiltered.shape[0] - r_trajectory_noisefiltered_no_sig.shape[0]) # 22,401
-
-# 2) add displaced significnat points to df/ add new geometry
-
-
-#%%
-donutmask_200m_geom # 21,486 - lost some points, probably clusters ranked 999 --> these points should not be removed from df // used unfiltered sig df to displace points
-
-#%%
-r_trajectory_noisefiltered_no_sig.head() # 21 columns
-#%%
-donutmask_200m_geom.head() # 53 columns
-
-#%%
-print(donutmask_200m_geom.dtypes)
-print(r_trajectory_noisefiltered.dtypes)
-
-#%%
-r_trajectory_noisefiltered_displaced_200 = pd.concat([r_trajectory_noisefiltered_no_sig, donutmask_200m_geom]) 
-print('total number of points of noise filtered data: ', r_trajectory_noisefiltered.shape[0]) # 2,754,119 points 
-print('total number of points after donut masking: ', r_trajectory_noisefiltered_displaced_200.shape[0]) # 2,753,204 points 
-print('unexpected difference: ', r_trajectory_noisefiltered.shape[0] - r_trajectory_noisefiltered_displaced_200.shape[0] ) # 915
-r_trajectory_noisefiltered_displaced_200.head() 
-
-#%% total number of points after donut masking
-donutmask_200m_pts_count_u = r_trajectory_noisefiltered_displaced_200.groupby(['uid']).size().reset_index(name='pts_donut_a_200')
-donutmask_200m_pts_count_u
-#donutmask_200m_pts_count_u.pts_donut_a_200.min()
-
-#%% total number of points before donut masking
-r_trajectory_noisefiltered_count_u = r_trajectory_noisefiltered.groupby(['uid']).size().reset_index(name='pts_nf')
-r_trajectory_noisefiltered_count_u
-#%% merge counts before and after masking
-donutmask_200m_pts_u_counts = pd.merge(r_trajectory_noisefiltered_count_u, donutmask_200m_pts_count_u, on='uid')
-donutmask_200m_pts_u_counts
-#%% calculate number of points lost
-donutmask_200m_pts_u_counts['lst_pts_donut_a_200'] = donutmask_200m_pts_u_counts['pts_nf'] - donutmask_200m_pts_u_counts['pts_donut_a_200']
-donutmask_200m_pts_u_counts.lst_pts_donut_a_200.unique() # SHOULD BE 0
-
-#%% number of points lost in %
-donutmask_200m_pts_u_counts['per_lst_ts_donut_a_200'] = 100 - (donutmask_200m_pts_u_counts['lst_pts_donut_a_200'] / donutmask_200m_pts_u_counts['pts_nf'] *100)
-donutmask_200m_pts_u_counts
-
-
-
-
-
-
-#%%
-r_trajectory_noisefiltered_displaced_200.to_csv('Output/Masking/Donut/Donut_a_200m.csv', index=False)  
-
-#%% radius of gyration in skmob
-import os
-import pandas as pd
-import geopandas as gpd
-
-import skmob
-from skmob.measures.individual import radius_of_gyration
-
-# set working directory
-os.chdir('H:/DataProcessing/MovementAnonymisation/')
-os.getcwd()
-
-r_trajectory_noisefiltered_displaced_200 = pd.read_csv('Output/Masking/Donut/Donut_a_200m.csv')
-r_trajectory_noisefiltered = pd.read_csv('Output/Clustering/NoiseFiltering/A_20_28_04_descriptivestatistics_binstimedifference_top250_ftdf_150kmh.csv') 
-
-#%% add point id
-r_trajectory_noisefiltered_displaced_200['point_id'] = r_trajectory_noisefiltered_displaced_200['uid'] + '_' + r_trajectory_noisefiltered_displaced_200['unix_timestamp'].astype(str)
-r_trajectory_noisefiltered['point_id'] = r_trajectory_noisefiltered['uid'] + '_' + r_trajectory_noisefiltered['unix_timestamp'].astype(str)
-
-#%%
-# 1.1) radius of gyration before masking
-tdf = skmob.TrajDataFrame(r_trajectory_noisefiltered, latitude='lat', longitude='lng', datetime='datetime', user_id='uid')
-rg_df = radius_of_gyration(tdf)
-rg_df
-#%%
-# 1.1) radius of gyration after masking
-# lat and lng columns must be the same for raw and displaced points
-# keep displaced lat lng for dicplaced points
-r_trajectory_noisefiltered_displaced_200['lat_c'] = r_trajectory_noisefiltered_displaced_200['lat_d']
-r_trajectory_noisefiltered_displaced_200['lng_c'] = r_trajectory_noisefiltered_displaced_200['lon_d']
-# keep raw lat lng for raw points
-r_trajectory_noisefiltered_displaced_200['lat_c']  = r_trajectory_noisefiltered_displaced_200['lat_c'].fillna(r_trajectory_noisefiltered_displaced_200['lat'])
-r_trajectory_noisefiltered_displaced_200['lng_c'] = r_trajectory_noisefiltered_displaced_200['lng_c'].fillna(r_trajectory_noisefiltered_displaced_200['lng'])
-r_trajectory_noisefiltered_displaced_200
-
-#%%
-r_trajectory_noisefiltered_displaced_200.head()
-#%% caclulate radius of gyration
-
-#dtdf = skmob.TrajDataFrame(r_trajectory_noisefiltered_displaced_200, latitude='lat_c', longitude='lng_c', datetime='datetime_nz_dt', user_id='uid')
-#dtdf # crashes kernel
-
-# add lat_c and lng_c to tdf based on pointid
-# short df 
-r_trajectory_noisefiltered_displaced_200_latng = r_trajectory_noisefiltered_displaced_200[['uid','datetime_nz_dt', 'point_id', 'lat_c', 'lng_c']].copy()
-r_trajectory_noisefiltered_displaced_200_latng
-#%%
-dtdf = skmob.TrajDataFrame(r_trajectory_noisefiltered_displaced_200_latng, latitude='lat_c', longitude='lng_c', datetime='datetime_nz_dt', user_id='uid')
-#%%
-d_rg_df = radius_of_gyration(dtdf)
-d_rg_df
-
-
-
-#%%
-d_a_200_df = pd.DataFrame(
-    {'method': ['donut 222m all'], 
-    # total number of points
-    'min_t_n_pts': [donutmask_200m_pts_u_counts.pts_donut_a_200.min()],
-    'max_t_n_pts': [donutmask_200m_pts_u_counts.pts_donut_a_200.max()],
-    'mean_t_n_pts': [donutmask_200m_pts_u_counts.pts_donut_a_200.mean()], 
-    'median_t_n_pts': [donutmask_200m_pts_u_counts.pts_donut_a_200.median()], 
-    'stdv_t_n_pts': [donutmask_200m_pts_u_counts.pts_donut_a_200.std()],
-    # number of points lost - SHOULD BE 0
-    'min_n_pts_lst': [donutmask_200m_pts_u_counts.lst_pts_donut_a_200.min()],
-    'max_n_pts_lst': [donutmask_200m_pts_u_counts.lst_pts_donut_a_200.max()],
-    'mean_n_pts_lst': [donutmask_200m_pts_u_counts.lst_pts_donut_a_200.mean()], 
-    'median_n_pts_lst': [donutmask_200m_pts_u_counts.lst_pts_donut_a_200.median()], 
-    'stdv_n_pts_lst': [donutmask_200m_pts_u_counts.lst_pts_donut_a_200.std()],
-    # percentage of points remained in df (based on number of points, not displacement)
-    'min_per_pts_lst': [donutmask_200m_pts_u_counts.per_lst_ts_donut_a_200.min()],
-    'max_per_pts_lst': [donutmask_200m_pts_u_counts.per_lst_ts_donut_a_200.max()],
-    'mean_per_pts_lst': [donutmask_200m_pts_u_counts.per_lst_ts_donut_a_200.mean()], 
-    'median_per_pts_lst': [donutmask_200m_pts_u_counts.per_lst_ts_donut_a_200.median()], 
-    'stdv_per_pts_lst': [donutmask_200m_pts_u_counts.per_lst_ts_donut_a_200.std()],
-    # radius of gyration
-    #'min_r_gyr': [d_rg_df.radius_of_gyration.min()],
-    #'max_r_gyr': [d_rg_df.radius_of_gyration.max()],
-    #'mean_r_gyr': [d_rg_df.radius_of_gyration.mean()], 
-    #'median_r_gyr': [d_rg_df.radius_of_gyration.median()], 
-    #'stdv_r_gyr': [d_rg_df.radius_of_gyration.std()],
-    # haversince distance
-    'min_h_dist_m': [donutmask_200m_geom_metrics['min'].min()],
-    'max_h_dist_m': [donutmask_200m_geom_metrics['max'].max()],
-    'mean_h_dist_m': [donutmask_200m_geom['haversine_dist_m'].mean()], 
-    'median_h_dist_m': [donutmask_200m_geom['haversine_dist_m'].median()], 
-    'stdv_h_dist_m': [donutmask_200m_geom['haversine_dist_m'].std()]
-    }
+def get_donut(gdf_sig, maxd, donutmethod):
+    donutmask = Donut(
+        gdf_sig, # Name of the sensitive geodataframe
+        max_distance=maxd, # The maximum possible distance that points are displaced
+        donut_ratio=0.5, # The ratio used to define the minimum distance points are displaced
+        distribution='uniform', # The distribution to use when displacing points. Other options include 'gaussian' and 'areal'. 'Areal' distribution means points are more likely to be displaced further within the range.
+        #container=container # Optional, a geodataframe used to ensure that points do not leave a particular area.
     )
-d_a_200_df
+
+    donutmask.execute()
+    donutmask = donutmask.masked
+
+    # add a column for the displacement parameters
+    donutmask['max_disp'] = round(maxd)
+    donutmask['min_disp'] = round(maxd * 0.5)
+    donutmask['method'] = donutmethod + str(maxd * 0.5)
+
+    # get crs
+    print('crs of donutmask: ', donutmask.crs)
+    # set crs for lat lng columns
+    # epsg:2193 crs is a projected coordinate reference system with linear units (ft in this case). As folium (i.e. leaflet.js) by default accepts values of latitude and longitude (angular units) as input, we need to project the geometry to a geographic coordinate system first.
+    # Use WGS 84 (epsg:4326) as the geographic coordinate system
+    donutmask_4326 = donutmask.to_crs(4326)
+    print('crs after reprojection: ', donutmask_4326.crs)
+    
+    # calculate the distance between raw and masked points
+    # get lat and long of displaced points
+    donutmask_4326['lng_d_4326'] = donutmask_4326.geometry.x
+    donutmask_4326['lat_d_4326'] = donutmask_4326.geometry.y
+    # check that points have been displaced
+    print('raw centroid equals displaced point (False):', donutmask_4326['lat_d_4326'].equals(donutmask_4326['lat'])) # expect Fasle
+    # calculate haversine distance
+    lon1 = donutmask_4326['centroid_lng'].astype(float)
+    lat1 = donutmask_4326['centroid_lat'].astype(float)
+    lon2 = donutmask_4326['lng_d_4326'].astype(float)
+    lat2 = donutmask_4326['lat_d_4326'].astype(float)
+    donutmask_4326['haversine_dist_km'] = haversine_array(lon1, lat1, lon2, lat2)
+    donutmask_4326['haversine_dist_m'] = donutmask_4326['haversine_dist_km'] * 1000
+
+    # set crs to 2193
+    donutmask_2193 = donutmask_4326.to_crs(2193)
+    print('back to 2193: ', donutmask_2193.crs)
+
+    return(donutmask_2193)
+
+#%%
+def get_donut_trajectory(c_donutmasked, t_gdf):
+    # c_donutmasked = displaced centroids
+
+    # remove clustered points from gdf
+    print('number of raw trajectory points: ', t_gdf.shape[0])
+    print('number of raw trajectory points: ', t_gdf.point_id.nunique())
+    t_gdf_wc = t_gdf.loc[t_gdf['cluster_id'].isna()]
+    print('number of raw trajectory points: ', t_gdf_wc.shape[0])
+    print('number of raw trajectory points: ', t_gdf_wc.point_id.nunique())
+
+    print('number of points removed: ', t_gdf.shape[0] - t_gdf_wc.shape[0])
+    print('number of points removed: ', t_gdf.point_id.nunique() - t_gdf_wc.point_id.nunique())
+
+    # add displaced centroids to gdf
+    t_gdf_dc = pd.concat([t_gdf_wc, c_donutmasked])
+    print('number of points in combined gdf: ', t_gdf_dc.shape[0])
+    print('number of points in combined gdf: ', t_gdf_dc.point_id.nunique())
+
+    # add infos on donut masking parameters
+    m_p = c_donutmasked.method.unique()
+    t_gdf_dc['method'] =  t_gdf_dc['method'].fillna(m_p[0])
+
+    # one column for new geometry (displaced centroids plus raw trajectories)
+    t_gdf_dc['lat_dm'] = t_gdf_dc['lat_d_4326'] # latitude of displaced centroid
+    t_gdf_dc['lat_dm'] = t_gdf_dc['lat_dm'].fillna(t_gdf_dc['lat']) # fill NaN with raw trajectories
+    t_gdf_dc['lng_dm'] = t_gdf_dc['lng_d_4326'] # latitude of displaced centroid
+    t_gdf_dc['lng_dm'] = t_gdf_dc['lng_dm'].fillna(t_gdf_dc['lng']) # fill NaN with raw trajectories
+
+    # set geometry based on combined lat lng
+    t_gdf_dc['dm_geometry'] = gpd.points_from_xy(t_gdf_dc['lng_dm'], t_gdf_dc['lat_dm'])
+    t_gdf_dc = t_gdf_dc.set_geometry('dm_geometry')
+
+    # set crs
+    print('current crs: ', t_gdf_dc.crs)
+    t_gdf_dc_2193 = t_gdf_dc.set_crs(4326, allow_override=True).to_crs(2193)
+    print('current crs: ', t_gdf_dc_2193.crs)
+
+    return(t_gdf_dc_2193)
+
+
+#%%
+#%% sensitive locations = cluster centroids of rank 1-2
+c_2193_u_top2 = c_2193_u.loc[c_2193_u['rank_5050'] <= 2] # trajectory points in top 2 ranks - centroid geometry!
+
+#%%
+centroids = c_2193_u_top2
+d_method = 'd_top2_mind_'
+trajectories = t_2193
+
+min_displacement_m = [150, 200, 250, 300, 500]
+max_displacement_m = (pd.Series(min_displacement_m)*2).tolist()
+
+donut_masking_list = []
+rg_list = []
+
+for maxdist in max_displacement_m:
+    print('maximum displacement in m: ', round(maxdist))
+    print('minimum displacement in m: ', round(maxdist * 0.5)) # donut_ratio=0.5
+
+    donutmasked_c = get_donut(centroids, maxdist, donutmethod=d_method) # displacing sensitive centroids
+    donutmasked_t = get_donut_trajectory(donutmasked_c, trajectories) # replacing clustered points from raw trajectory with displaced centroid
+
+    # append to list
+    donut_masking_list.append(donutmasked_t)
+
+    # calculate radius of gyration
+    rg = radius_of_gyration(donutmasked_t)
+    # add a column for the displacement parameters
+    rg['max_disp'] = round(maxdist)
+    rg['min_disp'] = round((maxdist * 0.5))
+    rg['method'] = d_method + str(maxdist * 0.5)
+
+    rg_list.append(rg) # append to list
+
+  
+# lists to df - must be subset by donut masking methoc (= ['method'])
+top2_donut = pd.concat(donut_masking_list) 
+top2_donut_rg = pd.concat(rg_list) 
+
+#%% look at one parameter
+d_top2_mind_150 = top2_donut.loc[top2_donut['method']== 'd_top2_mind_150.0']
+#%%
+print(d_top2_mind_150.shape[0]) # 2,250,085
+print(d_top2_mind_150.point_id.nunique()) # 2,250,085
+print('number of points removed: ', t_2193.shape[0] - d_top2_mind_150.shape[0]) # 20,131
+
+
+#%% get information loss
+#os.chdir('C:/Users/mgat650/OneDrive - The University of Auckland/DataProcessing/MovementAnonymisation/DonutMasking_160623/')
+#from informationloss_function import get_information_loss
+#os.chdir('H:/DataProcessing/MovementAnonymisation/')
+# problem with pandas
 #%%
 
-df_metrics_ = pd.concat([df_metrics, d_a_200_df])
-df_metrics_ = df_metrics_.reset_index(drop=True)
-#df_metrics = df_metrics.drop(index=4)
-df_metrics_
+def get_information_loss(tgdf, mgdf, mmethod, desc=True):
+    '''
+    calcualtes number of points lost
+    tgdf = raw trajectory gdf (noise filtered etc)
+    mgdf = masked trajectory gdf
+    desc = argument to return description of information loss or information loss by users, True or False, default True
+    '''
+    # number of points before masking
+    tgdf_count_u= tgdf.groupby(['uid']).size().reset_index(name='n_pts_raw')
+
+    # number of points after masking
+    mgdf_count_u = mgdf.groupby(['uid']).size().reset_index(name='n_pts_amasking')
+
+    # join df and calculate number of points lost
+    t_masked_diff = pd.merge(tgdf_count_u, mgdf_count_u, how="outer", on=['uid', 'uid'])
+    t_masked_diff['diff_n_pts_amasking'] = t_masked_diff['n_pts_raw']-t_masked_diff['n_pts_amasking']
+    # % of points lost
+    t_masked_diff['diff_per_pts_amasking'] = t_masked_diff['diff_n_pts_amasking']/t_masked_diff['n_pts_raw']*100
+
+    # radius of gyration
+    m_rg = skmob.measures.individual.radius_of_gyration(mgdf)
+    m_rg.rename(columns={'radius_of_gyration': 'radius_of_gyration_km'}, inplace= True)
+    m_rg['radius_of_gyration_m'] = m_rg['radius_of_gyration_km'] * 1000 
+
+    # join df 
+    t_masked_diff_rg = pd.merge(t_masked_diff, m_rg, how="outer", on=['uid', 'uid'])
+
+    # deciding which df to return
+    if desc == False:
+        return(t_masked_diff_rg)
+    elif desc == True:
+        il_desc = pd.DataFrame(
+            {'method': [mmethod], 
+            # total number of points after masking
+            'total_n_pts': [t_masked_diff_rg['n_pts_amasking'].sum()],
+            'min_n_pts_u': [t_masked_diff_rg['n_pts_amasking'].min()],
+            'max_n_pts_u': [t_masked_diff_rg['n_pts_amasking'].max()],
+            'mean_n_pts_u': [t_masked_diff_rg['n_pts_amasking'].mean()], 
+            'median_n_pts_u': [t_masked_diff_rg['n_pts_amasking'].median()], 
+            'stdv_n_pts_u': [t_masked_diff_rg['n_pts_amasking'].std()], 
+            # radius of gyration
+            'min_r_gyr_km': [t_masked_diff_rg['radius_of_gyration_km'].min()],
+            'max_r_gyr_km': [t_masked_diff_rg['radius_of_gyration_km'].max()],
+            'mean_r_gyr_km': [t_masked_diff_rg['radius_of_gyration_km'].mean()], 
+            'median_r_gyr_km': [t_masked_diff_rg['radius_of_gyration_km'].median()], 
+            'stdv_r_gyr_km': [t_masked_diff_rg['radius_of_gyration_km'].std()], 
+            # total number of points lost in data sample
+            'total_n_pts_lst': [t_masked_diff_rg['diff_n_pts_amasking'].sum()],
+            'total_per_pts_lst': [t_masked_diff_rg['diff_n_pts_amasking'].sum()/t_masked_diff_rg['n_pts_raw'].sum()*100],
+            # total number of points (by user) removed
+            'min_n_pts_lst_u': [t_masked_diff_rg['diff_n_pts_amasking'].min()],
+            'max_n_pts_lst_u': [t_masked_diff_rg['diff_n_pts_amasking'].max()],
+            'mean_n_pts_lst_u': [t_masked_diff_rg['diff_n_pts_amasking'].mean()], 
+            'median_n_pts_lst_u': [t_masked_diff_rg['diff_n_pts_amasking'].median()], 
+            'stdv_n_pts_lst_u': [t_masked_diff_rg['diff_n_pts_amasking'].std()],
+            # percentage of points (by user) removed
+            'min_per_pts_lst_u': [t_masked_diff_rg['diff_per_pts_amasking'].min()],
+            'max_per_pts_lst_u': [t_masked_diff_rg['diff_per_pts_amasking'].max()],
+            'mean_per_pts_lst_u': [t_masked_diff_rg['diff_per_pts_amasking'].mean()], 
+            'median_per_pts_lst_u': [t_masked_diff_rg['diff_per_pts_amasking'].median()], 
+            'stdv_per_pts_lst_u': [t_masked_diff_rg['diff_per_pts_amasking'].std()]             
+            }
+
+        )
+        return(il_desc)
+        
+    else:
+        print('desc must be True of False to return df')
+
+
+#%% get information loss and radius of gyration metric
+donut_p_l = top2_donut['method'].unique()
+
+donut_gdf = top2_donut
+raw_t = t_2193
+
+donut_il_l = []
+
+for donut_p in donut_p_l:
+    # subset data by donut masking parameter
+    donut_m = donut_gdf.loc[donut_gdf['method'] == donut_p]
+
+    # apply get_information_loss function
+    donut_il_p = get_information_loss(raw_t, donut_m, donut_p) # more points after masking than before masking...
+    # append to list
+    donut_il_l.append(donut_il_p) # append to list
+
+  
+
+# lists to df
+donut_il_df = pd.concat(donut_il_l)
+donut_il_df
+
 #%%
-df_metrics_.to_csv('Output/Masking/Cloaking/Donut_Cloaking_metrics.csv', index=False)  
+donut_il_df
+
+
+
+
+
+#%% look at one user
+rg_top2_donut.head()
+#%%
+print(top2_donut.method_method.unique())
+raw_u = t_2193.loc[t_2193['uid']=='0074128b05b85d0c2f20813a613b1c029845a3cc']
+donut_u = top2_donut.loc[(top2_donut['method_method']== 'd_top2_mind_200.0') & (top2_donut['uid']=='0074128b05b85d0c2f20813a613b1c029845a3cc') ] # masking minimum distance 200 m
+
+print(raw_u.shape[0]) # 900 trajectory points in raw data
+print(raw_u.point_id.nunique())
+print(donut_u.point_id.nunique()) # 896 unique points in donut masked sample
+print(donut_u.shape[0]) # 896 points in donut masked sample - twice as many as unique points
+
+print('number of points lost due to donut masking: ', raw_u.point_id.nunique() - donut_u.point_id.nunique() )
+
+#%%
+displaced_c = donut_u.dropna(subset=['haversine_dist_km'])
+print(displaced_c.crs) # no crs assigned
+displaced_c.geometry
+#%%
+# epsg:2193 crs is a projected coordinate reference system with linear units (ft in this case). As folium (i.e. leaflet.js) by default accepts values of latitude and longitude (angular units) as input, we need to project the geometry to a geographic coordinate system first.
+# Use WGS 84 (epsg:4326) as the geographic coordinate system
+displaced_c_4326 = displaced_c.set_crs(2193, allow_override=True).to_crs(4326)
+print(displaced_c_4326.crs)
+displaced_c_4326.head()
+#%%
+displaced_c_4326['lng_cmbnd_4326'] = displaced_c_4326.geometry.x
+displaced_c_4326['lat_cmbnd_4326'] = displaced_c_4326.geometry.y
+
+displaced_c_4326
+
 
 
 
 #%%
-d_a_200_rg_df = pd.DataFrame(
-    {'method': ['donut 222m all'], 
-     # radius of gyration
-    'min_r_gyr': [d_rg_df.radius_of_gyration.min()],
-    'max_r_gyr': [d_rg_df.radius_of_gyration.max()],
-    'mean_r_gyr': [d_rg_df.radius_of_gyration.mean()], 
-    'median_r_gyr': [d_rg_df.radius_of_gyration.median()], 
-    'stdv_r_gyr': [d_rg_df.radius_of_gyration.std()]
-    }
-)
-d_a_200_rg_df
+t_2193_c = t_2193.dropna(subset=['cluster_id']) # only keep clusters
+t_2193_c_u = t_2193_c.loc[t_2193_c['uid']=='0074128b05b85d0c2f20813a613b1c029845a3cc']
+t_2193_wc_u = t_2193_wc.loc[t_2193_wc['uid']=='0074128b05b85d0c2f20813a613b1c029845a3cc']
+#%% mapping donut masking for one user with a small radius of gyration
+# 00aacb1dd6b6fc6629f14c51ac70222f71f7dfba
+import folium
 
+m = folium.Map(location=[-36.850109, 174.767700], width= '100%', height= '100%', tiles= 'cartodbpositron')
+
+locations_d = list(zip(displaced_c_4326.lat_cmbnd_4326, displaced_c_4326.lng_cmbnd_4326))
+locations_r = list(zip(raw_u.lat, raw_u.lng))
+locations_c = list(zip(t_2193_wc_u.lat, t_2193_wc_u.lng))
+clusters = list(zip(t_2193_c_u.lat, t_2193_c_u.lng))
+
+for i in range(len(locations_r)):
+    folium.CircleMarker(location=locations_r[i], radius=1, color='black').add_to(m)
+
+for i in range(len(locations_c)):
+    folium.CircleMarker(location=locations_c[i], radius=1, color='blue').add_to(m)
+
+for i in range(len(clusters)):
+    folium.CircleMarker(location=clusters[i], radius=1, color='red').add_to(m)
+
+for i in range(len(locations_d)):
+    folium.CircleMarker(location=locations_d[i], radius=1, color='purple', alpha = 0.5).add_to(m)
+
+m
 
 #%%
-df_metrics = pd.read_csv('Output/Masking/Cloaking/Donut_Cloaking_metrics.csv')
-df_metrics_gr = pd.concat([df_metrics, d_a_200_rg_df])
-
-df_metrics_gr = df_metrics_gr.fillna(method="ffill")
-
-#df_metrics_gr = df_metrics_gr.drop(index=0)
-df_metrics_gr
-
-#%%
-df_metrics_gr.to_csv('Output/Masking/Donut/Donut_rg_Cloaking_metrics.csv', index=False)  
-
