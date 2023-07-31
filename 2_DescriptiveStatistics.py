@@ -61,11 +61,12 @@ def get_stats(df, trajcollection):
         t = trajcollection.get_trajectory(tid)
         print(t.crs)
         #print(t)
-        # get trajectory length
+        # get trajectory length in m
         l_m = t.get_length()
         print(l_m)
         # get sampling rate of trajectory
         si = t.get_sampling_interval() # "computed as the median time difference between consecutice rows in th the trajectory's df"
+        # same result as t.df.timedelta.median()
         print(si)
         # median radius of gyration
         #   SKMOB
