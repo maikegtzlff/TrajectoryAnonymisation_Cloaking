@@ -112,49 +112,52 @@ print(clustered_stop_segments_gdf_2193.geometry)
 clustered_stop_segments_gdf_2193.head()
 
 
+
+#%% function to get cluster centroids
+def get_cluster_centroid(gdf):
+    # group stay points by cluster id
+    grouped_stops = gdf.groupby('cluster_id')
+    #grouped_stops.groups.keys()
+    c_centroids = [] # list empty for centroids
+
+    # Iterate over the grouped object (cluster)
+    for key, group in grouped_stops:
+        print('cluster_id:', key)
+        print('Number of points in cluster:', len(group), "\n")
+        print(type(group))
+    
+        # find centroid of cluster
+        # c_centroid = shapely.geometry.MultiPoint(gdf.geometry).centroid.xy # runs much longer - about 35 minutes, centorid not as point geometry but as tuple: ([174.7776560434242], [-36.87243252447589])
+        c_array = np.stack([group.lng, group.lat], axis=1)
+        print(c_array) # array of xy of cluster points
+        c_centroid = (MultiPoint(c_array).centroid.x, MultiPoint(c_array).centroid.y)
+        print('centroid of cluster:', c_centroid)
+    
+        c_centroids.append((key , c_centroid)) # save centroid and cluster number to list
+
+    # list to df
+    c_centroids_df = pd.DataFrame(c_centroids, columns=['cluster_id', 'centroid'])
+    # get latitude and longitude of centroids (for geopandas df)
+    c_centroids_df[['centroid_lng', 'centroid_lat']] = c_centroids_df['centroid'].apply(lambda x: pd.Series(str(x).split(",")))
+    c_centroids_df['centroid_lng'] = c_centroids_df['centroid_lng'].astype(str)
+    c_centroids_df['centroid_lng'] = c_centroids_df['centroid_lng'].str[1:] 
+    c_centroids_df['centroid_lat'] = c_centroids_df['centroid_lat'].str[:-1]
+    c_centroids_df['centroid_lng'] = c_centroids_df['centroid_lng'].astype(float)
+    c_centroids_df['centroid_lat'] = c_centroids_df['centroid_lat'].astype(float)
+
+    # join centroid info to cluster data
+    clustered_c_stop_segments_gdf_4326 = gdf.merge(c_centroids_df, on='cluster_id')
+    print('Number of centroids', c_centroids_df.shape[0]) 
+    print('Number of centroid ids', gdf.cluster_id.nunique()) 
+    print('Number of clustered stop points', gdf.shape[0]) 
+    print('Number of clustered stop points with centroid information', gdf.shape[0]) 
+    return(clustered_c_stop_segments_gdf_4326)
+
 #%% get CLUSTER CENTROIDS
-
-# grouping stay points by cluster
-grouped_stops = clustered_stop_segments_gdf_4326.groupby('cluster_id')
-#grouped_stops.groups.keys()
-c_centroids = [] # empty list
-
-# Iterate over the grouped object (cluster)
-for key, group in grouped_stops:
-
-    print('cluster_id:', key)
-    print('Number of points in cluster:', len(group), "\n")
-    print(type(group))
-    
-    # find centroid of cluster
-    #c_centroid = shapely.geometry.MultiPoint(gdf.geometry).centroid.xy # runs much longer - about 35 minutes, centorid not as point geometry but as tuple: ([174.7776560434242], [-36.87243252447589])
-    c_array = np.stack([group.lng, group.lat], axis=1)
-    print(c_array) # array of xy of cluster points
-    c_centroid = (MultiPoint(c_array).centroid.x, MultiPoint(c_array).centroid.y)
-    print('centroid of cluster:', c_centroid)
-    
-    c_centroids.append((key , c_centroid)) # save centroid and cluster number to list
-    
-# list to df
-c_centroids_df = pd.DataFrame(c_centroids, columns=['cluster_id', 'centroid'])
-# get latitude and longitude of centroids (for geopandas df)
-c_centroids_df[['centroid_lng', 'centroid_lat']] = c_centroids_df["centroid"].apply(lambda x: pd.Series(str(x).split(",")))
-c_centroids_df['centroid_lng'] = c_centroids_df['centroid_lng'].astype(str)
-c_centroids_df['centroid_lng'] = c_centroids_df['centroid_lng'].str[1:] 
-c_centroids_df['centroid_lat'] = c_centroids_df['centroid_lat'].str[:-1]
-c_centroids_df['centroid_lng'] = c_centroids_df['centroid_lng'].astype(float)
-c_centroids_df['centroid_lat'] = c_centroids_df['centroid_lat'].astype(float)
-print(c_centroids_df.head())
-
-# join centroid info to cluster data
-clustered_c_stop_segments_gdf_4326 = clustered_stop_segments_gdf_4326.merge(c_centroids_df, on='cluster_id')
-print(c_centroids_df.shape[0]) # 2415 centroids
-print(clustered_stop_segments_gdf_4326.shape[0]) # 683436 clustered stop points
-print(clustered_stop_segments_gdf_4326.cluster_id.nunique()) # 2415 centroid ids
-print(clustered_c_stop_segments_gdf_4326.shape[0]) # 683436 clustered stop points with centroid information
-clustered_c_stop_segments_gdf_4326.head()
+clustered_stop_segments_centroids_gdf_4326 = get_cluster_centroid(clustered_stop_segments_gdf_4326)
+clustered_stop_segments_centroids_gdf_4326.head()
 
 
 #%% save as csv
-clustered_c_stop_segments_gdf_4326.to_csv('Output_280723/A_1_8_03_top100_ftdf_150kmh_noisefiltered_rg_stops_clustered.csv', index=False)  
+clustered_stop_segments_centroids_gdf_4326.to_csv('Output_280723/A_1_8_03_top100_ftdf_150kmh_noisefiltered_rg_stops_clustered.csv', index=False)  
 
