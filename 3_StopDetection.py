@@ -26,18 +26,16 @@ os.chdir('H:/DataProcessing/MovementAnonymisation/')
 #%%# load data
 df = pd.read_csv('Output_280723/A_1_8_03_top100_ftdf_150kmh_noisefiltered_rg.csv')
 # add datetime
-df['datetime_gmt'] = pd.to_datetime(df['unix_timestamp'], unit='s') 
-print('currently no timezone assigned: ', df['datetime_gmt'].dt.tz is None, 'expect True')
-df['datetime_gmt_tz'] = df['datetime_gmt'].dt.tz_localize('UTC')
-df['datetime_akl_tz'] = df['datetime_gmt_tz'].dt.tz_convert('Pacific/Auckland') # works, start and end time in local time
-print('currently no timezone assigned? ', df['datetime_akl_tz'].dt.tz is None, 'expect False')
+df['datetime_akl_tz_dt'] = pd.to_datetime(df['datetime_akl_tz']) 
+print('currently no timezone assigned? ', df['datetime_akl_tz_dt'].dt.tz)
+df['datetime_akl_tz_dt'] = df['datetime_akl_tz_dt'].dt.tz_convert('Pacific/Auckland')
+print('currently no timezone assigned? ', df['datetime_akl_tz_dt'].dt.tz)
 print(df.dtypes)
-df.drop(columns='datetime_AKL', inplace= True)
-df.head()
+df.head(1)
 
 
 #%%  trajectory in movingpandas
-traj_collection = mpd.TrajectoryCollection(df, 'tid', t='datetime_akl_tz', x='lng', y='lat', crs='epsg:4326')
+traj_collection = mpd.TrajectoryCollection(df, 'tid', t='datetime_akl_tz_dt', x='lng', y='lat', crs='epsg:4326')
 print(traj_collection)
 
 
@@ -80,7 +78,7 @@ stop_segments_gdf['lon'] = stop_segments_gdf['geometry'].x
 stop_segments_gdf['lat'] = stop_segments_gdf['geometry'].y
 
 stop_segments_gdf.reset_index(inplace=True)
-stop_segments_gdf['datetime_akl_tz_str'] = stop_segments_gdf['datetime_akl_tz'].astype(str) # to join
+stop_segments_gdf['datetime_akl_tz_dt_str'] = stop_segments_gdf['datetime_akl_tz_dt'].astype(str) # to join
 stop_segments_gdf.head()
 
 #%%
@@ -95,13 +93,13 @@ stop_points.reset_index(inplace=True) # to keep stop_id after join
 
 #%%
 # join stop points to stop segments
-stop_segments_stops = pd.merge(stop_segments_gdf, stop_points,  how='left', left_on=['tid','datetime_akl_tz_str'], right_on = ['traj_id','start_time_str'])
+stop_segments_stops = pd.merge(stop_segments_gdf, stop_points,  how='left', left_on=['tid','datetime_akl_tz_dt_str'], right_on = ['traj_id','start_time_str'])
 print('number of points', len(stop_segments_stops)) 
 print('difference in number of stay points: ', len(stop_segments_stops) - len(stop_segments_gdf), '(expected 0)')
 stop_segments_stops.head()
 
 #%%
-stop_segments_stops.drop(columns=['traj_id', 'start_time_str', 'datetime_akl_tz_str'], inplace=True)
+stop_segments_stops.drop(columns=['traj_id', 'start_time_str', 'datetime_akl_tz_dt_str'], inplace=True)
 stop_segments_stops.rename(columns={'geometry_x': 'geom_staypoint', 'geometry_y': 'geom_stop_median_loc', 'start_time': 'stop_start', 'end_time': 'stop_end', 'duration_s': 'stop_duration_s'}, inplace=True)
 stop_segments_stops.head()
 
@@ -114,6 +112,12 @@ os.chdir('H:/DataProcessing/MovementAnonymisation/')
 stop_segments_stops = pd.read_csv('Output_280723/A_1_8_03_top100_ftdf_150kmh_noisefiltered_rg_stops.csv')
 
 
-#%% fill NaN of stop id related columns - depends on environment, does not work in movingpandas specific environment (NotImplementedError: fillna with a method is not yet supported)
+#%% fill NaN of stop id related columns 
+# does not work in my movingpandas specific environment (NotImplementedError: fillna with a method is not yet supported)
 stop_segments_stops.fillna(method='ffill', inplace=True)
 stop_segments_stops
+
+#%% save as csv
+stop_segments_stops.to_csv('Output_280723/A_1_8_03_top100_ftdf_150kmh_noisefiltered_rg_stops.csv', index=False)  
+
+ 
