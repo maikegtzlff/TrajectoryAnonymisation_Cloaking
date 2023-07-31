@@ -24,22 +24,29 @@ os.chdir('H:/DataProcessing/MovementAnonymisation/')
 
 #%% read data
 df_tz_top100 = pd.read_csv('Output_280723/A_1_8_03_top100.csv')
-df_tz_top100['datetime_AKL_dt'] = pd.to_datetime(df_tz_top100['datetime_AKL']) 
+df_tz_top100.head()
+#%%
+df_tz_top100['datetime_akl_tz_dt'] = pd.to_datetime(df_tz_top100['datetime_akl_tz']) 
+print('currently no timezone assigned? ', df_tz_top100['datetime_akl_tz_dt'].dt.tz)
+df_tz_top100['datetime_akl_tz_dt'] = df_tz_top100['datetime_akl_tz_dt'].dt.tz_convert('Pacific/Auckland')
+print('currently no timezone assigned? ', df_tz_top100['datetime_akl_tz_dt'].dt.tz)
 print(df_tz_top100.dtypes)
+df_tz_top100.head(1)
 
+#%%
 gdf_4326 = gpd.GeoDataFrame(
     df_tz_top100, geometry=gpd.points_from_xy(df_tz_top100.longitude, df_tz_top100.latitude), crs='EPSG:4326'
 )
 
-gdf_2193 = gdf_4326.to_crs(2193)
-gdf_2193['lng_2193'] = gdf_2193.geometry.x
-gdf_2193['lat_2193'] = gdf_2193.geometry.y
-print(gdf_2193.crs)
-print(gdf_2193.geometry)
-gdf_2193.head()
+#gdf_2193 = gdf_4326.to_crs(2193)
+#gdf_2193['lng_2193'] = gdf_2193.geometry.x
+#gdf_2193['lat_2193'] = gdf_2193.geometry.y
+#print(gdf_2193.crs)
+#print(gdf_2193.geometry)
+#gdf_2193.head()
 
 #%% preprocessing: create trajectories (TrajDaTaFrame in skmob)
-tdf_4326 = skmob.TrajDataFrame(gdf_4326, latitude='latitude', longitude = 'longitude', datetime='datetime_AKL_dt', user_id='hashed_id', trajectory_id='trajectory_id', crs={'init':'epsg:4326'}) 
+tdf_4326 = skmob.TrajDataFrame(gdf_4326, latitude='latitude', longitude = 'longitude', datetime='datetime_akl_tz_dt', user_id='hashed_id', trajectory_id='trajectory_id', crs={'init':'epsg:4326'}) 
 print(tdf_4326.crs)
 print(tdf_4326.geometry)
 tdf_4326.head()
@@ -99,10 +106,5 @@ ftdf_rg.head()
 #%% save to csv
 ftdf_rg.to_csv('Output_280723/A_1_8_03_top100_ftdf_150kmh_noisefiltered_rg.csv', index=False)
 t_desc.to_csv('Output_280723/A_1_8_03_descstats.csv', index=False)
-
-
-
-
-
 
 
