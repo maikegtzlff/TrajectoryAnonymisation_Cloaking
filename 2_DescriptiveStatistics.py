@@ -29,23 +29,16 @@ os.chdir('H:/DataProcessing/MovementAnonymisation/')
 t_desc = pd.read_csv('Output_280723/A_1_8_03_descstats.csv')
 
 df_tz_top100_nf150 = pd.read_csv('Output_280723/A_1_8_03_top100_ftdf_150kmh_noisefiltered_rg.csv')
-df_tz_top100_nf150['datetime_AKL_dt'] = pd.to_datetime(df_tz_top100_nf150['datetime_AKL']) 
+#%% add datetime
+df_tz_top100_nf150['datetime_akl_tz_dt'] = pd.to_datetime(df_tz_top100_nf150['datetime_akl_tz']) 
+print('currently no timezone assigned? ', df_tz_top100_nf150['datetime_akl_tz_dt'].dt.tz)
+df_tz_top100_nf150['datetime_akl_tz_dt'] = df_tz_top100_nf150['datetime_akl_tz_dt'].dt.tz_convert('Pacific/Auckland')
+print('currently no timezone assigned? ', df_tz_top100_nf150['datetime_akl_tz_dt'].dt.tz)
 print(df_tz_top100_nf150.dtypes)
-
-gdf_4326 = gpd.GeoDataFrame(
-    df_tz_top100_nf150, geometry=gpd.points_from_xy(df_tz_top100_nf150.lng, df_tz_top100_nf150.lat), crs='EPSG:4326'
-)
-
-gdf_2193 = gdf_4326.to_crs(2193)
-gdf_2193['lng_2193'] = gdf_2193.geometry.x
-gdf_2193['lat_2193'] = gdf_2193.geometry.y
-print(gdf_2193.crs)
-print(gdf_2193.geometry)
-gdf_2193.head()
-
+df_tz_top100_nf150.head(1)
 
 #%% create trajectory collection in movingpandas
-traj_collection = mpd.TrajectoryCollection(df_tz_top100_nf150, 'tid', t='datetime_AKL_dt', x='lng', y='lat')
+traj_collection = mpd.TrajectoryCollection(df_tz_top100_nf150, 'tid', t='datetime_akl_tz_dt', x='lng', y='lat')
 traj_collection # 765 trajectories
 
 #%% descriptive statisctics for top 100 users
