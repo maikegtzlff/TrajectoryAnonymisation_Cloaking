@@ -143,3 +143,61 @@ stop_segments_clustered_workhome
 #%% save as csv
 stop_segments_clustered_workhome.to_csv('Output_280723/A_1_8_03_top100_ftdf_150kmh_noisefiltered_rg_stops_clustered_workhome.csv', index=False)  
 
+
+
+
+#%%
+# number of work and home locations assigned
+cluster_proxy = stop_segments_clustered_workhome.groupby(['cluster_id', 'proxy_home_work'])['nzl'].count().to_frame().reset_index()
+# some clusters have home and work assigned - i.e. cluster 0.0_05001957978e7d64c4c542c191feb5e9d5365a13: 2,023 stay points for home, 950 stay points for work
+# each cluster should only have one function, therefore count should be 1
+cluster_proxy_count = cluster_proxy.groupby('cluster_id')['proxy_home_work'].count().to_frame().reset_index()
+# look at clusters with more than one function assigned
+cluster_proxy_o1 = cluster_proxy_count.loc[cluster_proxy_count['proxy_home_work'] > 1].copy()
+cluster_proxy_o1 # 89 clusters out of 547 have more than one function assigned
+
+# list of clusters that need final assignment of work vs home location
+cluster_proxy_o1_l = cluster_proxy_o1['cluster_id'].values.tolist()
+cluster_proxy_o1_l
+
+#%% look at cluster ids with two different proxies
+cluster_proxy_o1_df = stop_segments_clustered_workhome[stop_segments_clustered_workhome['cluster_id'].isin(cluster_proxy_o1_l)]
+cluster_proxy_o1_count = cluster_proxy_o1_df.groupby(['cluster_id', 'proxy_home_work'])['nzl'].count().to_frame().reset_index()
+
+print(cluster_proxy_o1_count.cluster_id.nunique())
+print(cluster_proxy_o1_count.proxy_home_work.unique())
+cluster_proxy_o1_count 
+#%%
+cluster_proxy_o1_df['proxy_home_work_nnan'] = cluster_proxy_o1_df['proxy_home_work'].copy()
+cluster_proxy_o1_df['proxy_home_work_nnan'] = cluster_proxy_o1_df['proxy_home_work_nnan'].fillna(-999)
+cluster_proxy_o1_count_nnan = cluster_proxy_o1_df.groupby(['cluster_id', 'proxy_home_work_nnan'])['nzl'].count().to_frame().reset_index()
+
+print(cluster_proxy_o1_count_nnan.cluster_id.nunique())
+print(cluster_proxy_o1_count_nnan.proxy_home_work_nnan.unique())
+cluster_proxy_o1_count_nnan 
+#%%
+cluster_proxy_o1_df
+
+
+
+
+
+
+#%%
+u_workhome = stop_segments_clustered_workhome.groupby(['uid', 'proxy_home_work'])['nzl'].count().to_frame().reset_index()
+u_workhome.rename(columns={'nzl': 'n'}, inplace=True) 
+u_workhome
+
+#%%
+u_workhome_count = u_workhome.groupby('uid')['proxy_home_work'].count().to_frame().reset_index()
+u_workhome_count.proxy_home_work.median() # all three assigned
+#%% number of users with a home assigned
+u_home = u_workhome.loc[u_workhome['proxy_home_work']=='home'].copy()
+print(len(u_home))
+u_home # 100 rows, 100 users, every user has a home location assigned
+
+#%% number of users with a work location assigned
+u_work = u_workhome.loc[u_workhome['proxy_home_work']=='work'].copy()
+print(len(u_work))
+u_work # 98 rows, 100 users, 2 users do not have a work location assigned
+
