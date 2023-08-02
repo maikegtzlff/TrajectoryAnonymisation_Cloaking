@@ -1,0 +1,92 @@
+#%%
+import pandas as pd
+import numpy as np
+# set wd
+os.chdir('H:/DataProcessing/MovementAnonymisation/')
+
+#%%# load data
+stop_segments_clustered_workhome_df = pd.read_csv('Output_280723/A_1_8_03_top100_ftdf_150kmh_noisefiltered_rg_stops_clustered_workhome.csv')
+
+# add datetime
+stop_segments_clustered_workhome_df['datetime_akl_tz_dt'] = pd.to_datetime(stop_segments_clustered_workhome_df['datetime_akl_tz']) 
+print('currently no timezone assigned? ', stop_segments_clustered_workhome_df['datetime_akl_tz_dt'].dt.tz)
+stop_segments_clustered_workhome_df['datetime_akl_tz_dt'] = stop_segments_clustered_workhome_df['datetime_akl_tz_dt'].dt.tz_convert('Pacific/Auckland')
+print('currently no timezone assigned? ', stop_segments_clustered_workhome_df['datetime_akl_tz_dt'].dt.tz)
+print(stop_segments_clustered_workhome_df.dtypes)
+
+stop_segments_clustered_workhome_df.head()
+
+#%% ranking significant locations - find 5 significant locations
+# "Note that places are not points, but are represented as stop segments, i.e. sub-trajectories. 
+#  To identify significant places, we calculate the frequency of recurrence and the amount of time spent in a location for all the stop segments from phase 1 
+#  and use these two measures as a proxy for significance. 
+#  The most frequently visited place with the longest total duration of visits is considered to be home." (Siła-Nowicka et al., 2016)
+
+# (1) # ranking based on frequency (number) of visits - linked to stop id - all visits, not just weekday, - minimum stay length?
+# "we ciscretize the counts into four categories: 
+#  count = 0, 
+#  count = 1,
+#  2 <= count <=3, 
+#  and count >= 4." (Liao et al. 2007)
+
+# count number of unique stopid in cluster
+stop_segments_clustered_workhome_df['stop_id_duplicated'] = stop_segments_clustered_workhome_df['stop_id'].duplicated() # False for first occurence of stop id
+# only interested in "False"
+cluster_visits = stop_segments_clustered_workhome_df.loc[stop_segments_clustered_workhome_df['stop_id_duplicated'] == False]
+cluster_visits_count = cluster_visits.groupby(['cluster_id', 'stop_id_duplicated'])['nzl'].count().to_frame().reset_index()
+cluster_visits_count.rename(columns={'nzl': 'n_weekly_visits'}, inplace=True) # WEEKLY BECAUSE DATA SAMPLE IS FOR ONE WEEK ONLY
+cluster_visits_count
+
+
+# add user id column
+cluster_visits_count[['cluster', 'uid']] = cluster_visits_count['cluster_id'].str.split('_', n=-1, expand=True)
+# sort by user and weekly visits to cluster
+cluster_visits_count_sd = cluster_visits_count.sort_values(['uid', 'n_weekly_visits'], ascending=[True, False])
+
+# add info on home/ work location to cluster
+# split df in home and work
+home_proxy_final = stop_segments_clustered_workhome_df.loc[stop_segments_clustered_workhome_df['final_proxy_home_work'] == 'home']
+print(home_proxy_final['final_proxy_home_work'].unique())
+work_proxy_final = stop_segments_clustered_workhome_df.loc[stop_segments_clustered_workhome_df['final_proxy_home_work'] == 'work']
+print(work_proxy_final['final_proxy_home_work'].unique())
+
+# create list for home and work
+home_proxy_final_l = home_proxy_final['cluster_id'].values.tolist()
+work_proxy_final_l = work_proxy_final['cluster_id'].values.tolist()
+
+# assign cluster in final df to home or work
+cluster_visits_count_sd['home_work'] = np.where(cluster_visits_count_sd['cluster_id'].isin(home_proxy_final_l),
+    'home',
+    np.where(cluster_visits_count_sd['cluster_id'].isin(work_proxy_final_l),
+    'work',
+    np.nan))
+cluster_visits_count_sd
+
+#%% only keep top 5 clusters per user
+sigloc_t5_f = cluster_visits_count_sd.groupby('uid').head(5).copy()
+sigloc_t5_f.drop(columns=['stop_id_duplicated'], inplace=True)
+sigloc_t5_f['n_weekly_visits'] = sigloc_t5_f['n_weekly_visits'].astype(str)
+
+#%% rank top 5 clusters per user - rank from 1 to 5
+sigloc_t5_f['rank_frequency'] = sigloc_t5_f.groupby('uid', as_index=False).cumcount()
+print(len(sigloc_t5_f))
+sigloc_t5_f['rank_frequency'] = sigloc_t5_f['rank_frequency'] + 1 # start ranking from 1
+sigloc_t5_f # need to add 1 so rank starts at 1
+
+
+
+
+
+
+
+
+
+
+
+#%%
+
+#stop_segments_clustered_workhome_df.groupby(['cluster_id'])
+# (2) amount of time spent in a location - ranking based on time spent at location - total time spent in data sample
+
+
+
