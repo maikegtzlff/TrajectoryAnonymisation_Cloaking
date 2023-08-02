@@ -104,19 +104,43 @@ sigloc_t5_t
 
 
 
-#%% combine ranking
+#%% (3) combine ranking
 print(stop_segments_clustered_workhome_df['cluster_id'].nunique()) #2051
 print(len(sigloc_t5_t)) # 484, as expected, top 5 clusters only
 print(len(sigloc_t5_f)) # 484, as expected, top 5 clusters
 print(sigloc_t5_t['rank_time'].unique()) # expected ranks up to 5
 print(sigloc_t5_f['rank_frequency'].unique()) # [1 2 3 4 5]
+# same number of clusters as top 5 locations, but are they the same clusters?
+cid_sigloc_t5_t = sigloc_t5_t.copy()
+l_cid_sigloc_t5_f = sigloc_t5_f['cluster_id'].values.tolist()
+
+cid_sigloc_t5_t['cid'] = np.where(cid_sigloc_t5_t['cluster_id'].isin(l_cid_sigloc_t5_f),
+    'same',
+    'different')
+
+cid_sigloc_t5_t.groupby(by=['cid']).count() # 134 clusters are different
+
+#%%
+# join significant locations ranked by time and frequency
+sigloc = sigloc_t5_t.merge(sigloc_t5_f,  how='outer', on=['cluster_id', 'uid'])
+print(len(sigloc)) # 618 
+print(len(sigloc) - len(sigloc_t5_t)) # 134 significant locations are different based on ranking method
+sigloc
+
+#%% combine ranking, weight 50/50
+sigloc[['rank_time', 'rank_frequency']] = sigloc[['rank_time', 'rank_frequency']].fillna(0) # setting nan to 0 for ranking
+# ranking value = 0.5 * number of visits to cluster + 0.5 * time spent at cluster 
+sigloc['rank_5050'] = 0.5*sigloc['rank_time'] + 0.5*sigloc['rank_frequency']
+print(sigloc.rank_5050.unique())
+sigloc['rank_5050_round_down'] = sigloc['rank_5050'].apply(np.floor)
+
+sigloc
 
 
-
-# %%
 
 #%% get min, max, and median significant places per user
 # count clusters per user
-test = sigloc_t5_t.groupby(['uid'])['cluster_id'].count().to_frame().reset_index()
-print(test.cluster_id.max()) # 89 - should not be more than 5 
-test
+
+
+
+#%% add significant locations info to full trajectory df
