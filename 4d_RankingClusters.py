@@ -65,28 +65,58 @@ cluster_visits_count_sd
 #%% only keep top 5 clusters per user
 sigloc_t5_f = cluster_visits_count_sd.groupby('uid').head(5).copy()
 sigloc_t5_f.drop(columns=['stop_id_duplicated'], inplace=True)
-sigloc_t5_f['n_weekly_visits'] = sigloc_t5_f['n_weekly_visits'].astype(str)
 
 #%% rank top 5 clusters per user - rank from 1 to 5
 sigloc_t5_f['rank_frequency'] = sigloc_t5_f.groupby('uid', as_index=False).cumcount()
 print(len(sigloc_t5_f))
 sigloc_t5_f['rank_frequency'] = sigloc_t5_f['rank_frequency'] + 1 # start ranking from 1
-sigloc_t5_f # need to add 1 so rank starts at 1
+sigloc_t5_f 
+
+
+
+#%% (2) amount of time spent in a location - ranking based on time spent at location - total time spent in data sample
+# time spent at location - linked to stop id, aggregated to cluster in c_sum_stop_duration_s
+# only count once per cluster, only keep first occurence of cluster
+sigloc_t = stop_segments_clustered_workhome_df.drop_duplicates(subset=['cluster_id'])
+sigloc_t
+
+
+
+#%% groubby uid , cluster_id, c_sum_stop_duration_s
+#sigloc_t5_t = sigloc_t.groupby(['uid', 'cluster_id'])['c_sum_stop_duration_s'].nlargest(5).to_frame().reset_index()
+# nlargest NOT WORKING?
+sigloc_t_sum = sigloc_t.groupby(['uid', 'cluster_id'])['c_sum_stop_duration_s'].sum().to_frame().reset_index()
+
+# sort by user and weekly time spent at cluster
+cluster_time = sigloc_t_sum.sort_values(['uid', 'c_sum_stop_duration_s'], ascending=[True, False])
+
+# only keep top 5 clusters per user
+sigloc_t5_t = cluster_time.groupby('uid').head(5).copy()
+sigloc_t5_t
+
+#%% rank top 5 clusters per user - rank from 1 to 5
+sigloc_t5_t['rank_time'] = sigloc_t5_t.groupby('uid', as_index=False).cumcount()
+print(len(sigloc_t5_t))
+sigloc_t5_t['rank_time'] = sigloc_t5_t['rank_time'] + 1 # start ranking from 1
+sigloc_t5_t 
 
 
 
 
 
+#%% combine ranking
+print(stop_segments_clustered_workhome_df['cluster_id'].nunique()) #2051
+print(len(sigloc_t5_t)) # 484, as expected, top 5 clusters only
+print(len(sigloc_t5_f)) # 484, as expected, top 5 clusters
+print(sigloc_t5_t['rank_time'].unique()) # expected ranks up to 5
+print(sigloc_t5_f['rank_frequency'].unique()) # [1 2 3 4 5]
 
 
 
+# %%
 
-
-
-#%%
-
-#stop_segments_clustered_workhome_df.groupby(['cluster_id'])
-# (2) amount of time spent in a location - ranking based on time spent at location - total time spent in data sample
-
-
-
+#%% get min, max, and median significant places per user
+# count clusters per user
+test = sigloc_t5_t.groupby(['uid'])['cluster_id'].count().to_frame().reset_index()
+print(test.cluster_id.max()) # 89 - should not be more than 5 
+test
