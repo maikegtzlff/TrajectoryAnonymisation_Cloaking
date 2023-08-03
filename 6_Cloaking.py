@@ -1,0 +1,536 @@
+#%% import packages and set working directory
+import os
+import numpy as np
+import pandas as pd 
+import geopandas as gpd
+import shapely
+import shapely.geometry
+
+import skmob
+from skmob.measures.individual import radius_of_gyration
+
+
+# set wd
+os.chdir('H:/DataProcessing/MovementAnonymisation/')
+
+#%%# load data
+t = pd.read_csv('Output_280723/A_1_8_03_top100_ftdf_150kmh_noisefiltered_ranked_trajlength_samplingrate.csv')
+
+# add datetime
+t['datetime_akl_tz_dt'] = pd.to_datetime(t['datetime_akl_tz']) 
+print('currently no timezone assigned? ', t['datetime_akl_tz_dt'].dt.tz)
+t['datetime_akl_tz_dt'] = t['datetime_akl_tz_dt'].dt.tz_convert('Pacific/Auckland')
+print('currently no timezone assigned? ', t['datetime_akl_tz_dt'].dt.tz)
+print(t.dtypes)
+
+t.head()
+
+#%%
+t_gdf = gpd.GeoDataFrame(
+    t, geometry=gpd.points_from_xy(t.lng, t.lat))
+
+# set crs
+t_2193_r = t_gdf.set_crs(4326, allow_override=True).to_crs(2193)
+print(t_2193_r.crs)
+print(t_2193_r.head())
+t_2193_r.head(250).plot()
+
+
+#%% look at cluster centroids to create gfd of potentially sensitive locations
+c = t_2193_r[t_2193_r['centroid'].notnull()]
+c.head()
+
+# set geometry column to centroids, ensure crs is correct
+c['centroid_geometry'] = [shapely.geometry.Point(xy) for xy in zip(c.centroid_lng, c.centroid_lat)] 
+
+c = c.set_geometry('centroid_geometry')
+print('crs after setting geometry to centroids: ', c.crs)
+
+c_2193 = c.set_crs(4326, allow_override=True).to_crs(2193)
+print('crs after setting the crs', c_2193.crs)
+c_2193.plot() # plot of all centroids
+
+#%% clean up centroid gdf
+#one point representing the centroid of a cluster - not multiple
+c_2193['centroids_d']=c_2193.duplicated(subset=['cluster_id']) # cluster_id is unique for each user (cluster + uid)
+c_2193_u = c_2193.loc[c_2193['centroids_d'] == False]
+print('Number of users in sample: ', c_2193_u.uid.nunique()) # 100
+print('Number of centroids in sample: ', c_2193_u.centroid.nunique()) # 2051
+
+### functions ###
+#%% define function to cloak gdf
+def get_cloaking(top_rank, centroids_gdf, buffer_dist, t_gdf):
+    '''
+    identifies trajectory points within sensitive buffers and removes these from the trajctory gdf
+    top_rank = number of top ranks
+    c_gdf = gdf of centroids to be buffers
+    buffer_dist = buffer distance (in unit of crs, m)
+    t_gdf = gdf of all trajectories in sample 
+    '''
+
+    # subset centroid data by rank
+    top_c = centroids_gdf.loc[centroids_gdf['rank_5050'] <= top_rank]
+    print(top_c.crs)
+    print('ranks included: ', top_c.rank_5050.unique())
+    top_c.set_index(['uid','cluster_id'], inplace=True) # to keep cluster id and uid while buffering
+    #top_c.head()
+
+    # buffering centroids
+    buffered = top_c.buffer(buffer_dist) # creates geopandas Series
+    buffered_gdf = buffered.reset_index() # to get a gdf
+    buffered_gdf.rename(columns={0: 'buffer_geometry'}, inplace=True) # rename geometry column
+    buffered_gdf.set_geometry('buffer_geometry', inplace=True) # set geometry 
+    print(buffered_gdf.crs)
+    #buffered_gdf.plot()
+    #buffered_gdf.head() 
+
+
+    # point in polygon
+    tpip_list = [] # empty list for trajecytory points in polygon (buffer)
+    u_array = t_gdf['uid'].unique() # array of uids of trajectory sample
+
+    for u in u_array:
+        print(u)
+
+        # subest trajectories by user
+        t_u = t_gdf.loc[t_gdf['uid'] == u]
+        n_t_u = t_u.shape[0]
+        print('number of points by user ', n_t_u)
+
+        # subest buffers by user
+        b_u = buffered_gdf.loc[buffered_gdf['uid'] == u]
+        n_b_u = b_u.shape[0]
+        print('number of buffers based on significant locations of user ', n_b_u)
+
+        # point in polygon (if polygons are present)
+        if n_b_u > 0:
+            # spatial join  of trajectories with buffer
+            #intersect = t_u.sjoin(b_u, how="left") # works, uid_left and uid_right are the same
+            intersect = t_u.sjoin(b_u, how="inner") # inner join: Note the lack of NaNs; dropped anything that didn't intersect
+            print('Number of points after intersect ', intersect.shape[0])
+            # remove NaN rows
+            #intersect.dropna(subset=['cluster_id_left'], inplace=True)
+            #print('Number of points after removing NaN ', intersect.shape[0])
+
+            # check for duplicate points
+            intersect['point_id_d'] = intersect.duplicated(subset=['point_id'])
+            print('duplicete points?', intersect['point_id_d'].unique())
+
+            # keep non-duplicates, regardless of True or False
+            intersect_u = intersect.loc[intersect['point_id_d']==False]
+
+            # count number of points
+            n_i_p_u = intersect_u.shape[0]
+            print('Number of points by user that intersect with a buffer ', n_i_p_u)
+
+            # appending to list
+            tpip_list.append(intersect_u)
+
+        else:
+            print('user has no buffers to intersect trajectories')
+
+    # list to df
+    tpip_df = pd.concat(tpip_list) # points in polygons, to be removed
+    print('Number of points in trajectory sample to be removed: ', tpip_df.point_id.nunique()) # 17,753
+
+    # check for duplicate points
+    tpip_df['point_id_d'] = tpip_df.duplicated(subset='point_id')
+    tpip_df_u = tpip_df.loc[tpip_df['point_id_d']==False] # keep non-duplicates / first occurence of duplicate points
+
+    # removing pip from trajectory gdf
+    tpip_a = tpip_df_u.point_id.unique() # array of points to remove
+    tpip_cloaked = t_gdf[~t_gdf['point_id'].isin(tpip_a)] # keeps points not in list = removes points in list
+
+    return(tpip_cloaked)
+
+
+#%% define function to calculate information loss
+def get_information_loss(tgdf, mgdf, mmethod, desc=True):
+    '''
+    calcualtes number of points lost
+    tgdf = raw trajectory gdf (noise filtered etc)
+    mgdf = masked trajectory gdf
+    desc = argument to return description of information loss or information loss by users, True or False, default True
+    '''
+    # number of points before masking
+    tgdf_count_u= tgdf.groupby(['uid']).size().reset_index(name='n_pts_raw')
+
+    # number of points after masking
+    mgdf_count_u = mgdf.groupby(['uid']).size().reset_index(name='n_pts_amasking')
+
+    # join df and calculate number of points lost
+    t_masked_diff = pd.merge(tgdf_count_u, mgdf_count_u, how="outer", on=['uid', 'uid'])
+    t_masked_diff['diff_n_pts_amasking'] = t_masked_diff['n_pts_raw']-t_masked_diff['n_pts_amasking']
+    # % of points lost
+    t_masked_diff['diff_per_pts_amasking'] = t_masked_diff['diff_n_pts_amasking']/t_masked_diff['n_pts_raw']*100
+
+    # radius of gyration
+    m_rg = skmob.measures.individual.radius_of_gyration(mgdf)
+    m_rg.rename(columns={'radius_of_gyration': 'radius_of_gyration_km'}, inplace= True)
+    m_rg['radius_of_gyration_m'] = m_rg['radius_of_gyration_km'] * 1000 
+
+    # join df 
+    t_masked_diff_rg = pd.merge(t_masked_diff, m_rg, how="outer", on=['uid', 'uid'])
+
+    # deciding which df to return
+    if desc == False:
+        return(t_masked_diff_rg)
+    elif desc == True:
+        il_desc = pd.DataFrame(
+            {'method': [mmethod], 
+            # total number of points after masking
+            'total_n_pts': [t_masked_diff_rg['n_pts_amasking'].sum()],
+            'min_n_pts_u': [t_masked_diff_rg['n_pts_amasking'].min()],
+            'max_n_pts_u': [t_masked_diff_rg['n_pts_amasking'].max()],
+            'mean_n_pts_u': [t_masked_diff_rg['n_pts_amasking'].mean()], 
+            'median_n_pts_u': [t_masked_diff_rg['n_pts_amasking'].median()], 
+            'stdv_n_pts_u': [t_masked_diff_rg['n_pts_amasking'].std()], 
+            # radius of gyration
+            'min_r_gyr_km': [t_masked_diff_rg['radius_of_gyration_km'].min()],
+            'max_r_gyr_km': [t_masked_diff_rg['radius_of_gyration_km'].max()],
+            'mean_r_gyr_km': [t_masked_diff_rg['radius_of_gyration_km'].mean()], 
+            'median_r_gyr_km': [t_masked_diff_rg['radius_of_gyration_km'].median()], 
+            'stdv_r_gyr_km': [t_masked_diff_rg['radius_of_gyration_km'].std()], 
+            # total number of points lost in data sample
+            'total_n_pts_lst': [t_masked_diff_rg['diff_n_pts_amasking'].sum()],
+            'total_per_pts_lst': [t_masked_diff_rg['diff_n_pts_amasking'].sum()/t_masked_diff_rg['n_pts_raw'].sum()*100],
+            # total number of points (by user) removed
+            'min_n_pts_lst_u': [t_masked_diff_rg['diff_n_pts_amasking'].min()],
+            'max_n_pts_lst_u': [t_masked_diff_rg['diff_n_pts_amasking'].max()],
+            'mean_n_pts_lst_u': [t_masked_diff_rg['diff_n_pts_amasking'].mean()], 
+            'median_n_pts_lst_u': [t_masked_diff_rg['diff_n_pts_amasking'].median()], 
+            'stdv_n_pts_lst_u': [t_masked_diff_rg['diff_n_pts_amasking'].std()],
+            # percentage of points (by user) removed
+            'min_per_pts_lst_u': [t_masked_diff_rg['diff_per_pts_amasking'].min()],
+            'max_per_pts_lst_u': [t_masked_diff_rg['diff_per_pts_amasking'].max()],
+            'mean_per_pts_lst_u': [t_masked_diff_rg['diff_per_pts_amasking'].mean()], 
+            'median_per_pts_lst_u': [t_masked_diff_rg['diff_per_pts_amasking'].median()], 
+            'stdv_per_pts_lst_u': [t_masked_diff_rg['diff_per_pts_amasking'].std()]             
+            }
+
+        )
+        return(il_desc)
+        
+    else:
+        print('desc must be True of False to return df')
+
+
+#%% subset data according to rank and apply cloaking function
+def get_cloaking_r(c_gdf, t_gdf, rank_high=2, buffer_dist_high = 500, buffer_dist_medium = 200):
+    '''
+    identifies trajectory points within sensitive buffers and removes these from the trajctory gdf
+    c_gdf = gdf of centroids to be buffers
+    t_gdf = gdf of all trajectories in sample 
+    rank_high = top ranks for high protection
+    buffer_dist = buffer distance (in unit of crs, m)
+    '''
+
+    # for buffering: one point representing the centroid of a cluster - not multiple
+    c_gdf['centroids_d']=c_gdf.duplicated(subset=['cluster_id']) # cluster_id is unique for each user (cluster + uid)
+    centroids = c_gdf.loc[c_gdf['centroids_d'] == False]
+
+    # subset centroid data by rank
+    top_c = centroids.loc[centroids['rank_5050'] <= rank_high]
+    print(top_c.crs)
+    print('ranks included: ', top_c.rank_5050.unique())
+    top_c.set_index(['uid','cluster_id'], inplace=True) # to keep cluster id and uid while buffering
+    #top_c.head()
+
+    medium_c = centroids.loc[centroids['rank_5050'] > rank_high]
+    print(medium_c.crs)
+    print('ranks included: ', medium_c.rank_5050.unique())
+    medium_c.set_index(['uid','cluster_id'], inplace=True) # to keep cluster id and uid while buffering
+    #top_c.head()
+
+
+    # buffering highly sensitive centroids
+    buffered = top_c.buffer(buffer_dist_high) # creates geopandas Series
+    buffered_gdf = buffered.reset_index() # to get a gdf
+    buffered_gdf.rename(columns={0: 'buffer_geometry'}, inplace=True) # rename geometry column
+    buffered_gdf.set_geometry('buffer_geometry', inplace=True) # set geometry 
+    print(buffered_gdf.crs)
+    #buffered_gdf.plot()
+    #buffered_gdf.head() 
+
+    # buffering medium sensitive centroids
+    buffered_m = medium_c.buffer(buffer_dist_medium) # creates geopandas Series
+    buffered_m_gdf = buffered_m.reset_index() # to get a gdf
+    buffered_m_gdf.rename(columns={0: 'buffer_geometry'}, inplace=True) # rename geometry column
+    buffered_m_gdf.set_geometry('buffer_geometry', inplace=True) # set geometry 
+    print(buffered_m_gdf.crs)
+
+    # point in polygon
+    tpip_list = [] # empty list
+
+    u_array = t_gdf['uid'].unique() # array of uids
+
+    for u in u_array:
+        print(u)
+
+        # subest trajectories by user
+        t_u = t_gdf.loc[t_gdf['uid'] == u]
+        n_t_u = t_u.shape[0]
+        print('number of points by user ', n_t_u)
+
+        # subest buffers by user
+        b_u = buffered_gdf.loc[buffered_gdf['uid'] == u]
+        n_b_u = b_u.shape[0]
+        print('number of buffers based on highly significant locations of user ', n_b_u)
+
+        b_m_u = buffered_m_gdf.loc[buffered_m_gdf['uid'] == u]
+        n_b_m_u = b_m_u.shape[0]
+        print('number of buffers based on medium significant locations of user ', n_b_m_u)
+
+        # point in polygon (if polygons are present)
+        if not b_u.empty:
+            # spatial join
+            intersect = t_u.sjoin(b_u, how="inner") # inner join: Note the lack of NaNs; dropped anything that didn't intersect       
+            
+            # check for duplicate points
+            intersect['point_id_d'] = intersect.duplicated(subset=['point_id'])
+            print('duplicete points?', intersect['point_id_d'].unique())
+            # keep non-duplicates
+            intersect = intersect.loc[intersect['point_id_d']==False]
+
+            # count number of points
+            n_i_p_u = intersect.shape[0]
+            print('Number of points by user that intersect with a buffer ', n_i_p_u)
+
+            # appending to list
+            tpip_list.append(intersect)
+
+        else:
+            print('user has no highly sensitive buffers to intersect trajectories')
+
+        if n_b_m_u != 0:
+            # spatial join
+            intersect_m = gpd.sjoin(t_u, b_m_u[['cluster_id', 'buffer_geometry']], how='right', predicate='intersects') # geometry column of buffers = '0'
+            print('Number of points after intersect ', intersect_m.shape[0])
+
+            # remove NaN rows
+            intersect_m.dropna(subset=['cluster_id_left'], inplace=True)
+            print('Number of points after removing NaN ', intersect_m.shape[0])
+
+            # check for duplicate points
+            intersect_m['point_id_d'] = intersect_m.duplicated(subset=['point_id'])
+            print('duplicete points?', intersect_m['point_id_d'].unique())
+
+            if 'True' in intersect_m['point_id_d'].unique():
+                print('at least one point intersects with multiple buffers, keeping first occurence')
+                # keep non-duplicates
+                intersect_m = intersect_m.loc[intersect_m['point_id_d']==False]
+
+            # count number of points
+            n_i_p_u_m = intersect_m.shape[0]
+            print('Number of points by user that intersect with a buffer ', n_i_p_u_m)
+
+            # appending to list
+            tpip_list.append(intersect_m)
+
+        else:
+            print('user has no medium sensitive buffers to intersect trajectories')
+
+
+    # list to df
+    tpip_df = pd.concat(tpip_list) # points in polygons, to be removed
+    # check for duplicate points
+    tpip_df['point_id_d'] = tpip_df.duplicated(subset='point_id')
+    if 'True' in tpip_df['point_id_d'].unique():
+        print('at least one point intersects with multiple buffers, keeping first occurence')
+        # keep non-duplicates
+        tpip_df = tpip_df.loc[tpip_df['point_id_d']==False] # points have the geometry of the buffer they intersect with
+
+    # removing pip from trajectory gdf
+    tpip_a = tpip_df.point_id.unique() # array of points to remove
+    tpip_cloaked = t_gdf[~t_gdf['point_id'].isin(tpip_a)] # keeps points not in list = removes points in list
+
+    return(tpip_cloaked)
+
+#%%
+#%% description of trajectories 
+def get_desc_t(tgdf, desc=True):
+
+    # radius of gyration
+    rg = skmob.measures.individual.radius_of_gyration(tgdf)
+    rg.rename(columns={'radius_of_gyration': 'radius_of_gyration_km'}, inplace= True)
+    rg['radius_of_gyration_m'] = rg['radius_of_gyration_km'] * 1000 
+
+    # number of points before masking
+    tgdf_count_u= tgdf.groupby(['uid']).size().reset_index(name='n_pts_raw')
+
+    # join rg to count info
+    tgdf_count_rg_u = pd.merge(tgdf_count_u, rg, how="outer", on=['uid', 'uid'])
+
+    # deciding which df to return
+    if desc == False:
+        return(tgdf_count_rg_u)
+    elif desc == True:
+        il_desc = pd.DataFrame(
+            {'method': ['raw trajectories'], 
+            # total number of points before masking
+            'total_n_pts': [tgdf_count_rg_u['n_pts_raw'].sum()],            
+            # total number of points 
+            'min_n_pts_u': [tgdf_count_rg_u['n_pts_raw'].min()],
+            'max_n_pts_u': [tgdf_count_rg_u['n_pts_raw'].max()],
+            'mean_n_pts_u': [tgdf_count_rg_u['n_pts_raw'].mean()], 
+            'median_n_pts_u': [tgdf_count_rg_u['n_pts_raw'].median()], 
+            'stdv_n_pts_u': [tgdf_count_rg_u['n_pts_raw'].std()],
+            # radius of gyration
+            'min_r_gyr_km': [tgdf_count_rg_u['radius_of_gyration_km'].min()],
+            'max_r_gyr_km': [tgdf_count_rg_u['radius_of_gyration_km'].max()],
+            'mean_r_gyr_km': [tgdf_count_rg_u['radius_of_gyration_km'].mean()], 
+            'median_r_gyr_km': [tgdf_count_rg_u['radius_of_gyration_km'].median()], 
+            'stdv_r_gyr_km': [tgdf_count_rg_u['radius_of_gyration_km'].std()]             
+            }
+        )
+        return(il_desc)
+        
+    else:
+        print('desc must be True of False to return df')
+
+
+
+
+
+
+
+#%%
+t_2193_sig = t_2193_r
+t_2193_sig['rank_5050'] = t_2193_sig['rank_5050_round_down']
+#%% MASKING AND TABLE COMPARING MASKING OUTCOMES
+il = get_desc_t(t_2193_sig)
+il.round(2)
+# min, meax etc number of points of raw trajectroy
+r =  get_desc_t(t_2193_sig, False)
+r
+
+#%% CLOAKING TOP 2 RANKS
+cloaked_t2_b200 = get_cloaking(2, c_2193_u, 200, t_2193_sig)
+cloaked_t2_b500 = get_cloaking(2, c_2193_u, 500, t_2193_sig)
+# calculate information loss
+cloaked_t2_b200_il = get_information_loss(t_2193_sig, cloaked_t2_b200, 'cloaking top2 b200m')
+cloaked_t2_b500_il = get_information_loss(t_2193_sig, cloaked_t2_b500, 'cloaking top2 b500m')
+# adding to table
+il = pd.concat([il, cloaked_t2_b200_il,cloaked_t2_b500_il]) 
+il.round(2)
+
+#%%
+# CLOAKING TOP 5 RANKS
+cloaked_t5_b200 = get_cloaking(5, c_2193_u, 200, t_2193_sig)
+cloaked_t5_b500 = get_cloaking(5, c_2193_u, 500, t_2193_sig)
+# calculate information loss
+cloaked_t5_b200_il = get_information_loss(t_2193_sig, cloaked_t5_b200, 'cloaking top5 b200m')
+cloaked_t5_b500_il = get_information_loss(t_2193_sig, cloaked_t5_b500, 'cloaking top5 b500m')
+# adding to table
+il = pd.concat([il, cloaked_t5_b200_il, cloaked_t5_b500_il]) 
+il.round(2)
+
+
+
+#%%
+# subset users by sampling rate (under / over 60 seconds)
+t_2193_u60 = t_2193_sig.loc[t_2193_sig['tid_sampling_rate_u60s'] == True]
+t_2193_o60 = t_2193_sig.loc[t_2193_sig['tid_sampling_rate_u60s'] == False]
+print('Number of users with median sampling rate under 60 seconds', t_2193_u60.uid.nunique()) # 100
+print('Number of users with median sampling rate 60 seconds or over', t_2193_o60.uid.nunique()) # 20
+print('Number of points with median sampling rate under 60 seconds', t_2193_u60.shape[0]) # 621,865
+print('Number of points with median sampling rate 60 seconds or over', t_2193_o60.shape[0]) # 12,977
+#%%
+# cloaking users with median sampling rates under 60 seconds
+il_u6 = get_desc_t(t_2193_u60)
+il_u6.round(2)
+# min, meax etc number of points of raw trajectroy
+r_u60 =  get_desc_t(t_2193_u60, False)
+r_u60
+
+# cloaking top 2 ranks
+cloaked_u60_t2_b200 = get_cloaking(2, c_2193_u, 200, t_2193_u60)
+cloaked_u60_t2_b500 = get_cloaking(2, c_2193_u, 500, t_2193_u60)
+# calculate information loss
+cloaked_u60_t2_b200_il = get_information_loss(t_2193_u60, cloaked_u60_t2_b200, 'cloaking u60 top2 b200m')
+cloaked_u60_t2_b500_il = get_information_loss(t_2193_u60, cloaked_u60_t2_b500, 'cloaking u660 top2 b500m')
+# adding to table
+il_u6 = pd.concat([il_u6, cloaked_u60_t2_b200_il, cloaked_u60_t2_b500_il]) 
+il_u6.round(2)
+
+# cloaking top 5 ranks
+cloaked_u60_t5_b200 = get_cloaking(5, c_2193_u, 200, t_2193_u60)
+cloaked_u60_t5_b500 = get_cloaking(5, c_2193_u, 500, t_2193_u60)
+# calculate information loss
+cloaked_u60_t5_b200_il = get_information_loss(t_2193_u60, cloaked_u60_t5_b200, 'cloaking u60 top5 b200m')
+cloaked_u60_t5_b500_il = get_information_loss(t_2193_u60, cloaked_u60_t5_b500, 'cloaking u660 top5 b500m')
+# adding to table
+il_u6 = pd.concat([il_u6, cloaked_u60_t5_b200_il, cloaked_u60_t5_b500_il]) 
+il_u6.round(2)
+#
+#il_u6.to_csv('Output/Masking/Metrics/dist_Cloaking_u60s_sig_informationloss.csv', index=False) 
+
+#cloaking users with median sampling rates of 60 seconds and over
+il_o6 = get_desc_t(t_2193_o60)
+il_o6.round(2)
+# min, meax etc number of points of raw trajectroy
+r_o6 =  get_desc_t(t_2193_o60, False)
+r_o6
+# cloaking top 2 ranks
+cloaked_o60_t2_b200 = get_cloaking(2, c_2193_u, 200, t_2193_o60)
+cloaked_o60_t2_b500 = get_cloaking(2, c_2193_u, 500, t_2193_o60)
+# calculate information loss
+cloaked_o60_t2_b200_il = get_information_loss(t_2193_o60, cloaked_o60_t2_b200, 'cloaking o60 top2 b200m')
+cloaked_o60_t2_b500_il = get_information_loss(t_2193_o60, cloaked_o60_t2_b500, 'cloaking o60 top2 b500m')
+# adding to table
+il_o6 = pd.concat([il_o6, cloaked_o60_t2_b200_il, cloaked_o60_t2_b500_il]) 
+il_o6.round(2)
+
+# cloaking top 5 ranks
+cloaked_o60_t5_b200 = get_cloaking(5, c_2193_u, 200, t_2193_o60)
+cloaked_o60_t5_b500 = get_cloaking(5, c_2193_u, 500, t_2193_o60)
+# calculate information loss
+cloaked_o60_t5_b200_il = get_information_loss(t_2193_o60, cloaked_o60_t5_b200, 'cloaking o60 top5 b200m')
+cloaked_o60_t5_b500_il = get_information_loss(t_2193_o60, cloaked_o60_t5_b500, 'cloaking o660 top5 b500m')
+# adding to table
+il_o6 = pd.concat([il_o6, cloaked_o60_t5_b200_il, cloaked_o60_t5_b500_il]) 
+il_o6.round(2)
+
+#%%
+# CLOAKING DISTANCE BASED ON RANK
+# cloaking based on ranking
+cloaked_br = get_cloaking_r(c_2193_u, t_2193_sig) # 2,718,540 rows vs 2,718,267 unique point ids, 1,487 users
+# calculate information loss
+cloaked_br_il = get_information_loss(t_2193_sig, cloaked_br, 'cloaking top2 = b 500, r3-5 = b200')
+#get_information_loss(t_2193_sig, cloaked_br, 'cloaking top2 = b 500, r3-5 = b200', False)
+il = pd.concat([il, cloaked_br_il]) 
+il.round(2)
+
+il.reset_index(drop=True, inplace=True)
+#il.to_csv('Output/Masking/Metrics/dist_Cloaking_sig_informationloss.csv', index=False) 
+il.round(2)
+
+# combine tables
+il.insert(1, 'data_sample', 'full')
+il_u6.insert(1, 'data_sample', 'sampling interval u 60s')
+il_o6.insert(1, 'data_sample', 'sampling interval o 60s')
+#
+il_a = pd.concat([il, il_u6, il_o6]) 
+il_a.reset_index(drop=True, inplace=True)
+il_a
+
+#
+#il_a.to_csv('Output/Masking/Metrics/dist_Cloaking_sig_informationloss_all.csv', index=False) 
+#il_a.round(2)
+# smaller table
+il_a_r = il_a.drop(columns=['min_n_pts_lst_u', 'max_n_pts_lst_u', 'mean_n_pts_lst_u', 'median_n_pts_lst_u', 'stdv_n_pts_lst_u'])
+il_a_r.round(2)
+#
+il_a_r = il_a_r.fillna(0)
+il_a_r.round(2)
+#
+il_a_r_csv = il_a_r.round(2)
+il_a_r_csv.to_csv('Output_280723/A_1_8_03_top100_ftdf_150kmh_nf_dist_Cloaking_sig_mindist_informationloss_all_r.csv', index=False) 
+
+
+
+
+
+
+
+#%%
