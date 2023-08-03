@@ -132,15 +132,49 @@ sigloc[['rank_time', 'rank_frequency']] = sigloc[['rank_time', 'rank_frequency']
 # ranking value = 0.5 * number of visits to cluster + 0.5 * time spent at cluster 
 sigloc['rank_5050'] = 0.5*sigloc['rank_time'] + 0.5*sigloc['rank_frequency']
 print(sigloc.rank_5050.unique())
+print(sigloc.rank_5050.nunique())
+
 sigloc['rank_5050_round_down'] = sigloc['rank_5050'].apply(np.floor)
+print(sigloc['rank_5050_round_down'].unique())
 
 sigloc
 
 
 
 #%% get min, max, and median significant places per user
-# count clusters per user
+print('ranked by number of visits')
+sigloc_u_t = sigloc_t5_t.groupby(['uid'])['cluster_id'].count().to_frame().reset_index()
+print(sigloc_u_t.cluster_id.min()) 
+print(sigloc_u_t.cluster_id.median())
+print(sigloc_u_t.cluster_id.max())
+
+print('ranked by time spent at location')
+sigloc_u_f = sigloc_t5_f.groupby(['uid'])['cluster_id'].count().to_frame().reset_index()
+print(sigloc_u_f.cluster_id.min()) 
+print(sigloc_u_f.cluster_id.median())
+print(sigloc_u_f.cluster_id.max())
+
+print('combined ranking')
+sigloc_u = sigloc.groupby(['uid'])['cluster_id'].count().to_frame().reset_index()
+print(sigloc_u.cluster_id.min()) 
+print(sigloc_u.cluster_id.median())
+print(sigloc_u.cluster_id.max()) # 9, because significant locations ranked by time are not all the same as ranked by frequency of visits 
+sigloc_u
+
+#%% min, max, median visits to any cluster
+sigloc_nnan = sigloc.dropna()
+sigloc_nnan_int = sigloc_nnan.astype({'n_weekly_visits':'int'})
+
+print(sigloc_nnan_int['n_weekly_visits'].min())
+print(sigloc_nnan_int.n_weekly_visits.median())
+print(sigloc_nnan_int.n_weekly_visits.max())
+
+#%% min, max, median time spent at any cluster
+print(sigloc.c_sum_stop_duration_s.min()/60) # in minutes
+print(sigloc.c_sum_stop_duration_s.median()/60/60) # in hours
+print(sigloc.c_sum_stop_duration_s.max()/60/60) # in hours
 
 
+#%% save as csv
+sigloc.to_csv('Output_280723/A_1_8_03_top100_ftdf_150kmh_noisefiltered_rg_stops_clustered_workhome_top5.csv', index=False)  
 
-#%% add significant locations info to full trajectory df
