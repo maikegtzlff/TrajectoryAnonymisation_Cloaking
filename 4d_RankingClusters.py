@@ -175,6 +175,29 @@ print(sigloc.c_sum_stop_duration_s.median()/60/60) # in hours
 print(sigloc.c_sum_stop_duration_s.max()/60/60) # in hours
 
 
-#%% save as csv
-sigloc.to_csv('Output_280723/A_1_8_03_top100_ftdf_150kmh_noisefiltered_rg_stops_clustered_workhome_top5.csv', index=False)  
+#%% join sig info to clutser df
+# clean df
+sigloc.drop(columns=['uid', 'c_sum_stop_duration_s', 'n_weekly_visits', 'cluster', 'home_work'], inplace=True)
 
+# merge
+print(len(stop_segments_clustered_workhome_df))
+print(len(sigloc))
+sigloc_stop_segments = stop_segments_clustered_workhome_df.merge(sigloc, how='left', on='cluster_id')
+print(len(sigloc_stop_segments))
+print(len(stop_segments_clustered_workhome_df) - len(sigloc_stop_segments), 'expected 0') 
+sigloc_stop_segments
+#%% save as csv
+sigloc_stop_segments.to_csv('Output_280723/A_1_8_03_top100_ftdf_150kmh_noisefiltered_rg_stops_clustered_workhome_ranked.csv', index=False)  
+
+#%% add info on stop segments to full df
+# load data - full trajectories
+t_df = pd.read_csv('Output_280723/A_1_8_03_top100_ftdf_150kmh_noisefiltered_rg.csv')
+#%%
+print(sigloc_stop_segments.point_id.nunique() - len(sigloc_stop_segments), 'expected 0, each point is unique')
+print(len(t_df))
+#%%
+t_sigloc = t_df.merge(sigloc_stop_segments, how='left', on='point_id')
+print(len(t_df))
+print(len(t_sigloc))
+print(len(t_df) - len(t_sigloc), 'expected 0')
+t_sigloc
