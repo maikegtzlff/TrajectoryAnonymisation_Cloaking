@@ -79,13 +79,17 @@ def get_stats(df, trajcollection):
                             ['max', t_descr_df['traj_sampling_s'].max(), round(t_descr_df['traj_length_km'].max(), 3)],
                             ['median', t_descr_df['traj_sampling_s'].median(), round(t_descr_df['traj_length_km'].median(),3)]]),
                 columns=['traj_stats', 'traj_sampling_s', 'traj_length_km'])
-    return(t_descr_stats)
+    return(t_descr_stats, t_descr_df)
 
 
 #%%
-t_top100_desc = get_stats(df_tz_top100_nf150, traj_collection)
+t_top100_desc, t_length_samplingr = get_stats(df_tz_top100_nf150, traj_collection)
 t_top100_desc = t_desc.merge(t_top100_desc)
 t_top100_desc
 
+#%%
+t_length_samplingr
+
 #%% save to csv
 t_top100_desc.to_csv('Output_280723/A_1_8_03_descstats_all.csv', index=False)  
+t_length_samplingr.to_csv('Output_280723/A_1_8_03_tid_length_samplingrate.csv', index=False)
