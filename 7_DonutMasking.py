@@ -315,8 +315,80 @@ for donut_p in donut_p_l:
 donut_il_df = pd.concat(donut_il_l)
 donut_il_df
 
-#%%
-donut_il_df_csv = donut_il_df.round(2)
-donut_il_df_csv.to_csv('Output_280723/A_1_8_03_top100_ftdf_150kmh_nf_dist_donutmasking.csv', index=False) 
 
+#%% top 5 significant locations
+#%% sensitive locations = cluster centroids of rank 1-2
+c_2193_u_top5 = c_2193_u.loc[c_2193_u['rank_5050_round_down'] <= 5] # trajectory points in top 5 ranks - centroid geometry!
+
+#%%
+centroids = c_2193_u_top5
+d_method = 'd_top5_mind_'
+trajectories = t_2193_r 
+
+min_displacement_m = [150, 200, 250, 300, 500]
+max_displacement_m = (pd.Series(min_displacement_m)*2).tolist()
+
+donut_masking_list = []
+rg_list = []
+#%%
+for maxdist in max_displacement_m:
+    print('maximum displacement in m: ', round(maxdist))
+    print('minimum displacement in m: ', round(maxdist * 0.5)) # donut_ratio=0.5
+
+    donutmasked_c = get_donut(centroids, maxdist, donutmethod=d_method) # displacing sensitive centroids
+    donutmasked_t = get_donut_trajectory(donutmasked_c, trajectories) # replacing clustered points from raw trajectory with displaced centroid
+
+    # append to list
+    donut_masking_list.append(donutmasked_t)
+
+    # calculate radius of gyration
+    rg = radius_of_gyration(donutmasked_t)
+    # add a column for the displacement parameters
+    rg['max_disp'] = round(maxdist)
+    rg['min_disp'] = round((maxdist * 0.5))
+    rg['method'] = d_method + str(maxdist * 0.5)
+
+    rg_list.append(rg) # append to list
+
+  
+# lists to df - must be subset by donut masking methoc (= ['method'])
+top5_donut = pd.concat(donut_masking_list) 
+top5_donut_rg = pd.concat(rg_list) 
+
+#%% look at one parameter
+d_top5_mind_150 = top5_donut.loc[top5_donut['method']== 'd_top5_mind_150.0']
+#%%
+print(d_top5_mind_150.shape[0]) # 2,250,085
+print(d_top5_mind_150.point_id.nunique()) # 2,250,085
+print('number of points removed: ', t_2193_r.shape[0] - d_top5_mind_150.shape[0]) # 20,131
+
+#%% get information loss and radius of gyration metric
+donut_p_l = top5_donut['method'].unique()
+
+donut_gdf = top5_donut
+raw_t = t_2193_r
+
+donut_il_t5_l = []
+
+for donut_p in donut_p_l:
+    # subset data by donut masking parameter
+    donut_m = donut_gdf.loc[donut_gdf['method'] == donut_p]
+
+    # apply get_information_loss function
+    donut_il_p = get_information_loss(raw_t, donut_m, donut_p) # more points after masking than before masking...
+    # append to list
+    donut_il_t5_l.append(donut_il_p) # append to list
+
+  
+
+# lists to df
+donut_il_t5_df = pd.concat(donut_il_t5_l)
+donut_il_t5_df
+
+
+#%% combine top 2 and top 5 dfs
+donut_csv = donut_il_df.append(donut_il_t5_df).round(2)
+donut_csv
+#%%
+donut_csv.to_csv('Output_280723/A_1_8_03_top100_ftdf_150kmh_nf_dist_donutmasking_t5.csv', index=False) 
 
