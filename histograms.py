@@ -1,9 +1,14 @@
 #%%
+import os
 import pandas as pd
 import numpy as np
 
 import matplotlib.pyplot as plt
 from matplotlib import rcParams
+
+from scipy import stats
+
+
 plt.style.use('ggplot')
 rcParams['figure.figsize'] = (12, 6)
 
@@ -16,7 +21,7 @@ t_desc = pd.read_csv('Output_280723/A_1_8_03_top100_ftdf_150kmh_noisefiltered_ra
 # add datetime
 t_desc['datetime_akl_tz_dt'] = pd.to_datetime(t_desc['datetime_akl_tz']) 
 print('currently no timezone assigned? ', t_desc['datetime_akl_tz_dt'].dt.tz)
-t_desc['datetime_akl_tz_dt'] = t['datetime_akl_tz_dt'].dt.tz_convert('Pacific/Auckland')
+t_desc['datetime_akl_tz_dt'] = t_desc['datetime_akl_tz_dt'].dt.tz_convert('Pacific/Auckland')
 print('currently no timezone assigned? ', t_desc['datetime_akl_tz_dt'].dt.tz)
 print(t_desc.dtypes)
 
@@ -98,7 +103,19 @@ plt.annotate('r = {:.2f}'.format(r), xy=(0.75, 0.9), xycoords='axes fraction', f
 plt.annotate('p value = {:.4f}'.format(p), xy=(0.75, 0.8), xycoords='axes fraction', fontsize = 16)
 
 plt.show()
-#%%
-from scipy import stats
-pr = stats.pearsonr(t_desc['traj_sampling_s'], t_desc['traj_length_km'])
-print(pr)
+
+#%% scatterplot under 10 seconds sampling rate (median)
+sr_u10 =t_desc.loc[(t_desc['traj_sampling_s'] <= 60)].copy()
+
+plt.scatter(x= sr_u10['traj_sampling_s'], y= sr_u10['traj_length_km'], alpha=0.5, color='#00467F')
+#plt.title('sampling rate vs trajectory length')
+plt.ylabel('trajectory length in km')
+plt.xlabel('sampling rate in seconds')
+#import seaborn as sns
+#sns.lmplot(x="traj_sampling_s", y="traj_length_km", data=t_desc)
+r, p = stats.pearsonr(sr_u10['traj_sampling_s'], sr_u10['traj_length_km'])
+
+plt.annotate('r = {:.2f}'.format(r), xy=(0.75, 0.9), xycoords='axes fraction', fontsize = 16)
+plt.annotate('p value = {:.4f}'.format(p), xy=(0.75, 0.8), xycoords='axes fraction', fontsize = 16)
+
+plt.show()
