@@ -70,7 +70,7 @@ stop_segments_clustered_df_nn_freq['pot_loc'] = np.where(
                                         'na'))
 stop_segments_clustered_df_nn_freq.head()     
 
-#%% per user, find cluster most time spent at for pot work and home location
+#%% per user, find cluster most time spent at for potential work and home location
 #  aggregate the time spent at potential home/ work cluster 
 # keep only one stay point representing the stop_id per cluster (stop_id is linked to stop length)
 stop_segments_clustered_df_nn_freq_stopid = stop_segments_clustered_df_nn_freq.sort_values('stop_id').drop_duplicates(subset=['stop_id']) # keeps first occurance of stop_id
@@ -168,7 +168,7 @@ cluster_proxy_o1_count
 #%%
 cluster_proxy_o1_df['proxy_home_work_nnan'] = cluster_proxy_o1_df['proxy_home_work'].copy()
 cluster_proxy_o1_df['proxy_home_work_nnan'] = cluster_proxy_o1_df['proxy_home_work_nnan'].fillna(-999)
-cluster_proxy_o1_count_nnan = cluster_proxy_o1_df.groupby(['cluster_id', 'proxy_home_work_nnan'])['nzl'].count().to_frame().reset_index()
+cluster_proxy_o1_count_nnan = cluster_proxy_o1_df.groupby(['cluster_id', 'proxy_home_work_nnan'])['stop_id'].count().to_frame().reset_index()
 
 print(cluster_proxy_o1_count_nnan.cluster_id.nunique())
 print(cluster_proxy_o1_count_nnan.proxy_home_work_nnan.unique())
@@ -194,39 +194,17 @@ cluster_proxy_o1_count_nnan_s = cluster_proxy_o1_count_nnan.sort_values(['cluste
               ascending = [True, True])
 # drop duplicates, keep first occurence
 cluster_proxy_o1_count_nnan_s_p = cluster_proxy_o1_count_nnan_s.drop_duplicates(subset=['cluster_id'])
-print(cluster_proxy_o1_count_nnan_s_p.groupby(['proxy_home_work_nnan'])['nzl'].count()) # mostly home locations, 2 work clusters
+print(cluster_proxy_o1_count_nnan_s_p.groupby(['proxy_home_work_nnan'])['stop_id'].count()) # mostly home locations, 2 work clusters
 cluster_proxy_o1_count_nnan_s_p
 
 #%% add final cluster home work allocation to df
 cluster_proxy_final = cluster_proxy_o1_count_nnan_s_p[['cluster_id', 'proxy_home_work_nnan']].copy()
 cluster_proxy_final.rename(columns={'proxy_home_work_nnan': 'proxy_home_work_final'}, inplace=True)
-
-#%% not working 
-stop_segments_clustered_workhome_final = stop_segments_clustered_workhome.merge(cluster_proxy_final, on='cluster_id')
+# merge
+stop_segments_clustered_workhome_final = stop_segments_clustered_workhome.merge(cluster_proxy_final, how='left', on='cluster_id')
 print(len(stop_segments_clustered_workhome) - len(stop_segments_clustered_workhome_final), 'expected 0')
-stop_segments_clustered_workhome
-#%%
-print(len(stop_segments_clustered_workhome))
-print(stop_segments_clustered_workhome.cluster_id.nunique()) # same cluster id multiple times in df
-#%% assign home/ work location based on lists
-# split df in home and work
-home_proxy_final = cluster_proxy_final.loc[cluster_proxy_final['proxy_home_work_final'] == 'home']
-print(home_proxy_final.proxy_home_work_final.unique())
-work_proxy_final = cluster_proxy_final.loc[cluster_proxy_final['proxy_home_work_final'] == 'work']
-print(work_proxy_final.proxy_home_work_final.unique())
+stop_segments_clustered_workhome_final
 
-# create list for home and work
-home_proxy_final_l = home_proxy_final['cluster_id'].values.tolist()
-work_proxy_final_l = work_proxy_final['cluster_id'].values.tolist()
-
-# assign cluster in final df to home or work
-stop_segments_clustered_workhome['final_proxy_home_work'] = np.where(stop_segments_clustered_workhome['cluster_id'].isin(home_proxy_final_l),
-    'home',
-    np.where(stop_segments_clustered_workhome['cluster_id'].isin(work_proxy_final_l),
-    'work',
-    np.nan))
-stop_segments_clustered_workhome
 
 #%% save as csv
-stop_segments_clustered_workhome.to_csv('Output_280723/A_1_8_03_top100_ftdf_150kmh_noisefiltered_rg_stops_clustered_workhome.csv', index=False)  
-
+stop_segments_clustered_workhome_final.to_csv('Output_280723/A_1_8_03_top100_ftdf_150kmh_noisefiltered_rg_stops_clustered_workhome.csv', index=False)  
