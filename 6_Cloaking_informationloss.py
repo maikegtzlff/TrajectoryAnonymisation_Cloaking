@@ -34,7 +34,10 @@ t_2193 = t_gdf.set_crs(4326, allow_override=True).to_crs(2193)
 print(t_2193.crs)
 print(t_2193.head())
 t_2193.head(250).plot()
-### functions ###
+
+
+
+
 #%% define function to cloak gdf
 def get_cloaking(top_rank, buffer_dist, t_gdf, samplinginterval):
     '''
@@ -134,41 +137,41 @@ def get_cloaking(top_rank, buffer_dist, t_gdf, samplinginterval):
     return(tpip_cloaked)
 
 
-#%%
+#%% prep data for cloaking
 t_2193_sig = t_2193.copy()
 t_2193_sig['rank_5050'] = t_2193_sig['rank_5050_round_down']
-#%%
+
+# cloaking - all sampling intervals
 cloaked_t2_b200 = get_cloaking(2, 200, t_2193_sig, 'all')
 cloaked_t2_b500 = get_cloaking(2, 500, t_2193_sig, 'all')
 cloaked_t5_b200 = get_cloaking(5, 200, t_2193_sig, 'all')
 cloaked_t5_b500 = get_cloaking(5, 500, t_2193_sig, 'all')
 
-#%% sampling interval under 10 seconds 
+# cloaking - sampling interval under 10 seconds 
 t_2193_u10s = t_2193_sig.loc[t_2193_sig['traj_sampling_s'] < 10]
 
 cloaked_t2_b200_u10s = get_cloaking(2, 200, t_2193_u10s, 'u10s')
 cloaked_t2_b500_u10s = get_cloaking(2, 500, t_2193_u10s, 'u10s')
 cloaked_t5_b200_u10s = get_cloaking(5, 200, t_2193_u10s, 'u10s')
 cloaked_t5_b500_u10s = get_cloaking(5, 500, t_2193_u10s, 'u10s')
-cloaked_t5_b500_u10s
 
-#%% sampling interval over 10 seconds 
+# cloaking - sampling interval over 10 seconds 
 t_2193_o10s = t_2193_sig.loc[t_2193_sig['traj_sampling_s'] >= 10]
 
 cloaked_t2_b200_o10s = get_cloaking(2, 200, t_2193_o10s, 'o10s')
 cloaked_t2_b500_o10s = get_cloaking(2, 500, t_2193_o10s, 'o10s')
 cloaked_t5_b200_o10s = get_cloaking(5, 200, t_2193_o10s, 'o10s')
 cloaked_t5_b500_o10s = get_cloaking(5, 500, t_2193_o10s, 'o10s')
-cloaked_t5_b500_o10s
 
-#%% sampling interval under 60 seconds 
+# cloaking - sampling interval under 60 seconds 
 t_2193_u60s = t_2193_sig.loc[t_2193_sig['traj_sampling_s'] < 60]
 
 cloaked_t2_b200_u60s = get_cloaking(2, 200, t_2193_u60s, 'u60s')
 cloaked_t2_b500_u60s = get_cloaking(2, 500, t_2193_u60s, 'u60s')
 cloaked_t5_b200_u60s = get_cloaking(5, 200, t_2193_u60s, 'u60s')
 cloaked_t5_b500_u60s = get_cloaking(5, 500, t_2193_u60s, 'u60s')
-# sampling interval over 60 seconds 
+
+# cloaking - sampling interval over 60 seconds 
 t_2193_o60s = t_2193_sig.loc[t_2193_sig['traj_sampling_s'] >= 60]
 cloaked_t2_b200_o60s = get_cloaking(2, 200, t_2193_o60s, 'o60s')
 cloaked_t2_b500_o60s = get_cloaking(2, 500, t_2193_o60s, 'o60s')
@@ -176,8 +179,47 @@ cloaked_t5_b200_o60s = get_cloaking(5, 200, t_2193_o60s, 'o60s')
 cloaked_t5_b500_o60s = get_cloaking(5, 500, t_2193_o60s, 'o60s')
 cloaked_t5_b500_o60s
 
-#%% get information loss
 
+#%% information loss (% of number of trajectory points loss) and radius of gyration
+def get_informationloss(t_gdf, m_gdf):
+    # information loss: % of raw points lost
+    # count number of trajectory points by user
+    t_pts_u = t_gdf.groupby(['uid'])['nzl'].count().to_frame().reset_index()
+    t_pts_u.rename(columns={'nzl':'n_raw'}, inplace=True)
+    # count number of trajectory points by user after cloaking
+    mt_pts_u = m_gdf.groupby(['uid'])['nzl'].count().to_frame().reset_index()
+    mt_pts_u.rename(columns={'nzl':'n_after'}, inplace=True)
+    # join to calculate information loss
+    il = t_pts_u.merge(mt_pts_u, on='uid', how='left')
+    il['pts_lst'] = il['n_raw'] - il['n_after']
+    il['per_pts_lst'] = 100/il['n_raw'] * (il['n_raw'] - il['n_after'])
+
+    # radius of gyration
+    # rg of raw trajectory
+    t_rg = skmob.measures.individual.radius_of_gyration(t_gdf)
+    t_rg.rename(columns={'radius_of_gyration':'rg_km_raw'}, inplace=True)
+    # rg of masked trajectory
+    ct_rg = skmob.measures.individual.radius_of_gyration(m_gdf)
+    ct_rg.rename(columns={'radius_of_gyration':'rg_km_after'}, inplace=True)
+    # join to compare rg
+    rg = t_rg.merge(ct_rg, on='uid', how='left')
+    # get change in rg
+    rg['rg_km_change'] = (rg['rg_km_raw'] - rg['rg_km_after']) *-1
+    rg['rg_km_decrease'] = np.where(rg['rg_km_raw'] > rg['rg_km_after'], 'decrease', 'increase')
+
+
+
+    # merge rg to il df
+    il_rg = il.merge(rg, on='uid', how='left')
+    il_rg['masking_method'] = m_gdf.masking_method.unique()[0]
+    return(il_rg)
+
+    # entropy
+
+    
+
+
+#%% get information loss
 masked = [cloaked_t2_b200, cloaked_t2_b500, cloaked_t5_b200, cloaked_t5_b500,
             cloaked_t2_b200_u10s, cloaked_t2_b500_u10s, cloaked_t5_b200_u10s, cloaked_t5_b500_u10s,
             cloaked_t2_b200_o10s, cloaked_t2_b500_o10s, cloaked_t5_b200_o10s, cloaked_t5_b500_o10s,
@@ -201,80 +243,6 @@ c_t2_b200_i_rg.per_pts_lst.median() # 33% information loss (median)
 #%%
 c_t2_b200_d_rg = il_l[0].loc[il_l[0]['rg_km_decrease'] == 'decrease'].copy()
 c_t2_b200_d_rg.per_pts_lst.median() # 27% information loss (median)
-#%%
-rg_l = []
-
-for i in range(len(il_l)):
-    print(i)
-    m_method = il_l[i].masking_method.unique()[0] # masking method
-    rg_change_median = il_l[i].rg_km_change.median() # median change in radius of gyration
-
-    rg_l.append((m_method, rg_change_median )) # save tid and trajectory length to list
-    
-# list to df
-rg_df = pd.DataFrame(rg_l, columns=['masking_method', 'rg_change_median'])
-rg_df
-
-#%%
-rg_df.to_csv('Output_280723/A_1_8_03_top100_ftdf_nf150kmh_cloaking_rg_medianchange.csv', index=False)
-
-#%% information loss: number of trajectory points loss
-def get_informationloss(t_gdf, m_gdf):
-    # information loss: % of raw points lost
-    # count number of trajectory points by user
-    t_pts_u = t_gdf.groupby(['uid'])['nzl'].count().to_frame().reset_index()
-    t_pts_u.rename(columns={'nzl':'n_raw'}, inplace=True)
-    # count number of trajectory points by user after cloaking
-    mt_pts_u = m_gdf.groupby(['uid'])['nzl'].count().to_frame().reset_index()
-    mt_pts_u.rename(columns={'nzl':'n_after'}, inplace=True)
-    # join to calculate information loss
-    il = t_pts_u.merge(mt_pts_u, on='uid', how='left')
-    il['pts_lst'] = il['n_raw'] - il['n_after']
-    il['per_pts_lst'] = 100/il['n_raw'] * (il['n_raw'] - il['n_after'])
-
-    # radius of gyration
-    # rg of raw trajectory
-    t_rg = skmob.measures.individual.radius_of_gyration(t_gdf)
-    t_rg.rename(columns={'radius_of_gyration':'rg_km_raw'}, inplace=True)
-    # rg of masked trajectory
-    ct_rg = skmob.measures.individual.radius_of_gyration(m_gdf)
-    ct_rg.rename(columns={'radius_of_gyration':'rg_km_after'}, inplace=True)
-    # join to compare rg
-    rg = t_rg.merge(ct_rg, on='uid', how='left')
-    rg['rg_km_dif'] = rg['rg_km_raw'] - rg['rg_km_after'] 
-    # get change
-    rg['rg_km_change'] = rg['rg_km_dif'] *-1
-    rg['rg_km_decrease'] = np.where(rg['rg_km_raw'] > rg['rg_km_after'], 'decrease', 'increase')
-
-
-
-    # merge rg to il df
-    il_rg = il.merge(rg, on='uid', how='left')
-    il_rg['masking_method'] = m_gdf.masking_method.unique()[0]
-    return(il_rg)
-
-    # entropy
-
-    # trajectory length
-
-
-#%%
-t_il = get_informationloss(t_2193_sig, cloaked_t2_b200)
-print('information loss, min, median, max, std')
-print(t_il['per_pts_lst'].min())
-print(t_il['per_pts_lst'].median())
-print(t_il['per_pts_lst'].max())
-print(t_il['per_pts_lst'].std())
-
-print('difference in radius if gyration, min, median, max, std')
-print(t_il['rg_km_dif'].min())
-print(t_il['rg_km_dif'].median())
-print(t_il['rg_km_dif'].max())
-print(t_il['rg_km_dif'].std())
-
-t_il
-
-
 
 
 
@@ -282,94 +250,125 @@ t_il
 # "to measure how far a probability distirbution 'p' deviates from a reference mobility distirbution 'Q' on the same probability space (discrete distributions)"
 
 
-#%%
-t_tid = t_2193_sig.drop_duplicates(subset='tid') # one trajectory length per tid
-t_l = t_2193_sig.groupby(['uid'])['traj_length_km'].sum().to_frame().reset_index()
-t_l
+#%% function to compare trajectory length
+def get_traj_length(tc_gdf, mgdf):
+    # turn masked gdf into trajectory collection
+    m_tc = mpd.TrajectoryCollection(mgdf, traj_id_col = 'tid', t ='datetime_akl_tz_dt')
 
+    # get trajectory length of masked trajectories
+    m_tc_traj_gdf = m_tc.to_traj_gdf()
+    m_tc_traj_gdf['length_km'] = m_tc_traj_gdf['length']/1000
 
+    # combine df to compare trajectory length - by trajectory id
+    m_tc_traj_gdf.drop(columns=['start_t', 'end_t', 'geometry', 'direction'], inplace=True)
+    m_tc_traj_gdf.rename(columns={'length':'after_length', 'length_km':'after_length_km'}, errors='raise', inplace=True)
+
+    tl = tc_gdf.merge(m_tc_traj_gdf, how='left', on= 'traj_id')
+
+    # get sum of trajectory length by user
+    tl[['date', 'uid']] = tl['traj_id'].str.split('_', expand=True)
+    tl_uid = tl.groupby(['uid'])['before_length_km','after_length_km'].sum().reset_index()
+    tl_uid['change_length_km'] = (tl_uid['before_length_km'] - tl_uid['after_length_km'])*-1 # not for all users the same the same as sum of change!
+    
+    # add info on masking method to df 
+    tl_uid['masking_method'] = mgdf.masking_method.unique()[0]
+    print(tl_uid['masking_method'].unique()[0])
+    print(tl_uid['change_length_km'].min()) 
+    print(tl_uid['change_length_km'].median()) # - 47km per user
+    print(tl_uid['change_length_km'].max()) # -7km: trajectory length decreases for every user
+    print(tl_uid['change_length_km'].std())
+
+    return(tl_uid)
 #%%
-# creating trajectory collection in mpd to calculate trajectory length
+# prepare raw trajectories
 import movingpandas as mpd
 tc = mpd.TrajectoryCollection(t_2193_sig, traj_id_col = 'tid', t ='datetime_akl_tz_dt')
-t_tc = tc.get_trajectory('20200302_05001957978e7d64c4c542c191feb5e9d5365a13')
-t_tc.crs
-
-#%%
-m_tc = mpd.TrajectoryCollection(cloaked_t2_b200, traj_id_col = 'tid', t ='datetime_akl_tz_dt')
-m_tc
-#%%
-t_c_tc = m_tc.get_trajectory('20200302_05001957978e7d64c4c542c191feb5e9d5365a13')
-print(t_c_tc.crs)
-t_c_tc
+traj_gdf = tc.to_traj_gdf()
+traj_gdf.drop(columns=['start_t', 'end_t', 'geometry', 'direction'], inplace=True)
+traj_gdf.rename(columns={'length':'before_length'}, errors='raise', inplace=True)
+traj_gdf['before_length_km'] = traj_gdf['before_length']/1000
 
 
-#%%
-traj_gdf = m_tc.to_traj_gdf()
-traj_gdf.head() # column for length per tid
-#%% search for "lost" tid
-tid_l_ = traj_gdf['traj_id'].values.tolist()
+#%% get information loss, changes in rg and trajectory length
+masked = [cloaked_t2_b200, cloaked_t2_b500, cloaked_t5_b200, cloaked_t5_b500,
+            cloaked_t2_b200_u10s, cloaked_t2_b500_u10s, cloaked_t5_b200_u10s, cloaked_t5_b500_u10s,
+            cloaked_t2_b200_o10s, cloaked_t2_b500_o10s, cloaked_t5_b200_o10s, cloaked_t5_b500_o10s,
+            cloaked_t2_b200_u60s, cloaked_t2_b500_u60s, cloaked_t5_b200_u60s, cloaked_t5_b500_u60s,
+            cloaked_t2_b200_o60s, cloaked_t2_b500_o60s, cloaked_t5_b200_o60s, cloaked_t5_b500_o60s]
 
-cloaked_t2_b200['tid_isin_list'] = cloaked_t2_b200['tid'].isin(tid_l_)
-print(cloaked_t2_b200['tid_isin_list'].unique()) # True and False, not all tid are in trajcollection
+il_l = []
 
-cloaked_t2_b200_notisin = cloaked_t2_b200.loc[cloaked_t2_b200['tid_isin_list'] == False].copy()
-cloaked_t2_b200_notisin
+for m in masked:
+    # get information loss and change in radius of gyration
+    il_m = get_informationloss(t_gdf, m) # df by uid, trajectory points before and ater masking, points lost, % of informatio loss, rg before and after, change in rg
+    il_m.drop(columns=['masking_method'], inplace=True)
 
-#%% define function to get descriptive statitics
-def get_length(df, trajcollection):
-    # some descriptive statistics for data sample by trajectory
-    t_l = [] # empty list
+    # get change in trajectory length
+    tl_m = get_traj_length(traj_gdf, m) # raw trajectories as movingpandas trajectory Collection
 
-    n = 0
+    # combine information loss and change in trajectory length to one df
+    il = il_m.merge(tl_m, how='left', on='uid')
 
-    for tid in df.tid.unique():
-        n=n+1
-        print(n)
-        print(tid)
+    # add to list
+    il_l.append(il) 
 
-        # get trajectory
-        t = trajcollection.get_trajectory(tid)
-        print(t)
-        print(t.crs) # EPSG:2193
-        # get trajectory length in m
-        l_m = t.get_length()
-        print(l_m)
-      
-        t_l.append((tid, l_m )) # save tid and trajectory length to list
+il_l[0]
+
+#%% get min, max, median changes by masking method
+desc_l = []
+
+for i in range(len(il_l)):
+    print(i)
+    print(il_l[i].masking_method.unique()[0]) 
     
-    # list to df
-    t_df = pd.DataFrame(t_l, columns=['tid', 'traj_length_m'])
+    # add to list
+    desc_l.append(
+        {
+            # get masking method
+            'masking_method' : il_l[i]['masking_method'].unique()[0],
+
+            # get min, max, median, std information loss
+            'il_per_min' : il_l[i]['per_pts_lst'].min(),
+            'il_per_median' : il_l[i]['per_pts_lst'].median(),
+            'il_per_max' : il_l[i]['per_pts_lst'].max(),
+            'il_per_std' : il_l[i]['per_pts_lst'].std(),
+
+            # get min, max, median, std change in radius of gyration
+            'rg_chg_min' : il_l[i]['rg_km_change'].min(),
+            'rg_chg_median' : il_l[i]['rg_km_change'].median(),
+            'rg_chg_max' : il_l[i]['rg_km_change'].max(),
+            'rg_chg_std' : il_l[i]['rg_km_change'].std(),
+
+            # get min, max, median, std change in trajectory length
+            'tl_chg_min' : il_l[i]['change_length_km'].min(),
+            'tl_chg_median' : il_l[i]['change_length_km'].median(),
+            'tl_chg_max' : il_l[i]['change_length_km'].max(),
+            'tl_chg_std' : il_l[i]['change_length_km'].std()
+        }
+    )
+
+desc_df = pd.DataFrame(desc_l)
+desc_df
+
+#%% look at masking methods with extreme increases in rg
+desc_df.sort_values(by=['rg_chg_median'], ascending=False)
+
     
-    # convert m to km
-    t_df['traj_length_km'] = t_df['traj_length_m'] / 1000
-    t_df.head()
+#%%
+desc_df_csv = desc_df.copy()
+desc_df_csv[['MaskingMethod', 'Number_of_sig_loc', 'Cloaking_dist_m', 'sampling_s']] = desc_df_csv['masking_method'].str.split('_', expand=True)
+desc_df_csv['Number_of_sig_loc'] = desc_df_csv['Number_of_sig_loc'].str[3:]
+desc_df_csv['Cloaking_dist_m'] = desc_df_csv['Cloaking_dist_m'].str[:-1]
+desc_df_csv['sampling_s'] = np.where(desc_df_csv['sampling_s'] != 'all', desc_df_csv['sampling_s'].str[:-1],desc_df_csv['sampling_s'])
+desc_df_csv['sampling_s'] = desc_df_csv['sampling_s'].str.replace('u','<')
+desc_df_csv['sampling_s'] = desc_df_csv['sampling_s'].str.replace('o','>=')
+desc_df_csv = desc_df_csv.round(2).copy()
+
+desc_df_csv.to_csv('Output_280723/A_1_8_03_top100_ftdf_nf150kmh_cloaking_changes.csv', index=False)
+desc_df_csv
+
+
+
     
-    return(t_df)
-#%%
-rt_l = get_length(t, tc)
-print(rt_l.traj_length_km.min())
-print(rt_l.traj_length_km.median())
-print(rt_l.traj_length_km.max())
-print(rt_l.traj_length_km.std())
-rt_l
-
-#%%
-mt_l = get_length(cloaked_t2_b200, m_tc)
-print(mt_l.traj_length_km.min())
-print(mt_l.traj_length_km.median())
-print(mt_l.traj_length_km.max())
-print(mt_l.traj_length_km.std())
-mt_l
-
-#%%
-# look at 43 tid in cloaked_t2_b200
-print(cloaked_t2_b200.tid.nunique()) # 647
-m_tc # 644
-
-# 3 tid more than trajectories
-
-
-#%%
 
 
