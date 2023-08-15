@@ -440,3 +440,31 @@ m
 m = u_t_2193.explore(column='tid')
 folium.TileLayer('stamenterrain').add_to(m)
 m
+
+#%% calculate rg for user
+rg_u = radius_of_gyration(u_t_2193)
+rg_u.rename(columns={'radius_of_gyration':'radius_of_gyration_raw'}, inplace=True)
+rg_u_c = radius_of_gyration(u_c_t2_b500)
+rg_u_c.rename(columns={'radius_of_gyration':'radius_of_gyration_cloaked'}, inplace=True)
+
+rg = rg_u.merge(rg_u_c, on='uid')
+rg
+#%% min, median, max, and standard deviation of rg for one user
+rg_raw_all_u = il_l[0][['uid','rg_km_raw']].copy()
+print(round(rg_raw_all_u['rg_km_raw'].min(), 2))
+print(round(rg_raw_all_u['rg_km_raw'].median(), 2))
+print(round(rg_raw_all_u['rg_km_raw'].max(), 2))
+print(round(rg_raw_all_u['rg_km_raw'].std(), 2)) # 4.03km stdv
+
+#%% heterogeneity of rg
+# uncorrelated entropy: "the temporal uncorrelated entropy characterizes the heterogeneity of u's visitation patterns"
+uncor_entropy_ur = skmob.measures.individual.uncorrelated_entropy(u_t_2193)
+uncor_entropy_uc = skmob.measures.individual.uncorrelated_entropy(u_c_t2_b500)
+
+uncor_entropy = uncor_entropy_ur.merge(uncor_entropy_uc, on='uid')
+uncor_entropy # smaller after cloaking
+
+
+#%%
+skmob.measures.evaluation.kullback_leibler_divergence(u_t_2193, u_c_t2_b500)
+
