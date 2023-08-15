@@ -369,6 +369,74 @@ desc_df_csv
 
 
 
-    
+#%% look at increases in rg
+for i in range(len(il_l)):
+    print(i)
+    print(il_l[i].masking_method.unique()[0])
+    print(round(il_l[i].rg_km_change.median(), 2))
 
+#%%
+# il_l[1]
+# Cloaking_top2_500m_all
+# median rg change = 0.4
+rg_inc = il_l[1].loc[il_l[1]['rg_km_decrease'] == 'increase'].copy() # 61 user with increased rg
+print(rg_inc.rg_km_change.min())
+print(rg_inc.rg_km_change.median())  # 0.87 median increase
+print(rg_inc.rg_km_change.max())
+print(rg_inc.rg_km_change.std())
+rg_inc.sort_values(by=['rg_km_change'], ascending=False)
+# uid 395f27c5f3520fe7bac57d9bdeb34ae458550223
+# pts before masking: 4977
+# pts after masking: 138
+# information loss: 97%
+# change in trajectory length: -980km
+# radius of gyration before masking: 5km
+# radius of gyration after masking: 12km
 
+#%% plt trajectory
+import folium
+# prep data for mapping
+# look at one user only
+u_c_t2_b500 = cloaked_t2_b500.loc[cloaked_t2_b500['uid'] == '395f27c5f3520fe7bac57d9bdeb34ae458550223'].copy()
+u_t_2193 = t_2193_sig.loc[t_2193_sig['uid'] == '395f27c5f3520fe7bac57d9bdeb34ae458550223'].copy()
+# remove timestamp data
+u_c_t2_b500['datetime_akl_tz_str'] = u_c_t2_b500['datetime_akl_tz_dt'].astype(str).copy()         
+u_c_t2_b500.drop(columns=['datetime_akl_tz_dt'], inplace=True)
+u_t_2193['datetime_akl_tz_str'] = u_t_2193['datetime_akl_tz_dt'].astype(str).copy()         
+u_t_2193.drop(columns=['datetime_akl_tz_dt'], inplace=True)
+
+#%%
+# set trajectory geometry to centroid of significant locations (5)
+sig_loc_5 = u_t_2193.loc[u_t_2193['rank_5050_round_down'] <=5].copy()       
+sig_loc_5.drop_duplicates(subset=['cluster_id'], inplace=True)
+
+sig_loc_5_gdf = gpd.GeoDataFrame(
+    sig_loc_5, geometry=gpd.points_from_xy(sig_loc_5.centroid_lng, sig_loc_5.centroid_lat))
+
+# set crs
+sig_loc_5_gdf_2193 = sig_loc_5_gdf.set_crs(4326, allow_override=True).to_crs(2193)
+print(sig_loc_5_gdf_2193.crs)
+print(sig_loc_5_gdf_2193.geometry)
+sig_loc_5_gdf_2193.head(10)
+
+#%% map trajectories of one user
+# raw trajectory points
+m = u_t_2193.explore(color='red')
+# centroid of significant locations (5)
+sig_loc_5_gdf_2193.explore(m=m, color='black')
+# cloaked trajectories
+print(u_c_t2_b500.crs)
+print('number of tid', u_c_t2_b500.tid.nunique())
+u_c_t2_b500.explore(m=m, column='tid')
+
+# use folium to add layer control and change basemap
+folium.LayerControl().add_to(m)  
+folium.TileLayer('stamenterrain').add_to(m)
+
+# show map
+m 
+
+#%% map of raw trajectory
+m = u_t_2193.explore(column='tid')
+folium.TileLayer('stamenterrain').add_to(m)
+m
