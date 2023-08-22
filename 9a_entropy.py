@@ -185,10 +185,59 @@ print(rog[0].nunique())
 rog
 
 #%% compare rog
-rog.reset_index(inplace=True)
+#rog.reset_index(inplace=True)
 rg = t_copy.merge(rog, left_on='uid', right_on= 'index', how='left')
+rg.rename(columns={0:'rog_u_m_timebin'}, inplace=True)
+rg['rog_u_km_timebin'] = rg['rog_u_m_timebin']/1000
 print(len(t_copy) - len(rg))
 rg
+
+
+#%% look at next time-bin results for user with radius of gyration = 0
+rog_0 = rog.loc[rog[0]==0]
+rog_0.reset_index(inplace=True)
+rog_0.rename({0:'rg'}, inplace=True)
+rog_0.rename(columns={rog_0.columns[0]: 'uid'}, inplace=True)
+
+df_sel_dbscan_time_dbscan_ri = df_sel_dbscan_time_dbscan.reset_index().rename(columns={'level_0': 'uid'})
+
+# uid to list
+u_list = rog_0['uid'].values.tolist()
+df_sel_dbscan_time_dbscan_ri_u0 = df_sel_dbscan_time_dbscan_ri[df_sel_dbscan_time_dbscan_ri['uid'].isin(u_list)]
+print(len(df_sel_dbscan_time_dbscan_ri)- len(df_sel_dbscan_time_dbscan_ri_u0))
+df_sel_dbscan_time_dbscan_ri_u0
+#%%
+# find users with some empty time-bins
+df_sel_dbscan_time_dbscan_ri_u0['is_na'] = df_sel_dbscan_time_dbscan_ri_u0.lat.isna()
+print('number of users: ', df_sel_dbscan_time_dbscan_ri_u0.uid.nunique()) #73
+empty_timebin = df_sel_dbscan_time_dbscan_ri_u0.loc[df_sel_dbscan_time_dbscan_ri_u0['is_na']==True]
+print('numer of users with at least one empty time bin', empty_timebin.uid.nunique()) # 17 users have some empty time bins
+
+#
+df_sel_dbscan_time_dbscan_ri['is_na'] = df_sel_dbscan_time_dbscan_ri.lat.isna()
+empty_timebin_ = df_sel_dbscan_time_dbscan_ri.loc[df_sel_dbscan_time_dbscan_ri['is_na']==True]
+print(empty_timebin_.uid.nunique()) # 17 users have some empty time bins
+
+# are users that have 0 radius of gyration the same users that have some empty time bins?
+etb_l = empty_timebin.uid.unique().tolist().sort()
+etb_l_ = empty_timebin_.uid.unique().tolist().sort()
+print(etb_l == etb_l_, ', users that have a rog of 0 are the same users that have some empty time bins')
+
+
+#%% remove empty time-bins and check radius of gyration
+df_sel_dbscan_time_dbscan_ri_neb = df_sel_dbscan_time_dbscan_ri.loc[df_sel_dbscan_time_dbscan_ri['is_na']==False]
+df_sel_dbscan_time_dbscan_ri_neb
+
+rog_neb = radius_of_gyration(df_sel_dbscan_time_dbscan_ri_neb, time_evolution=False)
+rog_neb_time = radius_of_gyration(df_sel_dbscan_time_dbscan_ri_neb, time_evolution=True)
+print('', rog_neb[0].nunique())
+print(len(rog_neb))
+print('Number of users with rg of 0', rog_neb[0].value_counts()[0])
+rog_neb # all have rg = 0
+
+
+
+
 
 
 
