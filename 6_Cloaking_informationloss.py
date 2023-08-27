@@ -10,6 +10,7 @@ import skmob
 from skmob.measures.individual import radius_of_gyration
 
 
+
 # set wd
 os.chdir('H:/DataProcessing/MovementAnonymisation/')
 
@@ -141,14 +142,15 @@ def get_cloaking(top_rank, buffer_dist, t_gdf, samplinginterval):
 t_2193_sig = t_2193.copy()
 t_2193_sig['rank_5050'] = t_2193_sig['rank_5050_round_down']
 
-# cloaking - all sampling intervals
+#%% cloaking - all sampling intervals
 cloaked_t2_b200 = get_cloaking(2, 200, t_2193_sig, 'all')
+#%%
 cloaked_t2_b500 = get_cloaking(2, 500, t_2193_sig, 'all')
 cloaked_t5_b200 = get_cloaking(5, 200, t_2193_sig, 'all')
 cloaked_t5_b500 = get_cloaking(5, 500, t_2193_sig, 'all')
 
 # cloaking - sampling interval under 10 seconds 
-t_2193_u10s = t_2193_sig.loc[t_2193_sig['traj_sampling_s'] < 10]
+t_2193_u10s = t_2193_sig.loc[t_2193_sig['traj_sampling_s'] < 10].copy()
 
 cloaked_t2_b200_u10s = get_cloaking(2, 200, t_2193_u10s, 'u10s')
 cloaked_t2_b500_u10s = get_cloaking(2, 500, t_2193_u10s, 'u10s')
@@ -156,7 +158,7 @@ cloaked_t5_b200_u10s = get_cloaking(5, 200, t_2193_u10s, 'u10s')
 cloaked_t5_b500_u10s = get_cloaking(5, 500, t_2193_u10s, 'u10s')
 
 # cloaking - sampling interval over 10 seconds 
-t_2193_o10s = t_2193_sig.loc[t_2193_sig['traj_sampling_s'] >= 10]
+t_2193_o10s = t_2193_sig.loc[t_2193_sig['traj_sampling_s'] >= 10].copy()
 
 cloaked_t2_b200_o10s = get_cloaking(2, 200, t_2193_o10s, 'o10s')
 cloaked_t2_b500_o10s = get_cloaking(2, 500, t_2193_o10s, 'o10s')
@@ -164,7 +166,7 @@ cloaked_t5_b200_o10s = get_cloaking(5, 200, t_2193_o10s, 'o10s')
 cloaked_t5_b500_o10s = get_cloaking(5, 500, t_2193_o10s, 'o10s')
 
 # cloaking - sampling interval under 60 seconds 
-t_2193_u60s = t_2193_sig.loc[t_2193_sig['traj_sampling_s'] < 60]
+t_2193_u60s = t_2193_sig.loc[t_2193_sig['traj_sampling_s'] < 60].copy()
 
 cloaked_t2_b200_u60s = get_cloaking(2, 200, t_2193_u60s, 'u60s')
 cloaked_t2_b500_u60s = get_cloaking(2, 500, t_2193_u60s, 'u60s')
@@ -172,7 +174,7 @@ cloaked_t5_b200_u60s = get_cloaking(5, 200, t_2193_u60s, 'u60s')
 cloaked_t5_b500_u60s = get_cloaking(5, 500, t_2193_u60s, 'u60s')
 
 # cloaking - sampling interval over 60 seconds 
-t_2193_o60s = t_2193_sig.loc[t_2193_sig['traj_sampling_s'] >= 60]
+t_2193_o60s = t_2193_sig.loc[t_2193_sig['traj_sampling_s'] >= 60].copy()
 cloaked_t2_b200_o60s = get_cloaking(2, 200, t_2193_o60s, 'o60s')
 cloaked_t2_b500_o60s = get_cloaking(2, 500, t_2193_o60s, 'o60s')
 cloaked_t5_b200_o60s = get_cloaking(5, 200, t_2193_o60s, 'o60s')
@@ -251,7 +253,7 @@ c_t2_b200_d_rg.per_pts_lst.median() # 27% information loss (median)
 
 
 #%% function to compare trajectory length
-def get_traj_length(tc_gdf, mgdf):
+def get_traj_length(tc_gdf, mgdf, traj_id_col='tid'):
     # turn masked gdf into trajectory collection
     m_tc = mpd.TrajectoryCollection(mgdf, traj_id_col = 'tid', t ='datetime_akl_tz_dt')
 
@@ -263,10 +265,10 @@ def get_traj_length(tc_gdf, mgdf):
     m_tc_traj_gdf.drop(columns=['start_t', 'end_t', 'geometry', 'direction'], inplace=True)
     m_tc_traj_gdf.rename(columns={'length':'after_length', 'length_km':'after_length_km'}, errors='raise', inplace=True)
 
-    tl = tc_gdf.merge(m_tc_traj_gdf, how='left', on= 'traj_id')
+    tl = tc_gdf.merge(m_tc_traj_gdf, how='left', on= traj_id_col)
 
     # get sum of trajectory length by user
-    tl[['date', 'uid']] = tl['traj_id'].str.split('_', expand=True)
+    tl[['date', 'uid']] = tl[traj_id_col].str.split('_', expand=True)
     tl_uid = tl.groupby(['uid'])['before_length_km','after_length_km'].sum().reset_index()
     tl_uid['change_length_km'] = (tl_uid['before_length_km'] - tl_uid['after_length_km'])*-1 # not for all users the same the same as sum of change!
     
@@ -464,7 +466,69 @@ uncor_entropy_uc = skmob.measures.individual.uncorrelated_entropy(u_c_t2_b500)
 uncor_entropy = uncor_entropy_ur.merge(uncor_entropy_uc, on='uid')
 uncor_entropy # smaller after cloaking
 
+# interpretation of entropy (Vanni and Lambert, 2021)
+# lower entropy = higher predictability (time spent at sinificnat loctaions)
+# high entropy = prediciting an individuals location is difficult
+
+#%% median uncorrelated entropy and change in uncorrelated entropy
+# before cloaking
+uncor_entropy_rw = []
+for i in t_2193_sig['uid'].unique():
+    # subset trajectories by user
+    print(i)
+    u_uncor_entropy_rw = t_2193_sig.loc[t_2193_sig['uid'] == i].copy()
+    uncor_entropy_ur = skmob.measures.individual.uncorrelated_entropy(u_uncor_entropy_rw)
+    uncor_entropy_ur.rename(columns={'uncorrelated_entropy' : 'uncorrelated_entropy_raw'}, errors='raise', inplace=True)
+    uncor_entropy_rw.append(uncor_entropy_ur)
+# list to df
+uncor_entropy_rw_df = pd.concat(uncor_entropy_rw) 
+uncor_entropy_rw_df
+#%% get median uncorrelated entropy
+uncor_entropy_rw_df['masking_method'] = 'raw_trajectories'
+uncor_entropy_rw_median = uncor_entropy_rw_df.groupby(['masking_method'])['uncorrelated_entropy_raw'].median().to_frame().reset_index()
+uncor_entropy_rw_median.rename(columns={'uncorrelated_entropy_raw':'median_uncorrelated_entropy_raw'}, errors='raise', inplace=True)
+uncor_entropy_rw_median
+
+#%% after cloaking
+masked = [cloaked_t2_b200, cloaked_t2_b500, cloaked_t5_b200, cloaked_t5_b500,
+            cloaked_t2_b200_u10s, cloaked_t2_b500_u10s, cloaked_t5_b200_u10s, cloaked_t5_b500_u10s,
+            cloaked_t2_b200_o10s, cloaked_t2_b500_o10s, cloaked_t5_b200_o10s, cloaked_t5_b500_o10s,
+            cloaked_t2_b200_u60s, cloaked_t2_b500_u60s, cloaked_t5_b200_u60s, cloaked_t5_b500_u60s,
+            cloaked_t2_b200_o60s, cloaked_t2_b500_o60s, cloaked_t5_b200_o60s, cloaked_t5_b500_o60s]
+
+uncor_entropy_clkd = []
+
+for m in masked:
+    for i in m['uid'].unique():
+        # subset trajectories by user
+        #print(m['masking_method'].unique()[0])
+        print(i)
+        u_uncor_entropy_clkd = t_2193_sig.loc[t_2193_sig['uid'] == i].copy()
+        uncor_entropy_uclkd = skmob.measures.individual.uncorrelated_entropy(u_uncor_entropy_clkd)
+        uncor_entropy_uclkd.rename(columns={'uncorrelated_entropy' : 'uncorrelated_entropy_cloaked'}, errors='raise', inplace=True)
+        uncor_entropy_uclkd['masking_method'] = m['masking_method'].unique()[0]
+        uncor_entropy_clkd.append(uncor_entropy_uclkd)
+
+uncor_entropy_clkd_df = pd.concat(uncor_entropy_clkd) 
+uncor_entropy_clkd_df
+
+#%%
+uncor_entropy_clkd_median = uncor_entropy_clkd_df.groupby(['masking_method'])['uncorrelated_entropy_cloaked'].median().to_frame().reset_index()
+uncor_entropy_clkd_median.rename(columns={'uncorrelated_entropy_cloaked':'median_uncorrelated_entropy_cloaked'}, errors='raise', inplace=True)
+uncor_entropy_clkd_median
+
+#%%
+uncor_entropy_clkd_median['median_uncorrelated_entropy_raw'] = uncor_entropy_rw_median['median_uncorrelated_entropy_raw']
+uncor_entropy_clkd_median.fillna(method='ffill', inplace=True)
+uncor_entropy_clkd_median['change_uncorrelated_entropy'] = (uncor_entropy_clkd_median['median_uncorrelated_entropy_cloaked'] - uncor_entropy_clkd_median['median_uncorrelated_entropy_raw'])*-1
+uncor_entropy_clkd_median.round(2)
+#%%
+uncor_entropy_clkd_median.round(2).to_csv('Output_280723/A_1_8_03_top100_ftdf_nf150kmh_cloaking_changes_uncrrltEntropy.csv', index=False)
+
+
+
 
 #%%
 skmob.measures.evaluation.kullback_leibler_divergence(u_t_2193, u_c_t2_b500)
 
+#%%
