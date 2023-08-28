@@ -316,6 +316,85 @@ for m in masked:
 
 il_l[0]
 
+#%% list to dataframe
+il_df = pd.concat(il_l)
+il_df
+
+#%% look at users with NaN points after cloaking
+il_nan = il_df[il_df['n_after'].isna()]
+print(len(il_nan)) 
+print(il_nan.uid.nunique()) # 94 users with nan after cloaking
+
+#%% drop nan after cloaking
+il_df_nnan = il_df.dropna(subset=['n_after'])
+il_df_nnan.to_csv('Output_280723/A_1_8_03_top100_ftdf_nf150kmh_cloaking_informationloss_uid.csv', index=False)
+il_df_nnan
+
+
+#%%
+print(il_df_nnan.before_length_km.min())
+print(il_df_nnan.before_length_km.median())
+print(il_df_nnan.before_length_km.max())
+
+plt.figure(figsize=(12,6))
+sp = sns.scatterplot(x=il_df_nnan.before_length_km, y=il_df_nnan.per_pts_lst, hue=il_df_nnan.masking_method, legend=False)
+#plt.legend(title='legend title')
+plt.title('information loss vs trajectory length')
+plt.xlabel('trajectory length (km)')
+plt.ylabel('information loss (%)')
+plt.show(sp)
+
+#%%
+plt.figure(figsize=(12,6))
+sp = sns.scatterplot(x=il_df_nnan.rg_km_raw, y=il_df_nnan.per_pts_lst, hue=il_df_nnan.masking_method, legend=False)
+#plt.legend(title='legend title')
+plt.title('information loss vs radius of gyration')
+plt.xlabel('radius of gyration (km)')
+plt.ylabel('information loss (%)')
+plt.show(sp)
+
+#%%
+print(il_l[0].masking_method.unique()[0])
+plt.figure(figsize=(12,6))
+rg_plt = sns.scatterplot(x=il_l[0].rg_km_raw, y=il_l[0].per_pts_lst, hue=il_l[0].masking_method, legend=False)
+#plt.legend(title='legend title')
+plt.title('information loss vs radius of gyration')
+plt.xlabel('radius of gyration (km)')
+plt.ylabel('information loss (%)')
+
+plt.show(rg_plt)
+
+
+#%%
+
+sns.regplot(x=il_l[0].rg_km_raw, y=il_l[0].per_pts_lst,
+                scatter_kws = {"color": "black", "alpha": 0.5},
+                line_kws = {"color": "red"})
+
+plt.title('information loss vs radius of gyration')
+plt.xlabel('radius of gyration (km)')
+plt.ylabel('information loss (%)')
+
+
+#%%
+sns.catplot(data=il_df_nnan, x='per_pts_lst', y='masking_method')
+#%%
+sns.catplot(data=il_df_nnan, x='per_pts_lst', y='masking_method', kind='box')
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
 #%% get min, max, median changes by masking method
 desc_l = []
 
