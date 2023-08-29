@@ -328,15 +328,12 @@ for i in il_l:
     # prep data for plotting
     i_nna[['MaskingMethod', 'SignificanceLevel', 'MaskingDistance', 'SampleInterval']] = i_nna['masking_method'].str.split('_', expand=True)
     i_nna['SignificanceLevel'] = i_nna['SignificanceLevel'].str[3:] # get number of significant locations
-    i_nna['SampleIntervalFileName'] = np.where(i_nna['SampleInterval'] == 'o10s', 
-                                                i_nna['SampleInterval'] == '10o', 
-                                                    np.where(i_nna['SampleInterval'] == 'u10s', 
-                                                    i_nna['SampleInterval'] == '10u',
-                                                        np.where(i_nna['SampleInterval'] == 'o60s', 
-                                                        i_nna['SampleInterval'] == '60o',
-                                                            np.where(i_nna['SampleInterval'] == 'u60s', 
-                                                            i_nna['SampleInterval'] == '60u',
-                                                            i_nna['SampleInterval']))))
+    i_nna['SampleIntervalFileName'] = i_nna['SampleInterval'].copy()
+    i_nna['SampleIntervalFileName'] = i_nna['SampleIntervalFileName'].str.replace('u10s','10u')
+    i_nna['SampleIntervalFileName'] = i_nna['SampleIntervalFileName'].str.replace('o10s','10o')
+    i_nna['SampleIntervalFileName'] = i_nna['SampleIntervalFileName'].str.replace('u60s','60u')
+    i_nna['SampleIntervalFileName'] = i_nna['SampleIntervalFileName'].str.replace('o60s','60o')
+
     i_nna['FileName'] = i_nna['MaskingMethod'].astype(str) + '_' + i_nna['MaskingDistance'].astype(str)  + '_' + i_nna['SampleIntervalFileName'].astype(str) 
     i_nna.drop(columns=['SampleIntervalFileName'], inplace=True)
 
