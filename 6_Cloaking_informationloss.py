@@ -325,6 +325,10 @@ for i in il_l:
     # calculate % of trajectory length change
     i_nna['per_change_length_km'] = (100/i_nna['before_length_km']) * i_nna['change_length_km']
 
+        # prep data for plotting
+    i_nna[['MaskingMethod', 'SignificanceLevel', 'MaskingDistance', 'SampleInterval']] = i_nna['masking_method'].str.split('_', expand=True)
+    i_nna['SignificanceLevel'] = i_nna['SignificanceLevel'].str[3:] # get number of significant locations
+
     # add to list
     il_l_nna.append(i_nna) 
 
