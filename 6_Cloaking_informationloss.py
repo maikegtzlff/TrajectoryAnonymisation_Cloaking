@@ -325,9 +325,20 @@ for i in il_l:
     # calculate % of trajectory length change
     i_nna['per_change_length_km'] = (100/i_nna['before_length_km']) * i_nna['change_length_km']
 
-        # prep data for plotting
+    # prep data for plotting
     i_nna[['MaskingMethod', 'SignificanceLevel', 'MaskingDistance', 'SampleInterval']] = i_nna['masking_method'].str.split('_', expand=True)
     i_nna['SignificanceLevel'] = i_nna['SignificanceLevel'].str[3:] # get number of significant locations
+    i_nna['SampleIntervalFileName'] = np.where(i_nna['SampleInterval'] == 'o10s', 
+                                                i_nna['SampleInterval'] == '10o', 
+                                                    np.where(i_nna['SampleInterval'] == 'u10s', 
+                                                    i_nna['SampleInterval'] == '10u',
+                                                        np.where(i_nna['SampleInterval'] == 'o60s', 
+                                                        i_nna['SampleInterval'] == '60o',
+                                                            np.where(i_nna['SampleInterval'] == 'u60s', 
+                                                            i_nna['SampleInterval'] == '60u',
+                                                            i_nna['SampleInterval']))))
+    i_nna['FileName'] = i_nna['MaskingMethod'].astype(str) + '_' + i_nna['MaskingDistance'].astype(str)  + '_' + i_nna['SampleIntervalFileName'].astype(str) 
+    i_nna.drop(columns=['SampleIntervalFileName'], inplace=True)
 
     # add to list
     il_l_nna.append(i_nna) 
@@ -353,58 +364,6 @@ il_df_nnan
 print(il_df_nnan.before_length_km.min())
 print(il_df_nnan.before_length_km.median())
 print(il_df_nnan.before_length_km.max())
-
-plt.figure(figsize=(12,6))
-sp = sns.scatterplot(x=il_df_nnan.before_length_km, y=il_df_nnan.per_pts_lst, hue=il_df_nnan.masking_method, legend=False)
-#plt.legend(title='legend title')
-plt.title('information loss vs trajectory length')
-plt.xlabel('trajectory length (km)')
-plt.ylabel('information loss (%)')
-plt.show(sp)
-
-#%%
-plt.figure(figsize=(12,6))
-sp = sns.scatterplot(x=il_df_nnan.rg_km_raw, y=il_df_nnan.per_pts_lst, hue=il_df_nnan.masking_method, legend=False)
-#plt.legend(title='legend title')
-plt.title('information loss vs radius of gyration')
-plt.xlabel('radius of gyration (km)')
-plt.ylabel('information loss (%)')
-plt.show(sp)
-
-#%%
-print(il_l[0].masking_method.unique()[0])
-plt.figure(figsize=(12,6))
-rg_plt = sns.scatterplot(x=il_l[0].rg_km_raw, y=il_l[0].per_pts_lst, hue=il_l[0].masking_method, legend=False)
-#plt.legend(title='legend title')
-plt.title('information loss vs radius of gyration')
-plt.xlabel('radius of gyration (km)')
-plt.ylabel('information loss (%)')
-
-plt.show(rg_plt)
-
-
-#%%
-
-sns.regplot(x=il_l[0].rg_km_raw, y=il_l[0].per_pts_lst,
-                scatter_kws = {"color": "black", "alpha": 0.5},
-                line_kws = {"color": "red"})
-
-plt.title('information loss vs radius of gyration')
-plt.xlabel('radius of gyration (km)')
-plt.ylabel('information loss (%)')
-
-
-#%%
-sns.catplot(data=il_df_nnan, x='per_pts_lst', y='masking_method')
-#%%
-sns.catplot(data=il_df_nnan, x='per_pts_lst', y='masking_method', kind='box')
-
-
-
-
-
-
-
 
 
 
