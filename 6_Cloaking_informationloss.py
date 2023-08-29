@@ -316,6 +316,19 @@ for m in masked:
 
 il_l[0]
 
+#%%
+il_l_nna = []
+for i in il_l:
+    # drop nan after cloaking
+    i_nna = i.dropna(subset=['n_after']).copy()
+
+    # calculate % of trajectory length change
+    i_nna['per_change_length_km'] = (100/i_nna['before_length_km']) * i_nna['change_length_km']
+
+    # add to list
+    il_l_nna.append(i_nna) 
+
+il_l_nna[0]
 #%% list to dataframe
 il_df = pd.concat(il_l)
 il_df
@@ -326,8 +339,9 @@ print(len(il_nan))
 print(il_nan.uid.nunique()) # 94 users with nan after cloaking
 
 #%% drop nan after cloaking
-il_df_nnan = il_df.dropna(subset=['n_after'])
-il_df_nnan.to_csv('Output_280723/A_1_8_03_top100_ftdf_nf150kmh_cloaking_informationloss_uid.csv', index=False)
+il_df_nnan = pd.concat(il_l_nna)
+#il_df_nnan.to_csv('Output_280723/A_1_8_03_top100_ftdf_nf150kmh_cloaking_informationloss_uid.csv', index=False)
+il_df_nnan.to_csv('A_1_8_03_top100_ftdf_nf150kmh_cloaking_informationloss_uid.csv', index=False)
 il_df_nnan
 
 
