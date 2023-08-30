@@ -293,6 +293,7 @@ def get_information_loss(tgdf, mgdf, mmethod, desc=True):
 
 
 #%% get information loss and radius of gyration metric
+
 donut_p_l = top2_donut['method'].unique()
 
 donut_gdf = top2_donut
@@ -387,8 +388,16 @@ donut_il_t5_df
 
 
 #%% combine top 2 and top 5 dfs
-donut_csv = donut_il_df.append(donut_il_t5_df).round(2)
-donut_csv
+donut_csv = pd.concat([donut_il_df, donut_il_t5_df])
+
+donut_csv.round(2)
 #%%
 donut_csv.to_csv('Output_280723/A_1_8_03_top100_ftdf_150kmh_nf_dist_donutmasking_t5.csv', index=False) 
 
+# geospatialPip environment
+
+
+
+#%% combine top2 and top5 df
+t_donut_df = pd.concat([top2_donut, top5_donut])
+t_donut_df.to_csv('Output_280723/A_1_8_03_top100_ftdf_150kmh_nf_dist_donutmasking_points.csv', index=False) 
