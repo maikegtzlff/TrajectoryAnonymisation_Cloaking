@@ -285,11 +285,18 @@ t_2193_r_n.rename(columns={'nzl':'n_raw'}, inplace=True)
 
 # add to rog and trajectory length df
 t_2193_r_u_tkm_rog_n = t_2193_r_u_tkm_rog.merge(t_2193_r_n, how='left', on='uid')
-t_2193_r_u_tkm_rog_n
 
+# get median sampling rate by user
+t_2193_r_tid_sec = t_2193_r_tid.groupby(['uid'])['traj_sampling_s'].median().to_frame().reset_index()
+t_2193_r_tid_sec.rename(columns={'traj_sampling_s':'u_median_traj_sampling_s'}, inplace=True)
+
+# add to rog, traj length, n count df
+t_2193_r_u_tkm_rog_n_s = t_2193_r_u_tkm_rog_n.merge(t_2193_r_tid_sec, how='left', on='uid')
+print(len(t_2193_r_u_tkm_rog_n) -len(t_2193_r_u_tkm_rog_n_s))
+t_2193_r_u_tkm_rog_n_s
 
 # add trajectory length and rog info to donut masked data
-top_donut_rawinfo = top_donut.merge(t_2193_r_u_tkm_rog_n, how='left', on='uid')
+top_donut_rawinfo = top_donut.merge(t_2193_r_u_tkm_rog_n_s, how='left', on='uid')
 print(len(top_donut)-len(top_donut_rawinfo))
 
 # adding column for unqiue uid identifier by method
@@ -306,18 +313,18 @@ print(len(top_donut_rawinfo)-len(top_donut_rawinfo_n))
 # calculate total information loss per user
 top_donut_rawinfo_n['per_informationloss']= 100 - (100/top_donut_rawinfo_n['n_raw'])*top_donut_rawinfo_n['n_after']
 top_donut_rawinfo_n
+#%%
+top_donut_rawinfo_n.to_csv('Output_280723/A_1_8_03_top100_ftdf_150kmh_nf_donutmasking_trajectorypoints.csv', index=False) 
+
+
 #%% drop duplicates
 top_donut_informationloss = top_donut_rawinfo_n.drop_duplicates(subset=['method_uid'])
 top_donut_informationloss
-
-#%% scatter plots of information loss vs trajectorz length/radius of gyration
-
-# split by donut masking method
-
-
 #%%
+top_donut_informationloss.to_csv('Output_280723/A_1_8_03_top100_ftdf_150kmh_nf_donutmasking_informationloss.csv', index=False) 
 
 
+#
 
 
 
