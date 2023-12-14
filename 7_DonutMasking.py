@@ -249,6 +249,15 @@ def get_information_loss(tgdf, mgdf, mmethod, desc=True):
     # join df 
     t_masked_diff_rg = pd.merge(t_masked_diff, m_rg, how="outer", on=['uid', 'uid'])
 
+    # add masking mehod to df
+    t_masked_diff_rg['Donut_method']=mmethod
+    # drop duplicate uid and donut masking method 
+    t_masked_diff_rg['uid_Donut_method']=t_masked_diff_rg['Donut_method'] + '_' + t_masked_diff_rg['uid']
+    t_masked_diff_rg.drop_duplicates(subset=['uid_Donut_method'], inplace=True)
+
+
+    # calculate information loss
+
     # deciding which df to return
     if desc == False:
         return(t_masked_diff_rg)
@@ -306,7 +315,7 @@ for donut_p in donut_p_l:
     donut_m = donut_gdf.loc[donut_gdf['method'] == donut_p]
 
     # apply get_information_loss function
-    donut_il_p = get_information_loss(raw_t, donut_m, donut_p) # more points after masking than before masking...
+    donut_il_p = get_information_loss(raw_t, donut_m, donut_p, desc=True) 
     # append to list
     donut_il_l.append(donut_il_p) # append to list
 
@@ -401,3 +410,5 @@ donut_csv.to_csv('Output_280723/A_1_8_03_top100_ftdf_150kmh_nf_dist_donutmasking
 #%% combine top2 and top5 df
 t_donut_df = pd.concat([top2_donut, top5_donut])
 t_donut_df.to_csv('Output_280723/A_1_8_03_top100_ftdf_150kmh_nf_dist_donutmasking_points.csv', index=False) 
+
+#%% add information loss and ['before_length_km', 'rg_km_raw'] to df
