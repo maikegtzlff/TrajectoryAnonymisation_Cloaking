@@ -5,7 +5,6 @@ import geopandas as gpd
 import movingpandas as mpd
 import shapely as shp
 import matplotlib.pyplot as plt
-import folium
 import datetime
 
 from geopandas import GeoDataFrame, read_file
@@ -60,10 +59,13 @@ df.head()
 # users must have at least 70 weekly trajectory points for clustering
 #df.groupby('hashed_id')['nzl'].count()
 user_count = df.groupby('hashed_id')['nzl'].count().reset_index().sort_values('nzl', ascending=False)
-user_count.rename(columns={'nzl': 'n'}, inplace=True, errors="raise")#%% reduce df, only keep user id in df of top250 users
+user_count.rename(columns={'nzl': 'tpts_u_raw'}, inplace=True, errors="raise")#%% reduce df, only keep user id in df of top250 users
+print('number of users with less than 70 trajectory points in sample', len(user_count[user_count['tpts_u_raw'] <70]))
 user_top100 = user_count.head(100)
-print('minimum number of points by user must be > 70: ', user_top100.n.min() > 70, ', expected True')
+print('for top 100 users: minimum number of points by user must be > 70: ', user_top100.tpts_u_raw.min() > 70, ', expected True')
 user_top100.head()
+
+
 
 #%% reduce df, only keep user id in df of top 100 users
 df_top100 = df.merge(user_top100, left_on='hashed_id', right_on='hashed_id', suffixes=('_left', '_right'))
@@ -73,8 +75,12 @@ print('Number of points in sample: ', len(df_top100))
 print('Number of users in sample: ', df_top100.hashed_id.nunique()) # 100
 df_top100.head()
 
+#%%
+print(df_top100.hashed_id.nunique())
+print(df_top100.trajectory_id.nunique())
+print(len(df_top100))
 #%% save to csv
-df_top100.to_csv('Output_280723/A_1_8_03_top100.csv', index=False)  
+df_top100.to_csv('Output_291123/A_1_8_03_top100.csv', index=False)  
 
 
 
