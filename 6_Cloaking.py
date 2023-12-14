@@ -11,11 +11,32 @@ from skmob.measures.individual import radius_of_gyration
 
 
 # set wd
-os.chdir('H:/DataProcessing/MovementAnonymisation/')
+#os.chdir('H:/DataProcessing/MovementAnonymisation/')
+os.chdir('/Users/maikegatzlaff/Desktop/trajectories')
 
 #%%# load data
-t = pd.read_csv('Output_280723/A_1_8_03_top100_ftdf_150kmh_noisefiltered_ranked_trajlength_samplingrate.csv')
+t = pd.read_csv('trajectories_with_sigloc/A_1_8_03_top100_ftdf_150kmh_nf_d_sigloc.csv')
+t.drop(columns=['lat_str', 'lng_str'], inplace=True)
+t.rename(columns={'point_id_u': 'point_id'}, inplace=True)
+#%%
+print(len(t))
+t.head()
+      
+#%%
+t_r = pd.read_csv('Output_ranked/A_1_8_03_top100_trajectories_ranked.csv')
+print(len(t_r))
+t_r.head() # 3 more columns
 
+#%% 
+len(t)==len(t_r)
+
+#%%
+t.point_id.nunique() == t_r.point_id.nunique() # false
+print(t.point_id.nunique())
+print(t_r.point_id.nunique())
+print(t.point_id.nunique() - t_r.point_id.nunique())
+
+#%%
 # add datetime
 t['datetime_akl_tz_dt'] = pd.to_datetime(t['datetime_akl_tz']) 
 print('currently no timezone assigned? ', t['datetime_akl_tz_dt'].dt.tz)
@@ -24,6 +45,12 @@ print('currently no timezone assigned? ', t['datetime_akl_tz_dt'].dt.tz)
 print(t.dtypes)
 
 t.head()
+
+#%%
+print(len(t))
+print(t.uid.nunique())
+print(t.tid.nunique())
+print(len(t)==t.point_id.nunique())
 
 #%%
 t_gdf = gpd.GeoDataFrame(
@@ -397,6 +424,11 @@ def get_desc_t(tgdf, desc=True):
 #%%
 t_2193_sig = t_2193_r
 t_2193_sig['rank_5050'] = t_2193_sig['rank_5050_round_down']
+#t_2193_sig['rank_5050'] = t_2193_sig['sig_rank']
+#c_2193_u['rank_5050'] = c_2193_u['sig_rank']
+
+
+
 #%% MASKING AND TABLE COMPARING MASKING OUTCOMES
 il = get_desc_t(t_2193_sig)
 il.round(2)
@@ -405,14 +437,42 @@ r =  get_desc_t(t_2193_sig, False)
 r
 
 #%% CLOAKING TOP 2 RANKS
-cloaked_t2_b200 = get_cloaking(2, c_2193_u, 200, t_2193_sig)
-cloaked_t2_b500 = get_cloaking(2, c_2193_u, 500, t_2193_sig)
+cloaked_t2_b100 = get_cloaking(2, c_2193_u, 100, t_2193_sig)
+#cloaked_t2_b200 = get_cloaking(2, c_2193_u, 200, t_2193_sig)
+#cloaked_t2_b500 = get_cloaking(2, c_2193_u, 500, t_2193_sig)
+
 # calculate information loss
-cloaked_t2_b200_il = get_information_loss(t_2193_sig, cloaked_t2_b200, 'cloaking top2 b200m')
-cloaked_t2_b500_il = get_information_loss(t_2193_sig, cloaked_t2_b500, 'cloaking top2 b500m')
+cloaked_t2_b100_il = get_information_loss(t_2193_sig, cloaked_t2_b100, 'cloaking top2 b100m')
+#cloaked_t2_b200_il = get_information_loss(t_2193_sig, cloaked_t2_b200, 'cloaking top2 b200m')
+#cloaked_t2_b500_il = get_information_loss(t_2193_sig, cloaked_t2_b500, 'cloaking top2 b500m')
 # adding to table
-il = pd.concat([il, cloaked_t2_b200_il,cloaked_t2_b500_il]) 
-il.round(2)
+#il = pd.concat([il, cloaked_t2_b100_il, cloaked_t2_b200_il,cloaked_t2_b500_il]) 
+#il.round(2)
+
+
+#%%
+cloaked_t2_b100.groupby(['cluster_id'])['point_id'].count().reset_index().point_id.unique() 
+# one point per cluster after cloaking
+# based on t = pd.read_csv('Output_ranked/A_1_8_03_top100_trajectories_ranked.csv')
+
+# mutiple points per cluster when using t = pd.read_csv('trajectories_with_sigloc/A_1_8_03_top100_ftdf_150kmh_nf_d_sigloc.csv')
+
+#%%
+cloaked_t2_b100.to_csv('Output_Cloaking/A_1_8_03_top100_ftdf_150kmh_nf_d_sigloc_cloaked_t2_b100.csv', index=False) 
+
+
+#%%
+cloaked_t2_b100.to_csv('Output_Cloaking/A_1_8_03_top100_ftdf_150kmh_nf_d_sigloc_cloaked_t2_b100.csv', index=False) 
+
+
+
+
+
+
+#%%
+#cloaked_t2_b200.to_csv('Output_Cloaking/A_1_8_03_top100_ftdf_150kmh_nf_d_sigloc_cloaked_t2_b200.csv', index=False) 
+#%%
+#cloaked_t2_b500.to_csv('Output_Cloaking/A_1_8_03_top100_ftdf_150kmh_nf_d_sigloc_cloaked_t2_b500.csv', index=False) 
 
 #%%
 # CLOAKING TOP 5 RANKS
@@ -425,10 +485,13 @@ cloaked_t5_b500_il = get_information_loss(t_2193_sig, cloaked_t5_b500, 'cloaking
 il = pd.concat([il, cloaked_t5_b200_il, cloaked_t5_b500_il]) 
 il.round(2)
 
+#%%
+cloaked_t5_b200.to_csv('Output_Cloaking/A_1_8_03_top100_ftdf_150kmh_nf_d_sigloc_cloaked_t5_b200.csv', index=False) 
+cloaked_t5_b500.to_csv('Output_Cloaking/A_1_8_03_top100_ftdf_150kmh_nf_d_sigloc_cloaked_t5_b500.csv', index=False) 
 
 
 #%%
-# subset users by sampling rate (under / over 60 seconds)
+# subset users by sampling rate (under / over 60 seconds) 
 t_2193_u60 = t_2193_sig.loc[t_2193_sig['tid_sampling_rate_u60s'] == True]
 t_2193_o60 = t_2193_sig.loc[t_2193_sig['tid_sampling_rate_u60s'] == False]
 print('Number of users with median sampling rate under 60 seconds', t_2193_u60.uid.nunique()) # 100
@@ -464,6 +527,7 @@ il_u6 = pd.concat([il_u6, cloaked_u60_t5_b200_il, cloaked_u60_t5_b500_il])
 il_u6.round(2)
 #
 #il_u6.to_csv('Output/Masking/Metrics/dist_Cloaking_u60s_sig_informationloss.csv', index=False) 
+il_u6.to_csv('Output_Cloaking/Masking/Metrics/dist_Cloaking_u60s_sig_informationloss.csv', index=False) 
 
 #cloaking users with median sampling rates of 60 seconds and over
 il_o6 = get_desc_t(t_2193_o60)
@@ -503,14 +567,98 @@ il.round(2)
 
 il.reset_index(drop=True, inplace=True)
 #il.to_csv('Output/Masking/Metrics/dist_Cloaking_sig_informationloss.csv', index=False) 
-il.round(2)
+il.to_csv('Output_Cloaking/Masking/Metrics/dist_Cloaking_sig_informationloss.csv', index=False) 
 
-# combine tables
+il.round(2)
+#%%
+
+
+
+
+
+
+
+
+
+
+#%%
+# column for sampling rate under 10s
+t_2193_sig['tid_sampling_rate_u10s']= np.where(t_2193_sig['traj_sampling_s'] < 10, True, False)
+
+# subset users by sampling rate (under / over 10 seconds) 
+t_2193_u10 = t_2193_sig.loc[t_2193_sig['tid_sampling_rate_u10s'] == True]
+t_2193_o10 = t_2193_sig.loc[t_2193_sig['tid_sampling_rate_u10s'] == False]
+print('Number of users with median sampling rate under 10 seconds', t_2193_u10.uid.nunique()) # 100
+print('Number of users with median sampling rate 10 seconds or over', t_2193_o10.uid.nunique()) # 20
+print('Number of points with median sampling rate under 10 seconds', t_2193_u10.shape[0]) # 621,865
+print('Number of points with median sampling rate 10 seconds or over', t_2193_o10.shape[0]) # 12,977
+#%%
+# cloaking users with median sampling rates under 10 seconds
+il_u10 = get_desc_t(t_2193_u10)
+il_u10.round(2)
+# min, meax etc number of points of raw trajectroy
+r_u10 =  get_desc_t(t_2193_u10, False)
+r_u10
+
+# cloaking top 2 ranks
+cloaked_u10_t2_b200 = get_cloaking(2, c_2193_u, 200, t_2193_u10)
+cloaked_u10_t2_b500 = get_cloaking(2, c_2193_u, 500, t_2193_u10)
+# calculate information loss
+cloaked_u10_t2_b200_il = get_information_loss(t_2193_u10, cloaked_u10_t2_b200, 'cloaking u10 top2 b200m')
+cloaked_u10_t2_b500_il = get_information_loss(t_2193_u10, cloaked_u10_t2_b500, 'cloaking u1010 top2 b500m')
+# adding to table
+il_u10 = pd.concat([il_u10, cloaked_u10_t2_b200_il, cloaked_u10_t2_b500_il]) 
+il_u10.round(2)
+
+# cloaking top 5 ranks
+cloaked_u10_t5_b200 = get_cloaking(5, c_2193_u, 200, t_2193_u10)
+cloaked_u10_t5_b500 = get_cloaking(5, c_2193_u, 500, t_2193_u10)
+# calculate information loss
+cloaked_u10_t5_b200_il = get_information_loss(t_2193_u10, cloaked_u10_t5_b200, 'cloaking u10 top5 b200m')
+cloaked_u10_t5_b500_il = get_information_loss(t_2193_u10, cloaked_u10_t5_b500, 'cloaking u1010 top5 b500m')
+# adding to table
+il_u10 = pd.concat([il_u10, cloaked_u10_t5_b200_il, cloaked_u10_t5_b500_il]) 
+il_u10.round(2)
+#
+#il_u10.to_csv('Output/Masking/Metrics/dist_Cloaking_u10s_sig_informationloss.csv', index=False) 
+
+#cloaking users with median sampling rates of 10 seconds and over
+il_o10 = get_desc_t(t_2193_o10)
+il_o10.round(2)
+# min, meax etc number of points of raw trajectroy
+r_o10 =  get_desc_t(t_2193_o10, False)
+r_o10
+# cloaking top 2 ranks
+cloaked_o10_t2_b200 = get_cloaking(2, c_2193_u, 200, t_2193_o10)
+cloaked_o10_t2_b500 = get_cloaking(2, c_2193_u, 500, t_2193_o10)
+# calculate information loss
+cloaked_o10_t2_b200_il = get_information_loss(t_2193_o10, cloaked_o10_t2_b200, 'cloaking o10 top2 b200m')
+cloaked_o10_t2_b500_il = get_information_loss(t_2193_o10, cloaked_o10_t2_b500, 'cloaking o10 top2 b500m')
+# adding to table
+il_o10 = pd.concat([il_o10, cloaked_o10_t2_b200_il, cloaked_o10_t2_b500_il]) 
+il_o10.round(2)
+
+# cloaking top 5 ranks
+cloaked_o10_t5_b200 = get_cloaking(5, c_2193_u, 200, t_2193_o10)
+cloaked_o10_t5_b500 = get_cloaking(5, c_2193_u, 500, t_2193_o10)
+# calculate information loss
+cloaked_o10_t5_b200_il = get_information_loss(t_2193_o10, cloaked_o10_t5_b200, 'cloaking o10 top5 b200m')
+cloaked_o10_t5_b500_il = get_information_loss(t_2193_o10, cloaked_o10_t5_b500, 'cloaking o1010 top5 b500m')
+# adding to table
+il_o10 = pd.concat([il_o10, cloaked_o10_t5_b200_il, cloaked_o10_t5_b500_il]) 
+il_o10.round(2)
+
+
+
+#%% combine tables
 il.insert(1, 'data_sample', 'full')
 il_u6.insert(1, 'data_sample', 'sampling interval u 60s')
 il_o6.insert(1, 'data_sample', 'sampling interval o 60s')
+il_u10.insert(1, 'data_sample', 'sampling interval u 10s')
+il_o10.insert(1, 'data_sample', 'sampling interval o 10s')
+
 #
-il_a = pd.concat([il, il_u6, il_o6]) 
+il_a = pd.concat([il,  il_u10, il_o10, il_u6, il_o6,]) 
 il_a.reset_index(drop=True, inplace=True)
 il_a
 
@@ -525,12 +673,147 @@ il_a_r = il_a_r.fillna(0)
 il_a_r.round(2)
 #
 il_a_r_csv = il_a_r.round(2)
-il_a_r_csv.to_csv('Output_280723/A_1_8_03_top100_ftdf_150kmh_nf_dist_Cloaking_sig_mindist_informationloss_all_r.csv', index=False) 
+il_a_r_csv.to_csv('Output_Cloaking/A_1_8_03_top100_ftdf_150kmh_nf_dist_Cloaking_sig_mindist_informationloss_all_r.csv', index=False) 
 
 
 
 
 
 
+
+
+#%% get traj length after cloaking
+
+# geopandas df to trajectoryCollection
+print(type(cloaked_o10_t5_b500))
+# create trajectory collection in movingpandas
+import movingpandas as mpd
+traj_collection_co10_t5_500 = mpd.TrajectoryCollection(cloaked_o10_t5_b500, 'tid', t='datetime_akl_tz_dt', x='lng', y='lat')
+print(type(traj_collection_co10_t5_500))
+traj_collection_co10_t5_500 # 352 trajectories
+
+
+#%% define function to get descriptive statitics
+def get_stats(df, trajcollection):
+
+    # some descriptive statistics for data sample by trajectory
+    t_descr_l = [] # empty list
+
+    for tid in df.tid.unique():
+        print(tid)
+
+        # get trajectory
+        t = trajcollection.get_trajectory(tid)
+        print(t.crs)
+        #print(t)
+        # get trajectory length in m
+        l_m = t.get_length()
+        print(l_m)
+        # get sampling rate of trajectory
+        si = t.get_sampling_interval() # "computed as the median time difference between consecutice rows in th the trajectory's df"
+        # same result as t.df.timedelta.median()
+        print(si)
+        # median radius of gyration
+        #   SKMOB
+
+        t_descr_l.append((tid, l_m , si)) # save centroid and cluster number to list
+    
+    # list to df
+    t_descr_df = pd.DataFrame(t_descr_l, columns=['tid', 'traj_length_m', 'traj_sampling'])
+    
+    # convert timedelta to seconds and m to km
+    t_descr_df['traj_sampling_s'] = t_descr_df['traj_sampling'] /np.timedelta64(1,'s')
+    t_descr_df['traj_length_km'] = t_descr_df['traj_length_m'] / 1000
+    t_descr_df.head()
+    
+    # get min, max, median
+    t_descr_stats = pd.DataFrame(np.array(  [['min', t_descr_df['traj_sampling_s'].min(), round(t_descr_df['traj_length_km'].min(), 3)], 
+                            ['max', t_descr_df['traj_sampling_s'].max(), round(t_descr_df['traj_length_km'].max(), 3)],
+                            ['median', t_descr_df['traj_sampling_s'].median(), round(t_descr_df['traj_length_km'].median(),3)]]),
+                columns=['traj_stats', 'traj_sampling_s', 'traj_length_km'])
+    return(t_descr_stats, t_descr_df)
+
+
+#%%
+t_c_010_t5_b500_desc, t__c_010_t5_b500_length_samplingr = get_stats(cloaked_o10_t5_b500, traj_collection_co10_t5_500)
+t_c_010_t5_b500_desc
+#%% rename columns to distinguish between traj length before and after masking
+t__c_010_t5_b500_length_samplingr.rename(columns={'traj_length_m':'traj_length_m_after', 'traj_sampling' : 'traj_sampling_after',
+                                                    'traj_sampling_s' : 'traj_sampling_s_after', 'traj_length_km' : 'traj_length_km_after' }, inplace=True)
+t__c_010_t5_b500_length_samplingr
+
+
+
+
+
+
+#%% join info on traj length after masking to df
+print(cloaked_o10_t5_b500['tid_sampling_rate_u10s'].unique()) # no True?
+cloaked_o10_t5_b500_u10 = cloaked_o10_t5_b500.loc[cloaked_o10_t5_b500['tid_sampling_rate_u10s'] == True].copy()
+
+#%%
+cloaked_o10_t5_b500_tl = cloaked_o10_t5_b500_u10.merge(t__c_010_t5_b500_length_samplingr, how='left', on='tid')
+print( len(cloaked_o10_t5_b500_u10) - len(cloaked_o10_t5_b500_tl), 'expected 0')
+cloaked_o10_t5_b500_tl
+#%% calculate difference in traj length
+cloaked_o10_t5_b500_tl['traj_length_km_diff'] = cloaked_o10_t5_b500_tl['traj_length_km_after'] -  cloaked_o10_t5_b500_tl['traj_length_km']
+print(cloaked_o10_t5_b500_tl['traj_length_km_diff'].min()) #1.4 km
+print(cloaked_o10_t5_b500_tl['traj_length_km_diff'].max()) # 224.8 km
+cloaked_o10_t5_b500_tl_utid = cloaked_o10_t5_b500_tl.drop_duplicates(subset=['tid'])
+print(cloaked_o10_t5_b500_tl_utid['traj_length_km_diff'].median()) # 13.8 km
+
+#%%
+#%% trajectory length
+binwidth = 10
+fig, ax = plt.subplots(1, figsize=(22,6))
+#ax.set_facecolor('#1d1135')
+n, bins, patches = plt.hist(cloaked_o10_t5_b500_tl_utid.traj_length_km_after, color='#00467F', 
+                            #bins='doane'
+                            bins=range(min(cloaked_o10_t5_b500_tl_utid['traj_length_km_after'].astype('int')), max(cloaked_o10_t5_b500_tl_utid['traj_length_km_after'].astype('int')), binwidth)
+                            )
+#grid
+ax.xaxis.grid() # horizontal lines
+# ticks
+xticks = [(bins[idx+1] + value)/2 for idx, value in enumerate(bins[:-1])]
+xticks_labels = [ "{:.0f} to {:.0f}".format(value, bins[idx+1]) for idx, value in enumerate(bins[:-1])]
+plt.xticks(xticks, labels = xticks_labels, fontsize=13, rotation=90)
+ax.tick_params(axis='x', which='both',length=0)
+
+#plt.title('Histogram of trajectory length\n', loc = 'left', fontsize = 20, c='w')
+plt.xlabel('\nTrajectory length in km', fontsize=14)
+plt.ylabel('Number of trajecories', fontsize=14)
+
+plt.axvline(cloaked_o10_t5_b500_tl_utid['traj_length_km_after'].median(), color='k', linestyle='dashed', linewidth=1)
+min_ylim, max_ylim = plt.ylim()
+plt.text(cloaked_o10_t5_b500_tl_utid['traj_length_km_after'].median()*1.05, max_ylim*0.85, '{:.2f} km median trajectory length'.format(cloaked_o10_t5_b500_tl_utid['traj_length_km_after'].median()), fontsize = 16)
+
+plt.show()
+
+#%%
+#%% trajectory length
+binwidth = 10
+fig, ax = plt.subplots(1, figsize=(22,6))
+#ax.set_facecolor('#1d1135')
+n, bins, patches = plt.hist(cloaked_o10_t5_b500_tl_utid.traj_length_km, color='#00467F', 
+                            #bins='doane'
+                            bins=range(min(cloaked_o10_t5_b500_tl_utid['traj_length_km'].astype('int')), max(cloaked_o10_t5_b500_tl_utid['traj_length_km'].astype('int')), binwidth)
+                            )
+#grid
+ax.xaxis.grid() # horizontal lines
+# ticks
+xticks = [(bins[idx+1] + value)/2 for idx, value in enumerate(bins[:-1])]
+xticks_labels = [ "{:.0f} to {:.0f}".format(value, bins[idx+1]) for idx, value in enumerate(bins[:-1])]
+plt.xticks(xticks, labels = xticks_labels, fontsize=13, rotation=90)
+ax.tick_params(axis='x', which='both',length=0)
+
+#plt.title('Histogram of trajectory length\n', loc = 'left', fontsize = 20, c='w')
+plt.xlabel('\nTrajectory length in km', fontsize=14)
+plt.ylabel('Number of trajecories', fontsize=14)
+
+plt.axvline(cloaked_o10_t5_b500_tl_utid['traj_length_km'].median(), color='k', linestyle='dashed', linewidth=1)
+min_ylim, max_ylim = plt.ylim()
+plt.text(cloaked_o10_t5_b500_tl_utid['traj_length_km'].median()*1.05, max_ylim*0.85, '{:.2f} km median trajectory length'.format(cloaked_o10_t5_b500_tl_utid['traj_length_km'].median()), fontsize = 16)
+
+plt.show()
 
 #%%
