@@ -6,7 +6,7 @@ import folium
 os.chdir('H:/DataProcessing/MovementAnonymisation/')
 
 #%%# load data
-stop_segments_clustered = pd.read_csv('Output_280723/A_1_8_03_top100_ftdf_150kmh_noisefiltered_rg_stops_clustered.csv')
+stop_segments_clustered = pd.read_csv('Output_291123/A_1_8_03_top100_ftdf_150kmh_noisefiltered_rg_stops_clustered.csv')
 
 # add datetime
 stop_segments_clustered['datetime_akl_tz_dt'] = pd.to_datetime(stop_segments_clustered['datetime_akl_tz']) 
@@ -44,21 +44,38 @@ c_p_count_nn = c_p_count.loc[c_p_count['noise']==False]
 c_p_count_nn.sort_values(by='n', ascending=False)
 
 #%% count clusters by user
-c_p_count_nn[['cluster', 'uid']] = c_p_count_nn['cluster_id'].str.split('_', expand=True)
+# add uid
+c_p_count_nn['uid'] = c_p_count_nn['cluster_id'].str.split('_').str[-1]
+
+#
 u_c_count_nn = c_p_count_nn.groupby(['uid'])['uid'].count().to_frame()
 u_c_count_nn.rename(columns={'uid': 'n'}, inplace=True)
 u_c_count_nn.reset_index(inplace=True)
 print('min number of clusters by user: ', u_c_count_nn.min())
 print('median number of clusters by user: ', u_c_count_nn.median())
 print('max number of clusters by user: ', u_c_count_nn.max())
+u_c_count_nn
 
 
+#%% get stop id
+#stop_segments = pd.read_csv('Output_291123/A_1_8_03_top100_ftdf_150kmh_noisefiltered_rg_stops.csv')
+#stop_segments.head()
+#%% only keep point_id and stop_id
+#pt_id = stop_segments[['point_id', 'stop_id']]
+#pt_id
 
+#%% add stop_id to df
+#stop_segments_clustered_gdf_2193_stid = stop_segments_clustered_gdf_2193.merge(pt_id, left_on='point_id', right_on='point_id',  how = 'outer')
+#print('df of same length', len(stop_segments_clustered_gdf_2193) == len(stop_segments_clustered_gdf_2193_stid))
+#print('not every point is a stop', stop_segments_clustered_gdf_2193_stid['stop_id'].isnull().values.any())
+#stop_segments_clustered_gdf_2193_stid.head()
+#%%
+#stop_segments_clustered_gdf_2193 = stop_segments_clustered_gdf_2193_stid.copy()
 #%% count different stop ids in clusters
 # manually for biggest cluster
 u_27d_00cluster = stop_segments_clustered_gdf_2193.loc[stop_segments_clustered_gdf_2193['cluster_id']=='0.0_43f3579bbbf5ebfcd7f76d14e7218a33724da27d']
-print('cluster id: ', u_27d_00cluster.cluster_id.unique())
-print('frequency: number of distinct stops in cluster', u_27d_00cluster.stop_id.nunique())
+print('cluster id: ', u_27d_00cluster.cluster_id.unique()[0])
+print('frequency: number of distinct stops in cluster', u_27d_00cluster.stop_id.nunique()) # AttributeError: 'GeoDataFrame' object has no attribute 'stop_id'
 print('number of staypoints in clutser: ', len(u_27d_00cluster))
 
 
@@ -68,7 +85,7 @@ print('number of staypoints in clutser: ', len(u_27d_00cluster))
 
 #%% map clustered stay points, stay points, and raw trajectory 
 # load raw trajectories 
-t_df = pd.read_csv('Output_280723/A_1_8_03_top100_ftdf_150kmh_noisefiltered_rg.csv')
+t_df = pd.read_csv('Output_291123/A_1_8_03_top100_ftdf_150kmh_noisefiltered_rg.csv')
 u_27d_t_df = t_df.loc[t_df['uid']=='43f3579bbbf5ebfcd7f76d14e7218a33724da27d'].copy()
 
 u_27d_t_df_gdf_4326 = gpd.GeoDataFrame(
@@ -83,7 +100,7 @@ print(u_27d_t_df_gdf_2193.geometry.head(1))
 
 
 # load stay points
-stop_segments = pd.read_csv('Output_280723/A_1_8_03_top100_ftdf_150kmh_noisefiltered_rg_stops.csv')
+stop_segments = pd.read_csv('Output_291123/A_1_8_03_top100_ftdf_150kmh_noisefiltered_rg_stops.csv')
 u_27d_stop_segments = stop_segments.loc[stop_segments['uid']=='43f3579bbbf5ebfcd7f76d14e7218a33724da27d'].copy()
 
 u_27d_stop_segments_gdf_4326 = gpd.GeoDataFrame(

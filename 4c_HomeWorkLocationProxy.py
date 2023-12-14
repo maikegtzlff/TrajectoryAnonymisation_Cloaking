@@ -6,7 +6,7 @@ import numpy as np
 os.chdir('H:/DataProcessing/MovementAnonymisation/')
 
 #%%# load data
-stop_segments_clustered_df = pd.read_csv('Output_280723/A_1_8_03_top100_ftdf_150kmh_noisefiltered_rg_stops_clustered.csv')
+stop_segments_clustered_df = pd.read_csv('Output_291123/A_1_8_03_top100_ftdf_150kmh_noisefiltered_rg_stops_clustered.csv')
 
 # add datetime
 stop_segments_clustered_df['datetime_akl_tz_dt'] = pd.to_datetime(stop_segments_clustered_df['datetime_akl_tz']) 
@@ -17,9 +17,20 @@ print(stop_segments_clustered_df.dtypes)
 
 stop_segments_clustered_df.head()
 
+#%%
+print(len(stop_segments_clustered_df))
+print(stop_segments_clustered_df.uid.nunique())
+print(stop_segments_clustered_df.tid.nunique())
+
+
 #%% remove noise
 stop_segments_clustered_df_nn = stop_segments_clustered_df.loc[stop_segments_clustered_df['cluster'] != -1].copy()
 stop_segments_clustered_df_nn.cluster.min()
+
+#%%
+print(len(stop_segments_clustered_df_nn))
+print(stop_segments_clustered_df_nn.uid.nunique())
+print(stop_segments_clustered_df_nn.tid.nunique())
 
 #%%
 # moving window of 28 days // data sample only covers one week
@@ -205,6 +216,9 @@ stop_segments_clustered_workhome_final = stop_segments_clustered_workhome.merge(
 print(len(stop_segments_clustered_workhome) - len(stop_segments_clustered_workhome_final), 'expected 0')
 stop_segments_clustered_workhome_final
 
-
+#%%
+print(len(stop_segments_clustered_workhome_final))
+print(stop_segments_clustered_workhome_final.uid.nunique())
+print(stop_segments_clustered_workhome_final.tid.nunique())
 #%% save as csv
-stop_segments_clustered_workhome_final.to_csv('Output_280723/A_1_8_03_top100_ftdf_150kmh_noisefiltered_rg_stops_clustered_workhome.csv', index=False)  
+stop_segments_clustered_workhome_final.to_csv('Output_291123/A_1_8_03_top100_ftdf_150kmh_noisefiltered_rg_stops_clustered_workhome.csv', index=False)  

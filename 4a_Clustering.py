@@ -7,9 +7,9 @@ from shapely.geometry import MultiPoint
 
 # set wd
 os.chdir('H:/DataProcessing/MovementAnonymisation/')
-#%%
-#%%# load data
-stop_segments = pd.read_csv('Output_280723/A_1_8_03_top100_ftdf_150kmh_noisefiltered_rg_stops.csv')
+
+#%%# load data - STOPS ONLY
+stop_segments = pd.read_csv('Output_291123/A_1_8_03_top100_ftdf_150kmh_noisefiltered_rg_stops.csv') # includes info on stops and trajectory length etc
 
 # add datetime
 stop_segments['datetime_akl_tz_dt'] = pd.to_datetime(stop_segments['datetime_akl_tz']) 
@@ -19,7 +19,10 @@ print('currently no timezone assigned? ', stop_segments['datetime_akl_tz_dt'].dt
 print(stop_segments.dtypes)
 stop_segments.head(1)
 
-
+#%%
+print(len(stop_segments))
+print(stop_segments.uid.nunique())
+print(stop_segments.tid.nunique())
 
 #%% function for clustering
 # based on 
@@ -60,7 +63,7 @@ def get_cluster(gdf, radius, min_points): # radius in km
 stop_segments.rename(columns={'lon':'lng'}, inplace=True)
 # create gdf of trajectory
 stop_segments_gdf_4326 = gpd.GeoDataFrame(
-    df, geometry=gpd.points_from_xy(df.lng, df.lat), crs='EPSG:4326'
+    stop_segments, geometry=gpd.points_from_xy(stop_segments.lng, stop_segments.lat), crs='EPSG:4326'
 )
 print(stop_segments_gdf_4326.crs)
 print(stop_segments_gdf_4326.geometry)
@@ -73,12 +76,21 @@ print(stop_segments_gdf_4326.columns)
 
 
 #%%
+#stops_clustered = pd.DataFrame(columns = ['datetime_akl_tz_dt', 'nzl', 'uid', 'unix_timestamp', 'geom',
+#       'datetime_gmt', 'datetime_gmt_tz', 'datetime_akl_tz', 'date', 'tid',
+#       'point_id', 'n', 'datetime', 'geom_staypoint',
+#       'radius_of_gyration_u_km', 'lng', 'lat', 'stop_id',
+#       'geom_stop_median_loc', 'stop_start', 'stop_end', 'stop_duration_s',
+#       'geometry']) # empty df
 stops_clustered = pd.DataFrame(columns = ['datetime_akl_tz_dt', 'nzl', 'uid', 'unix_timestamp', 'geom',
        'datetime_gmt', 'datetime_gmt_tz', 'datetime_akl_tz', 'date', 'tid',
-       'point_id', 'n', 'datetime', 'geom_staypoint',
-       'radius_of_gyration_u_km', 'lng', 'lat', 'stop_id',
-       'geom_stop_median_loc', 'stop_start', 'stop_end', 'stop_duration_s',
-       'geometry']) # empty df
+       'point_id', 'tpts_u_raw', 'datetime', 'geom_staypoint',
+       'radius_of_gyration_u_km', 'tpts_u', 'tpts_t', 't_si', 't_l_m',
+       'traj_sampling_s', 'traj_length_km', 'u_min_traj_sampling_s',
+       'u_min_traj_length_km', 'u_max_traj_sampling_s', 'u_max_traj_length_km',
+       'u_median_traj_sampling_s', 'u_median_traj_length_km', 'lng', 'lat',
+       'stop_id', 'geom_stop_median_loc', 'stop_start', 'stop_end',
+       'stop_duration_s', 'geometry']) # empty df
     
 
 # clustering by USER - based on stop points
@@ -111,7 +123,10 @@ print(clustered_stop_segments_gdf_2193.geometry)
 
 clustered_stop_segments_gdf_2193.head()
 
-
+#%%
+print(len(clustered_stop_segments_gdf_2193))
+print(clustered_stop_segments_gdf_2193.uid.nunique())
+print(clustered_stop_segments_gdf_2193.tid.nunique())
 
 #%% function to get cluster centroids
 def get_cluster_centroid(gdf):
@@ -157,7 +172,14 @@ def get_cluster_centroid(gdf):
 clustered_stop_segments_centroids_gdf_4326 = get_cluster_centroid(clustered_stop_segments_gdf_4326)
 clustered_stop_segments_centroids_gdf_4326.head()
 
+#%%
+print(len(clustered_stop_segments_centroids_gdf_4326))
+print(clustered_stop_segments_centroids_gdf_4326.uid.nunique())
+print(clustered_stop_segments_centroids_gdf_4326.tid.nunique())
+print(list(clustered_stop_segments_centroids_gdf_4326.columns))
+
+
 
 #%% save as csv
-clustered_stop_segments_centroids_gdf_4326.to_csv('Output_280723/A_1_8_03_top100_ftdf_150kmh_noisefiltered_rg_stops_clustered.csv', index=False)  
+clustered_stop_segments_centroids_gdf_4326.to_csv('Output_291123/A_1_8_03_top100_ftdf_150kmh_noisefiltered_rg_stops_clustered.csv', index=False)  
 
