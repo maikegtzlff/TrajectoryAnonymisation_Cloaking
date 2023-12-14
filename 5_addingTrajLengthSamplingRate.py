@@ -1,13 +1,17 @@
 #%%
 import pandas as pd
 import numpy as np
+
 import matplotlib.pyplot as plt
+from matplotlib import rcParams
+plt.style.use("ggplot")
+rcParams['figure.figsize'] = (12, 6)
 
 # set wd
 os.chdir('H:/DataProcessing/MovementAnonymisation/')
 
 #%%# load data
-t = pd.read_csv('Output_280723/A_1_8_03_top100_ftdf_150kmh_noisefiltered_ranked.csv')
+t = pd.read_csv('Output_291123/A_1_8_03_top100_ftdf_150kmh_noisefiltered_ranked.csv')
 
 # add datetime
 t['datetime_akl_tz_dt'] = pd.to_datetime(t['datetime_akl_tz']) 
@@ -18,12 +22,38 @@ print(t.dtypes)
 
 t.head()
 #%% get info on trajectory length and sampling rate
-t_l_sr = pd.read_csv('Output_280723/A_1_8_03_tid_length_samplingrate.csv')
-print(t_l_sr.tid.nunique() - len(t_l_sr), 'expected 0, tid are unique') 
-print(t.tid.nunique() - t_l_sr.tid.nunique(), 'expected 0, same number of unique tid')
-t_l_sr 
-
+#t_l_sr = pd.read_csv('Output_291123/A_1_8_03_tid_length_samplingrate.csv')
+#print(t_l_sr.tid.nunique() - len(t_l_sr), 'expected 0, tid are unique') 
+#print(t.tid.nunique() - t_l_sr.tid.nunique(), 'expected 0, same number of unique tid')
+#t_l_sr 
+# read info on trajectory length, sampling rate, radius of gyration
+# t_l_m, t_si, radius_of_gyration_u_km
+t_d = pd.read_csv('Output_291123/A_1_8_03_top100_ftdf_150kmh_noisefiltered_rg_npts_si_tl_d.csv')
+print(list(t_d.columns))
+t_d.head()
 #%%
+t_d_rg_si_tl = t_d[['point_id', 
+ 'radius_of_gyration_u_km',
+ 'tpts_u',
+ 'tpts_t',
+ 't_si',
+ 't_l_m',
+ 'traj_sampling_s',
+ 'traj_length_km',
+ 'u_min_traj_sampling_s',
+ 'u_min_traj_length_km',
+ 'u_max_traj_sampling_s',
+ 'u_max_traj_length_km',
+ 'u_median_traj_sampling_s',
+ 'u_median_traj_length_km']]
+t_d_rg_si_tl
+#%%
+t_l_sr = t.merge(t_d_rg_si_tl, on=['point_id', 'point_id'], how='outer')
+print(len(t_l_sr)==len(t_d_rg_si_tl))
+print(len(t_l_sr))
+print(len(t_d_rg_si_tl))
+
+
 #%% classify trajectory length
 print(round(t_l_sr.traj_length_km.min(), 3))
 print(round(t_l_sr.traj_length_km.median(), 2)) # 86, slides 73km
@@ -64,5 +94,7 @@ print(len(t) - len(t_desc), 'expected 0')
 t_desc
 
 #%% save to csv
-t_desc.to_csv('Output_280723/A_1_8_03_top100_ftdf_150kmh_noisefiltered_ranked_trajlength_samplingrate.csv', index=False)  
+t_desc.to_csv('Output_291123/A_1_8_03_top100_ftdf_150kmh_noisefiltered_ranked_trajlength_samplingrate.csv', index=False)  
 
+
+# %%
