@@ -5,7 +5,6 @@ import numpy as np
 import geopandas as gpd
 import shapely as shp
 import matplotlib.pyplot as plt
-import folium
 import datetime
 
 import movingpandas as mpd
@@ -24,7 +23,7 @@ mpd.show_versions()
 os.chdir('H:/DataProcessing/MovementAnonymisation/')
 
 #%%# load data
-df = pd.read_csv('Output_280723/A_1_8_03_top100_ftdf_150kmh_noisefiltered_rg.csv')
+df = pd.read_csv('Output_291123/A_1_8_03_top100_ftdf_150kmh_noisefiltered_d.csv')
 # add datetime
 df['datetime_akl_tz_dt'] = pd.to_datetime(df['datetime_akl_tz']) 
 print('currently no timezone assigned? ', df['datetime_akl_tz_dt'].dt.tz)
@@ -32,7 +31,11 @@ df['datetime_akl_tz_dt'] = df['datetime_akl_tz_dt'].dt.tz_convert('Pacific/Auckl
 print('currently no timezone assigned? ', df['datetime_akl_tz_dt'].dt.tz)
 print(df.dtypes)
 df.head(1)
+#%%
+print(df.uid.nunique())
+print(df.tid.nunique())
 
+print(len(df))
 
 #%%  trajectory in movingpandas
 traj_collection = mpd.TrajectoryCollection(df, 'tid', t='datetime_akl_tz_dt', x='lng', y='lat', crs='epsg:4326')
@@ -48,11 +51,11 @@ stay_diameter_m = 65 # Lucchini et al. (2021)
 detector = mpd.TrajectoryStopDetector(traj_collection)
 #%%
 stop_segments= detector.get_stop_segments(min_duration=timedelta(seconds=stay_lenght_s), max_diameter=stay_diameter_m)
-len(stop_segments) # trajectory collection with 9320 trajectories
+len(stop_segments) # trajectory collection with 9452 trajectories
 
 #%% stop point detection
 stop_points = detector.get_stop_points(min_duration=timedelta(seconds=stay_lenght_s), max_diameter=stay_diameter_m)
-stop_points # 9,320 stop points (gdf)
+stop_points # 9,452 stop points (gdf)
 #%% getting stop time 
 stop_time_ranges = detector.get_stop_time_ranges(min_duration=timedelta(seconds=stay_lenght_s), max_diameter=stay_diameter_m)
 print(type(stop_time_ranges)) # list
@@ -67,8 +70,6 @@ stop_time_ranges_df
 
 #%%
 #%% join stop points information to stay segments
-# stop_points - gdf
-# stop_segments - trajectory collection
 # trajectory collection to gdf
 stop_segments_gdf = stop_segments.to_point_gdf()
 # check crs
@@ -85,8 +86,8 @@ stop_segments_gdf.head()
 stop_points.head()
 
 #%%
-print('number of stops', len(stop_points)) # 9,320
-print('number of stay points', len(stop_segments_gdf)) # 232,127
+print('number of stops', len(stop_points)) # 9452
+print('number of stay points', len(stop_segments_gdf)) # 252206
 
 stop_points['start_time_str'] = stop_points['start_time'].astype(str) # to join
 stop_points.reset_index(inplace=True) # to keep stop_id after join
@@ -103,13 +104,18 @@ stop_segments_stops.drop(columns=['traj_id', 'start_time_str', 'datetime_akl_tz_
 stop_segments_stops.rename(columns={'geometry_x': 'geom_staypoint', 'geometry_y': 'geom_stop_median_loc', 'start_time': 'stop_start', 'end_time': 'stop_end', 'duration_s': 'stop_duration_s'}, inplace=True)
 stop_segments_stops.head()
 
+#%%
+print(len(stop_segments_stops))
+print(stop_segments_stops.uid.nunique())
+print(stop_segments_stops.tid.nunique())
+
 
 #%%
-stop_segments_stops.to_csv('Output_280723/A_1_8_03_top100_ftdf_150kmh_noisefiltered_rg_stops.csv', index=False)  
+stop_segments_stops.to_csv('Output_291123/A_1_8_03_top100_ftdf_150kmh_noisefiltered_rg_stops.csv', index=False)  
 #%%
 import pandas as pd
 os.chdir('H:/DataProcessing/MovementAnonymisation/')
-stop_segments_stops = pd.read_csv('Output_280723/A_1_8_03_top100_ftdf_150kmh_noisefiltered_rg_stops.csv')
+stop_segments_stops = pd.read_csv('Output_291123/A_1_8_03_top100_ftdf_150kmh_noisefiltered_rg_stops.csv')
 
 
 #%% fill NaN of stop id related columns 
@@ -118,6 +124,6 @@ stop_segments_stops.fillna(method='ffill', inplace=True)
 stop_segments_stops
 
 #%% save as csv
-stop_segments_stops.to_csv('Output_280723/A_1_8_03_top100_ftdf_150kmh_noisefiltered_rg_stops.csv', index=False)  
+stop_segments_stops.to_csv('Output_291123/A_1_8_03_top100_ftdf_150kmh_noisefiltered_rg_stops.csv', index=False)  
 
  
