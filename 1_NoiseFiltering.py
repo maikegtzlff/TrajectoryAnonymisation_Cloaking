@@ -4,10 +4,11 @@ import numpy as np
 import geopandas as gpd
 import shapely as shp
 import matplotlib.pyplot as plt
-import folium
 import datetime
 
-import movingpandas as mpd
+#import movingpandas as mpd
+#mpd.show_versions()
+
 import skmob
 
 from geopandas import GeoDataFrame, read_file
@@ -17,15 +18,14 @@ from datetime import datetime, timedelta
 import warnings
 warnings.filterwarnings('ignore')
 
-mpd.show_versions()
 
 # set wd
 os.chdir('H:/DataProcessing/MovementAnonymisation/')
 
 #%% read data
-df_tz_top100 = pd.read_csv('Output_280723/A_1_8_03_top100.csv')
+df_tz_top100 = pd.read_csv('Output_291123/A_1_8_03_top100.csv')
 df_tz_top100.head()
-#%%
+#%% add datetime
 df_tz_top100['datetime_akl_tz_dt'] = pd.to_datetime(df_tz_top100['datetime_akl_tz']) 
 print('currently no timezone assigned? ', df_tz_top100['datetime_akl_tz_dt'].dt.tz)
 df_tz_top100['datetime_akl_tz_dt'] = df_tz_top100['datetime_akl_tz_dt'].dt.tz_convert('Pacific/Auckland')
@@ -61,50 +61,12 @@ n_deleted_points = len(tdf_4326) - len(ftdf) # number of deleted points
 print('points deleted:', n_deleted_points) # 7,330 in epsg 2913 vs 145,736 in 4326 
 print('points after noise filtering (max speed = 150 km/h) sample:', len(ftdf)) # 773,251 in epsg 2913 vs 634,845 in epsg 4326
 print(ftdf.crs) # returns epsg 4326 even if input is in 2913
+
+#%%
+print(ftdf.uid.nunique())
+print(ftdf.tid.nunique())
+
+len(ftdf)
+
 #%% 
-ftdf.to_csv('Output_280723/A_1_8_03_top100_ftdf_150kmh_noisefiltered.csv', index=False)
-
-
-
-#%% DESCRIPTIVE STATISTICS
-#%% get data points per user
-print('Unique users in sample: ', ftdf.uid.nunique()) # 100 users after noise filtering points over 150kmh
-print('data points: ', len(ftdf)) # 634,845
-ftdf_count = ftdf.groupby(['uid'])['uid'].count().to_frame()
-
-print('min data points per user', ftdf_count.uid.min())
-print('median data points per user', ftdf_count.uid.median())
-print('max data points per user', ftdf_count.uid.max())
-
-t_descr_pts = pd.DataFrame(np.array(  
-                            [['min', ftdf_count.uid.min()], 
-                            ['max', ftdf_count.uid.max()],
-                            ['median', ftdf_count.uid.median()]]),
-                columns=['traj_stats', 'data_points_u'])
-t_descr_pts
-
-#%% get radius of gyration
-from skmob.measures.individual import radius_of_gyration # computes radius of gyration for each user in km
-rg_df = radius_of_gyration(ftdf)
-rg_df.head()
-#%% get min, max, median raidus of gyration
-t_descr_rg = pd.DataFrame(np.array(  
-                            [['min', round(rg_df.radius_of_gyration.min(), 1)], 
-                            ['max', round(rg_df.radius_of_gyration.max(), 1)],
-                            ['median', round(rg_df.radius_of_gyration.median(), 1)]]),
-                columns=['traj_stats', 'radius_of_gyration_km'])
-t_desc = t_descr_pts.merge(t_descr_rg)
-t_desc
-
-
-#%% add radius of gyration to df
-ftdf_rg = ftdf.merge(rg_df)
-ftdf_rg.rename(columns={'radius_of_gyration':'radius_of_gyration_u_km'}, errors='raise', inplace=True)
-print('difference in data points after merging', len(ftdf)-len(ftdf_rg), 'expected 0')
-ftdf_rg.head()
-
-#%% save to csv
-ftdf_rg.to_csv('Output_280723/A_1_8_03_top100_ftdf_150kmh_noisefiltered_rg.csv', index=False)
-t_desc.to_csv('Output_280723/A_1_8_03_descstats.csv', index=False)
-
-
+ftdf.to_csv('Output_291123/A_1_8_03_top100_ftdf_150kmh_noisefiltered.csv', index=False)
