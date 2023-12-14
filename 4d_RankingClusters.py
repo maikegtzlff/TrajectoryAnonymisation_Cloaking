@@ -5,7 +5,7 @@ import numpy as np
 os.chdir('H:/DataProcessing/MovementAnonymisation/')
 
 #%%# load data
-stop_segments_clustered_workhome_df = pd.read_csv('Output_280723/A_1_8_03_top100_ftdf_150kmh_noisefiltered_rg_stops_clustered_workhome.csv')
+stop_segments_clustered_workhome_df = pd.read_csv('Output_291123/A_1_8_03_top100_ftdf_150kmh_noisefiltered_rg_stops_clustered_workhome.csv')
 
 # add datetime
 stop_segments_clustered_workhome_df['datetime_akl_tz_dt'] = pd.to_datetime(stop_segments_clustered_workhome_df['datetime_akl_tz']) 
@@ -15,189 +15,188 @@ print('currently no timezone assigned? ', stop_segments_clustered_workhome_df['d
 print(stop_segments_clustered_workhome_df.dtypes)
 
 stop_segments_clustered_workhome_df.head()
-
-#%% ranking significant locations - find 5 significant locations
-# "Note that places are not points, but are represented as stop segments, i.e. sub-trajectories. 
-#  To identify significant places, we calculate the frequency of recurrence and the amount of time spent in a location for all the stop segments from phase 1 
-#  and use these two measures as a proxy for significance. 
-#  The most frequently visited place with the longest total duration of visits is considered to be home." (Siła-Nowicka et al., 2016)
-
-# (1) # ranking based on frequency (number) of visits - linked to stop id - all visits, not just weekday, - minimum stay length?
-# "we ciscretize the counts into four categories: 
-#  count = 0, 
-#  count = 1,
-#  2 <= count <=3, 
-#  and count >= 4." (Liao et al. 2007)
-
-# count number of unique stopid in cluster
-stop_segments_clustered_workhome_df['stop_id_duplicated'] = stop_segments_clustered_workhome_df['stop_id'].duplicated() # False for first occurence of stop id
-# only interested in "False"
-cluster_visits = stop_segments_clustered_workhome_df.loc[stop_segments_clustered_workhome_df['stop_id_duplicated'] == False]
-cluster_visits_count = cluster_visits.groupby(['cluster_id', 'stop_id_duplicated'])['nzl'].count().to_frame().reset_index()
-cluster_visits_count.rename(columns={'nzl': 'n_weekly_visits'}, inplace=True) # WEEKLY BECAUSE DATA SAMPLE IS FOR ONE WEEK ONLY
-cluster_visits_count
-
-
-# add user id column
-cluster_visits_count[['cluster', 'uid']] = cluster_visits_count['cluster_id'].str.split('_', n=-1, expand=True)
-# sort by user and weekly visits to cluster
-cluster_visits_count_sd = cluster_visits_count.sort_values(['uid', 'n_weekly_visits'], ascending=[True, False])
-
-# add info on home/ work location to cluster
-# split df in home and work
-home_proxy_final = stop_segments_clustered_workhome_df.loc[stop_segments_clustered_workhome_df['final_proxy_home_work'] == 'home']
-print(home_proxy_final['final_proxy_home_work'].unique())
-work_proxy_final = stop_segments_clustered_workhome_df.loc[stop_segments_clustered_workhome_df['final_proxy_home_work'] == 'work']
-print(work_proxy_final['final_proxy_home_work'].unique())
-
-# create list for home and work
-home_proxy_final_l = home_proxy_final['cluster_id'].values.tolist()
-work_proxy_final_l = work_proxy_final['cluster_id'].values.tolist()
-
-# assign cluster in final df to home or work
-cluster_visits_count_sd['home_work'] = np.where(cluster_visits_count_sd['cluster_id'].isin(home_proxy_final_l),
-    'home',
-    np.where(cluster_visits_count_sd['cluster_id'].isin(work_proxy_final_l),
-    'work',
-    np.nan))
-cluster_visits_count_sd
-
-#%% only keep top 5 clusters per user
-sigloc_t5_f = cluster_visits_count_sd.groupby('uid').head(5).copy()
-sigloc_t5_f.drop(columns=['stop_id_duplicated'], inplace=True)
-
-#%% rank top 5 clusters per user - rank from 1 to 5
-sigloc_t5_f['rank_frequency'] = sigloc_t5_f.groupby('uid', as_index=False).cumcount()
-print(len(sigloc_t5_f))
-sigloc_t5_f['rank_frequency'] = sigloc_t5_f['rank_frequency'] + 1 # start ranking from 1
-sigloc_t5_f 
-
-
-
-#%% (2) amount of time spent in a location - ranking based on time spent at location - total time spent in data sample
-# time spent at location - linked to stop id, aggregated to cluster in c_sum_stop_duration_s
-# only count once per cluster, only keep first occurence of cluster
-sigloc_t = stop_segments_clustered_workhome_df.drop_duplicates(subset=['cluster_id'])
-sigloc_t
-
-
-
-#%% groubby uid , cluster_id, c_sum_stop_duration_s
-#sigloc_t5_t = sigloc_t.groupby(['uid', 'cluster_id'])['c_sum_stop_duration_s'].nlargest(5).to_frame().reset_index()
-# nlargest NOT WORKING?
-sigloc_t_sum = sigloc_t.groupby(['uid', 'cluster_id'])['c_sum_stop_duration_s'].sum().to_frame().reset_index()
-
-# sort by user and weekly time spent at cluster
-cluster_time = sigloc_t_sum.sort_values(['uid', 'c_sum_stop_duration_s'], ascending=[True, False])
-
-# only keep top 5 clusters per user
-sigloc_t5_t = cluster_time.groupby('uid').head(5).copy()
-sigloc_t5_t
-
-#%% rank top 5 clusters per user - rank from 1 to 5
-sigloc_t5_t['rank_time'] = sigloc_t5_t.groupby('uid', as_index=False).cumcount()
-print(len(sigloc_t5_t))
-sigloc_t5_t['rank_time'] = sigloc_t5_t['rank_time'] + 1 # start ranking from 1
-sigloc_t5_t 
-
-
-
-
-
-#%% (3) combine ranking
-print(stop_segments_clustered_workhome_df['cluster_id'].nunique()) #2051
-print(len(sigloc_t5_t)) # 484, as expected, top 5 clusters only
-print(len(sigloc_t5_f)) # 484, as expected, top 5 clusters
-print(sigloc_t5_t['rank_time'].unique()) # expected ranks up to 5
-print(sigloc_t5_f['rank_frequency'].unique()) # [1 2 3 4 5]
-# same number of clusters as top 5 locations, but are they the same clusters?
-cid_sigloc_t5_t = sigloc_t5_t.copy()
-l_cid_sigloc_t5_f = sigloc_t5_f['cluster_id'].values.tolist()
-
-cid_sigloc_t5_t['cid'] = np.where(cid_sigloc_t5_t['cluster_id'].isin(l_cid_sigloc_t5_f),
-    'same',
-    'different')
-
-cid_sigloc_t5_t.groupby(by=['cid']).count() # 134 clusters are different
-
 #%%
-# join significant locations ranked by time and frequency
-sigloc = sigloc_t5_t.merge(sigloc_t5_f,  how='outer', on=['cluster_id', 'uid'])
-print(len(sigloc)) # 618 
-print(len(sigloc) - len(sigloc_t5_t)) # 134 significant locations are different based on ranking method
-sigloc
-
-#%% combine ranking, weight 50/50
-sigloc[['rank_time', 'rank_frequency']] = sigloc[['rank_time', 'rank_frequency']].fillna(0) # setting nan to 0 for ranking
-# ranking value = 0.5 * number of visits to cluster + 0.5 * time spent at cluster 
-sigloc['rank_5050'] = 0.5*sigloc['rank_time'] + 0.5*sigloc['rank_frequency']
-print(sigloc.rank_5050.unique())
-print(sigloc.rank_5050.nunique())
-
-sigloc['rank_5050_round_down'] = sigloc['rank_5050'].apply(np.floor)
-print(sigloc['rank_5050_round_down'].unique())
-
-sigloc
-
-
-
-#%% get min, max, and median significant places per user
-print('ranked by number of visits')
-sigloc_u_t = sigloc_t5_t.groupby(['uid'])['cluster_id'].count().to_frame().reset_index()
-print(sigloc_u_t.cluster_id.min()) 
-print(sigloc_u_t.cluster_id.median())
-print(sigloc_u_t.cluster_id.max())
-
-print('ranked by time spent at location')
-sigloc_u_f = sigloc_t5_f.groupby(['uid'])['cluster_id'].count().to_frame().reset_index()
-print(sigloc_u_f.cluster_id.min()) 
-print(sigloc_u_f.cluster_id.median())
-print(sigloc_u_f.cluster_id.max())
-
-print('combined ranking')
-sigloc_u = sigloc.groupby(['uid'])['cluster_id'].count().to_frame().reset_index()
-print(sigloc_u.cluster_id.min()) 
-print(sigloc_u.cluster_id.median())
-print(sigloc_u.cluster_id.max()) # 9, because significant locations ranked by time are not all the same as ranked by frequency of visits 
-sigloc_u
-
-#%% min, max, median visits to any cluster
-sigloc_nnan = sigloc.dropna()
-sigloc_nnan_int = sigloc_nnan.astype({'n_weekly_visits':'int'})
-
-print(sigloc_nnan_int['n_weekly_visits'].min())
-print(sigloc_nnan_int.n_weekly_visits.median())
-print(sigloc_nnan_int.n_weekly_visits.max())
-
-#%% min, max, median time spent at any cluster
-print(sigloc.c_sum_stop_duration_s.min()/60) # in minutes
-print(sigloc.c_sum_stop_duration_s.median()/60/60) # in hours
-print(sigloc.c_sum_stop_duration_s.max()/60/60) # in hours
-
-
-#%% join sig info to clutser df
-# clean df
-sigloc.drop(columns=['uid', 'c_sum_stop_duration_s', 'n_weekly_visits', 'cluster', 'home_work'], inplace=True)
-
-# merge
 print(len(stop_segments_clustered_workhome_df))
-print(len(sigloc))
-sigloc_stop_segments = stop_segments_clustered_workhome_df.merge(sigloc, how='left', on='cluster_id')
-print(len(sigloc_stop_segments))
-print(len(stop_segments_clustered_workhome_df) - len(sigloc_stop_segments), 'expected 0') 
-sigloc_stop_segments
-#%% save as csv
-sigloc_stop_segments.to_csv('Output_280723/A_1_8_03_top100_ftdf_150kmh_noisefiltered_rg_stops_clustered_workhome_ranked.csv', index=False)  
+print(stop_segments_clustered_workhome_df.uid.nunique())
+print(stop_segments_clustered_workhome_df.tid.nunique())
 
-#%% add info on stop segments to full df
-# load data - full trajectories
-t_df = pd.read_csv('Output_280723/A_1_8_03_top100_ftdf_150kmh_noisefiltered_rg.csv')
+#%% total time spent at cluster and number of weekly visits to cluster
+print(stop_segments_clustered_workhome_df.c_sum_stop_duration_s.min()) # 180 s
+print(stop_segments_clustered_workhome_df.n_weekly_visits.min()) # 1
+
+#%% recalculate time spent at cluster and number of weekly visits
+# number of weekly visits
+freq_c = stop_segments_clustered_workhome_df.groupby(['cluster_id'])['stop_id'].nunique().reset_index()
+freq_c
+
+#%% compare frequency of visits to clusters to previous calculation 
+n_w = stop_segments_clustered_workhome_df[['cluster_id', 'n_weekly_visits']].copy()
+comp = n_w.merge(freq_c) # difference in number of visits to cluster 
+comp_c = comp.drop_duplicates(subset='cluster_id')
+comp_c['comp']=comp_c['n_weekly_visits'] == comp_c['stop_id']
+comp_c.groupby(['comp']).count() # 611 (out of 2051) clusters do not have the same count of visits
+
+#%% recalucalte time spent at cluster
+stop_segments_clustered_workhome_df[['point_id', 'stop_id', 'stop_duration_s']] # stop_duration_s is the same per stop_id
+# only one representative stop_id per cluster to calculate sum of time spent at cluster needed, hence drop duplicae stop_ids
+stop_duration = stop_segments_clustered_workhome_df.drop_duplicates(subset='stop_id')
+stop_duration_c = stop_duration.groupby(['cluster_id'])['stop_duration_s'].sum().reset_index()
+stop_duration_c
+#%% compare stop duration to previously calculated stop duration
+c_sum_stop_duration_s = stop_segments_clustered_workhome_df[['cluster_id', 'c_sum_stop_duration_s']].copy()
+c_sum_stop_duration_s.drop_duplicates(subset='cluster_id', inplace=True)
+tsum_c = c_sum_stop_duration_s.merge(stop_duration_c)
+tsum_c['comp']= tsum_c['c_sum_stop_duration_s'] == tsum_c['stop_duration_s']
+tsum_c.groupby(['comp']).count()
+
+
+#%% add new calculations to df
+# time spent at cluster: stop_duration_c
+# frequency of stops at cluster: freq_c
+print(len(stop_duration_c)== len(freq_c)) # same number of clusters
+ranking_i = stop_duration_c.merge(freq_c)
+print(len(stop_duration_c)== len(freq_c) == len(ranking_i)) # no clusters lost
+# rename columns for clarity
+ranking_i.rename(columns={'stop_duration_s':'time_cluster', 'stop_id':'freq_stops_cluster'}, errors='raise', inplace=True)
+
+# add info on clusters to df
+clustered_stops = stop_segments_clustered_workhome_df.merge(ranking_i, on='cluster_id')
+print(len(stop_segments_clustered_workhome_df) == len(clustered_stops)) # no points lost
+clustered_stops
+
+
+
+
+
+
+#%% ranking per user and cluster, not overall df
+# ranking based on total time spnet at cluster and weekly visit to cluster, hence drop dublicate cluster ids as they represent individual stops
+clustered_stops_unique = clustered_stops.drop_duplicates(subset='cluster_id')
+print(clustered_stops_unique.cluster_id.nunique())
+print(len(clustered_stops_unique) == clustered_stops_unique.cluster_id.nunique())
+
+r_list = []
+for i in clustered_stops_unique.uid.unique():
+    print(i)
+    # subset data, only look at one user
+    df = clustered_stops_unique.loc[clustered_stops_unique['uid'] == i]
+    # rank
+    # "Note that places are not points, but are represented as stop segments, i.e. sub-trajectories. 
+    #  To identify significant places, we calculate the frequency of recurrence and the amount of time spent in a location for all the stop segments from phase 1 
+    #  and use these two measures as a proxy for significance." (Siła-Nowicka et al., 2016)
+
+    # clusters with the same characteristics (i.e., same samount of time spent at location, and same number of visits to location) are assigned the same significance rank
+    df['sig_rank'] = (df['time_cluster']* 0.5 + df['freq_stops_cluster'] * 0.5).rank(ascending=False).astype('int64')
+
+    # append to list
+    r_list.append(df)
+df_ranked = pd.concat(r_list)
+df_ranked
+
+
+
+
+
+#%% look at ranking - ranking by user
+df_ranked_tr = df_ranked.copy()
+df_ranked_tr['ranking_criteria']= df_ranked_tr['time_cluster']* 0.5 + df_ranked_tr['freq_stops_cluster'] * 0.5 
+
+# sort by uid and weighted average
+df_ranked_tr.sort_values(['uid', 'ranking_criteria'], ascending=[False, False]) # ranking is correct
+
+#%% number of clusters by user - at least 5 significant locations?
+df_ranked_nclusters = df_ranked.groupby('uid')['sig_rank'].max().to_frame().reset_index().sort_values(by='sig_rank') 
+df_ranked_nclusters.rename(columns={'sig_rank': 'num_of_clusters_by_uid'}, inplace=True)
+print(df_ranked_nclusters.num_of_clusters_by_uid.min()) # 1
+print(df_ranked_nclusters.num_of_clusters_by_uid.median()) # 17
+print(df_ranked_nclusters.num_of_clusters_by_uid.max()) # 89
+df_ranked_nclusters
+#%% how many users have less than 5 clusters aka significant locations
+len(df_ranked_nclusters.loc[df_ranked_nclusters['num_of_clusters_by_uid'] <5]) # 5 out of 100 users have less than 5 significant locations
+
+
 #%%
-print(sigloc_stop_segments.point_id.nunique() - len(sigloc_stop_segments), 'expected 0, each point is unique')
-print(len(t_df))
+# add note that sig level has been assigned multiple times
+df_ranked_n = df_ranked.groupby(['uid', 'sig_rank'])['cluster_id'].count().to_frame().reset_index().sort_values(by='cluster_id', ascending=False) # multiple clusters assigned the same rank...
+df_ranked_n.rename(columns={'cluster_id': 'num_of_clusters_assigned_rank'}, inplace=True) 
+
+df_ranked_n['uid_rank']= df_ranked_n['uid'].astype(str) + '_' + df_ranked_n['sig_rank'].astype(str)
+df_ranked['uid_rank']= df_ranked['uid'].astype(str) + '_' + df_ranked['sig_rank'].astype(str)
+
+# join info on multiple rank assignment to clusters
+c_rc = df_ranked.merge(df_ranked_n, on=['uid_rank', 'uid', 'sig_rank'], how='outer')
+print(len(c_rc)==len(df_ranked))
+print(c_rc.num_of_clusters_assigned_rank.unique()) # up to 4 clusters have been assigned the same significane level
+c_rc
+
 #%%
-t_sigloc = t_df.merge(sigloc_stop_segments, how='left', on='point_id')
-print(len(t_df))
-print(len(t_sigloc))
-print(len(t_df) - len(t_sigloc), 'expected 0')
-t_sigloc
+clusters = c_rc.merge(df_ranked_nclusters)
+clusters['sigloc5'] = clusters.sig_rank <= 5
+clusters['sigloc10'] = clusters.sig_rank <= 10
+clusters
+
+#%% add all data points to cluster info
+# add all clustered points based on cluster id
+#stops_ranked = clusters.merge(stop_segments_clustered_workhome_df)
+stops_ranked = stop_segments_clustered_workhome_df.merge(clusters, how='outer')
+
+print(len(stop_segments_clustered_workhome_df)==len(stops_ranked))
+# fill NaN for cluster_ids
+stops_ranked['time_cluster'].fillna(method='ffill', inplace=True)
+stops_ranked['freq_stops_cluster'].fillna(method='ffill', inplace=True)
+stops_ranked['sig_rank'].fillna(method='ffill', inplace=True)
+stops_ranked['uid_rank'].fillna(method='ffill', inplace=True)
+stops_ranked['num_of_clusters_assigned_rank'].fillna(method='ffill', inplace=True)
+stops_ranked['num_of_clusters_by_uid'].fillna(method='ffill', inplace=True)
+stops_ranked['sigloc5'].fillna(method='ffill', inplace=True)
+stops_ranked['sigloc10'].fillna(method='ffill', inplace=True)
+
+stops_ranked
+
+
+#%% save output to csv
+stops_ranked.to_csv('Output_141223/A_1_8_03_top100_stops_ranked.csv', index=False)  
+
+
+
+
+
+
+#%% add all trajectory points, i.e not stops
+# load data
+df = pd.read_csv('Output_291123/A_1_8_03_top100_ftdf_150kmh_noisefiltered_d.csv')
+# add datetime
+df['datetime_akl_tz_dt'] = pd.to_datetime(df['datetime_akl_tz']) 
+print('currently no timezone assigned? ', df['datetime_akl_tz_dt'].dt.tz)
+df['datetime_akl_tz_dt'] = df['datetime_akl_tz_dt'].dt.tz_convert('Pacific/Auckland')
+print('currently no timezone assigned? ', df['datetime_akl_tz_dt'].dt.tz)
+print(df.dtypes)
+df.head(1)
+#%% add all trajectory points, i.e. stops that are not stops
+# df_ranked = df.merge(stops_ranked, on='point_id', how='outer')
+print(len(df))
+# remove ranked stop points (i.e. keep noisy stop points which have not been ranked)
+ranked_stops_list = list(stops_ranked.point_id)
+# oppositie of isin
+df_nrstops = df[~df['point_id'].isin(ranked_stops_list)]
+print(len(df_nrstops))
+
+# add ranked and clustered stop points
+df_rankedstops = pd.concat([df_nrstops, stops_ranked])
+# make sure no data is missing
+print(len(df_rankedstops))
+print(len(df_rankedstops)==len(df))
+df_rankedstops
+
+#%% add ranked info to all trajectory points
+tm = df.merge(stops_ranked, on='point_id', how='outer')
+#%%
+print(len(df) == len(tm))
+#%%
+tm[['uid_x', 'uid_y', 'point_id', 'stop_id','cluster','sig_rank']]
+#%% remove NaN columns introduced by merge
+tm_clean = tm[tm.columns[~tm.columns.str.endswith('_y')]]
+
+#%% save to csv
+tm_clean.to_csv('Output_141223/A_1_8_03_top100_trajectories_ranked.csv', index=False)  
+
