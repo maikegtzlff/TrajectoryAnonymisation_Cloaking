@@ -9,7 +9,9 @@ import pandas as pd
 
 #%%
 os.chdir('H:/DataProcessing/MovementAnonymisation/')
-t = pd.read_csv('Output_280723/A_1_8_03_top100_ftdf_150kmh_noisefiltered_rg.csv')
+#t = pd.read_csv('Output_280723/A_1_8_03_top100_ftdf_150kmh_noisefiltered_rg.csv')
+t = pd.read_csv('Output_280723/A_1_8_03_top100_ftdf_150kmh_noisefiltered_ranked_trajlength_samplingrate.csv')
+
 t_copy = t.copy()
 # add datetime
 t['datetime'] = pd.to_datetime(t['datetime_akl_tz']) 
@@ -185,7 +187,7 @@ print(rog[0].nunique())
 rog
 
 #%% compare rog
-#rog.reset_index(inplace=True)
+rog.reset_index(inplace=True)
 rg = t_copy.merge(rog, left_on='uid', right_on= 'index', how='left')
 rg.rename(columns={0:'rog_u_m_timebin'}, inplace=True)
 rg['rog_u_km_timebin'] = rg['rog_u_m_timebin']/1000
@@ -260,11 +262,20 @@ ran_ent = random_entropy(df_sel_dbscan_time_dbscan)
 random_pred = random_predictability(df_sel_dbscan_time_dbscan)
 print(ran_ent.to_frame()[0].unique())
 ran_ent.to_frame()
+#%%
+ran_ent_csv = ran_ent.to_frame().reset_index()
+ran_ent_csv.rename(columns={'index':'uid', 0:'ran_ent'}, inplace=True)
+ran_ent_csv.round(2).to_csv('OutputHumobi/A_1_8_03_top100_ftdf_150kmh_noisefiltered_rg_ranent_.csv', index=False)
 
 #%% uncorrelated entropy and predictability
 unc_ent = unc_entropy(df_sel_dbscan_time_dbscan)
 unc_pred = unc_predictability(df_sel_dbscan_time_dbscan)
 unc_ent
+#%%
+unc_ent_csv = unc_ent.to_frame().reset_index()
+unc_ent_csv.rename(columns={'index':'uid', 'temp':'unc_ent'}, inplace=True)
+unc_ent_csv.round(2).to_csv('OutputHumobi/A_1_8_03_top100_ftdf_150kmh_noisefiltered_rg_uncent_.csv', index=False)
+
 
 #%% real entropy and predicatbility
 # CudaSupprtError
