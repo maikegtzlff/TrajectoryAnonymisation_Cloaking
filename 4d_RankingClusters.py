@@ -173,29 +173,13 @@ print('currently no timezone assigned? ', df['datetime_akl_tz_dt'].dt.tz)
 print(df.dtypes)
 df.head(1)
 #%% add all trajectory points, i.e. stops that are not stops
-# df_ranked = df.merge(stops_ranked, on='point_id', how='outer')
-print(len(df))
-# remove ranked stop points (i.e. keep noisy stop points which have not been ranked)
-ranked_stops_list = list(stops_ranked.point_id)
-# oppositie of isin
-df_nrstops = df[~df['point_id'].isin(ranked_stops_list)]
-print(len(df_nrstops))
-
-# add ranked and clustered stop points
-df_rankedstops = pd.concat([df_nrstops, stops_ranked])
-# make sure no data is missing
-print(len(df_rankedstops))
-print(len(df_rankedstops)==len(df))
-df_rankedstops
-
-#%% add ranked info to all trajectory points
+# add ranked info to all trajectory points
 tm = df.merge(stops_ranked, on='point_id', how='outer')
-#%%
 print(len(df) == len(tm))
-#%%
-tm[['uid_x', 'uid_y', 'point_id', 'stop_id','cluster','sig_rank']]
-#%% remove NaN columns introduced by merge
+# remove NaN columns introduced by merge
 tm_clean = tm[tm.columns[~tm.columns.str.endswith('_y')]]
+# remove _x suffix
+tm_clean.columns = tm_clean.columns.str.rstrip('_x')
 
 #%% save to csv
 tm_clean.to_csv('Output_141223/A_1_8_03_top100_trajectories_ranked.csv', index=False)  
