@@ -6,11 +6,11 @@ import pandas as pd
 import geopandas as gpd
 
 # set wd
-os.chdir('H:/DataProcessing/MovementAnonymisation/Output_041223/trajectories')
+os.chdir('H:/DataProcessing/MovementAnonymisation/')
 #os.chdir('/Users/maikegatzlaff/Desktop/trajectories')
 #%%
 #%%# load data
-cloaked_t2_b200 = pd.read_csv('Output_Cloaking/A_1_8_03_top100_ftdf_150kmh_nf_d_sigloc_cloaked_t2_b200.csv')
+cloaked_t2_b200 = pd.read_csv('Output_141223/A_1_8_03_top100_ftdf_150kmh_nf_d_sigloc_cloaked_t2_b100.csv')
 print(cloaked_t2_b200.cluster.unique())
 
 print(len(cloaked_t2_b200))
@@ -33,33 +33,28 @@ print(cloaked_t2_b200_s.cluster.unique())
 cloaked_t2_b200_s.head()
 
 #%% reduce columns
-cloaked_stops = cloaked_t2_b200_s[['uid', 'point_id', 'stop_id','lat', 'lng', 'unix_timestamp', 'cluster', 'cluster_id','proxy_home_work_final', 'sig_rank']]
-cloaked_stops.rename(columns={'cluster':'cluster_1', 'cluster_id':'cluster_id_1'}, errors='raise', inplace=True) # rename 1st cluster lavel
-cloaked_stops['cloaking_method'] = 'top2_b200'
-print(len(cloaked_stops))
-print(cloaked_stops['proxy_home_work_final'].unique())
-print(cloaked_stops['sig_rank'].min())
-cloaked_stops
+cloaked_t2_b200_s.rename(columns={'cluster':'cluster_1', 'cluster_id':'cluster_id_1'}, errors='raise', inplace=True) # rename 1st cluster lavel
+cloaked_t2_b200_s['cloaking_method'] = 'top2_b200'
 
 # get_cluster function requires lat lng columns IN DEGREES (4326)
 # haversine requires co-ordinate pairs to be specified in radians, not degrees - https://towardsdatascience.com/lets-do-spatial-clustering-with-dbscan-c3dbfd9fc4d2
 # create gdf of trajectory
 cloaked_stops_4326 = gpd.GeoDataFrame(
-    cloaked_stops, geometry=gpd.points_from_xy(cloaked_stops.lng, cloaked_stops.lat), crs='EPSG:4326'
+    cloaked_t2_b200_s, geometry=gpd.points_from_xy(cloaked_t2_b200_s.lng, cloaked_t2_b200_s.lat), crs='EPSG:4326'
 )
 print(cloaked_stops_4326.crs)
 print(cloaked_stops_4326.geometry)
 cloaked_stops_4326.head()
 
 #%% plot stops after cloaking
-cloaked_stops_4326.explore(column='uid', tiles='CartoDB positron', legend=False)
+#cloaked_stops_4326.explore(column='uid', tiles='CartoDB positron', legend=False)
 
 #%% count number of points in remaining clusters and compare to number of points in cluster before cloaking
 # number of points in "remaining" clusters must be lower, because they are not detected as clusters anymore.
-
-
-
-
+print(cloaked_stops_4326.cluster_1.unique())
+cloaked_stops_4326_n = cloaked_stops_4326.groupby(['cluster_id_1'])['point_id'].count().reset_index()
+cloaked_stops_4326_n.rename(columns={'point_id':'n_points'}, errors='raise', inplace=True)
+cloaked_stops_4326_n.n_points.max() # only one point in original clusters left
 
 
 
@@ -107,9 +102,26 @@ def get_cluster(gdf, radius, min_points): # radius in km
 #%% columns for empty df
 print(cloaked_stops_4326.columns)
 #%%
-cloaked_stops_clustered = pd.DataFrame(columns = ['uid', 'point_id', 'stop_id', 'lat', 'lng', 'unix_timestamp',
-       'cluster_1', 'cluster_id_1', 'proxy_home_work_final', 'sig_rank',
-       'cloaking_method', 'geometry'])
+cloaked_stops_clustered = pd.DataFrame(columns = ['nzl', 'uid', 'lat', 'lng', 'unix_timestamp', 'geom', 'datetime_gmt',
+       'datetime_gmt_tz', 'datetime_akl_tz', 'date', 'tid', 'point_id',
+       'tpts_u_raw', 'datetime', 'geometry', 'radius_of_gyration_u_km',
+       'tpts_u', 'tpts_t', 't_si', 't_l_m', 'traj_sampling_s',
+       'traj_length_km', 'u_min_traj_sampling_s', 'u_min_traj_length_km',
+       'u_max_traj_sampling_s', 'u_max_traj_length_km',
+       'u_median_traj_sampling_s', 'u_median_traj_length_km',
+       'tid_sampling_rate_u60s', 'tid_sampling_rate_u10s',
+       'tid_sampling_rate_u30s', 'tid_sampling_rate_u5s',
+       'tid_traj_length_km_u105km', 'tid_traj_length_km_u50km',
+       'tid_traj_length_km_u25km', 'tid_traj_length_km_u10km',
+       'tid_traj_length_km_u5km', 'tid_traj_length_km_u1km',
+       'datetime_akl_tz_dt', 'geom_staypoint', 'stop_id',
+       'geom_stop_median_loc', 'stop_start', 'stop_end', 'stop_duration_s',
+       'cluster_1', 'cluster_id_1', 'centroid', 'centroid_lng', 'centroid_lat',
+       'hour', 'day', 'n_weekly_visits', 'pot_loc', 'c_sum_stop_duration_s',
+       'proxy_home_work', 'proxy_home_work_final', 'time_cluster',
+       'freq_stops_cluster', 'sig_rank', 'uid_rank',
+       'num_of_clusters_assigned_rank', 'num_of_clusters_by_uid', 'sigloc5',
+       'sigloc10', 'rank_5050', 'cloaking_method'])
 
 # clustering by USER - based on stop points
 for i in cloaked_stops_4326.uid.unique():
@@ -122,3 +134,4 @@ for i in cloaked_stops_4326.uid.unique():
 
 print(cloaked_stops_clustered.cluster.unique())
 cloaked_stops_clustered.head()
+#%%
