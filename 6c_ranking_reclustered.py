@@ -6,13 +6,15 @@ import pandas as pd
 import geopandas as gpd
 
 # set wd
-os.chdir('H:/DataProcessing/MovementAnonymisation/Output_041223/trajectories')
+os.chdir('H:/DataProcessing/MovementAnonymisation/')
 #os.chdir('/Users/maikegatzlaff/Desktop/trajectories')
 #%%
-#%%# load data
-clustered_stop_segments_centroids_gdf_4326 = pd.read_csv('Output_reclustering/A_1_8_03_top100_ftdf_150kmh_noisefiltered_rg_stops_reclustered.csv')
 
-# add datetime
+
+#%%# load data
+clustered_stop_segments_centroids_gdf_4326 = pd.read_csv('Output_141223/A_1_8_03_top100_ftdf_150kmh_nf_d_sigloc_cloaked_t2_b100_reclustered.csv')
+clustered_stop_segments_centroids_gdf_4326.cluster.unique() # not only noisy clusters
+#%% add datetime
 clustered_stop_segments_centroids_gdf_4326['datetime_akl_tz_dt'] = pd.to_datetime(clustered_stop_segments_centroids_gdf_4326['datetime_akl_tz']) 
 print('currently no timezone assigned? ', clustered_stop_segments_centroids_gdf_4326['datetime_akl_tz_dt'].dt.tz)
 clustered_stop_segments_centroids_gdf_4326['datetime_akl_tz_dt'] = clustered_stop_segments_centroids_gdf_4326['datetime_akl_tz_dt'].dt.tz_convert('Pacific/Auckland')
@@ -56,54 +58,103 @@ stop_segments_clustered_df_nn['day'] = stop_segments_clustered_df_nn['datetime_a
 # stop_id = 1 visit
 # interested in visits to cluster_ids on differnet days
 c_visits_daily = stop_segments_clustered_df_nn.groupby(['cluster_id','day'])['stop_id'].count().to_frame().reset_index() # clustered stay points by day
+
 # c_visits_daily # i.e. cluster_id 0.0_05001957978e7d64c4c542c191feb5e9d5365a13 has visits on 5 days, cluster 9.0_fbe906873514e9223ef147d6b827dd559c378aa7	 has visits on 1 day
 c_vistis_weekly = c_visits_daily.groupby(['cluster_id'])['day'].count().to_frame().reset_index()
 c_vistis_weekly.rename(columns={'day': 'n_weekly_visits'}, inplace=True) # WEEKLY BECAUSE DATA SAMPLE IS FOR ONE WEEK ONLY
+c_vistis_weekly['n_weekly_visits'] = c_vistis_weekly['n_weekly_visits'].astype(float)
 c_vistis_weekly.head()
+
 # add information on frequency of visits to df
 stop_segments_clustered_df_nn_freq = stop_segments_clustered_df_nn.merge(c_vistis_weekly, on='cluster_id')
 print('keep all data points', len(stop_segments_clustered_df_nn) - len(stop_segments_clustered_df_nn_freq), 'expected 0')
+stop_segments_clustered_df_nn_freq
+#%%
+print(stop_segments_clustered_df_nn_freq['n_weekly_visits_x'].equals(stop_segments_clustered_df_nn_freq['n_weekly_visits_y']))
+# number of visits to "cluster" changes after cloaking and re-clustering
+stop_segments_clustered_df_nn_freq.rename(columns={'n_weekly_visits_x': 'n_weekly_visits_1', 'n_weekly_visits_y': 'n_weekly_visits', 'time_cluster':'time_cluster_1', 'freq_stops_cluster':'freq_stops_cluster_1' }, inplace=True) 
+
+
+#%%
+#%% recalculate time spent at cluster and number of weekly visits
+# number of weekly visits
+freq_c = stop_segments_clustered_df_nn_freq.groupby(['cluster_id'])['stop_id'].nunique().reset_index()
+
+# recalucalte time spent at cluster
+# only one representative stop_id per cluster to calculate sum of time spent at cluster needed, hence drop duplicae stop_ids
+stop_duration = stop_segments_clustered_df_nn_freq.drop_duplicates(subset='stop_id')
+stop_duration_c = stop_duration.groupby(['cluster_id'])['stop_duration_s'].sum().reset_index()
+# add new calculations to df
+# time spent at cluster: stop_duration_c
+# frequency of stops at cluster: freq_c
+print(len(stop_duration_c)== len(freq_c)) # same number of clusters
+ranking_i = stop_duration_c.merge(freq_c)
+print(len(stop_duration_c)== len(freq_c) == len(ranking_i)) # no clusters lost
+# rename columns for clarity
+ranking_i.rename(columns={'stop_duration_s':'time_cluster', 'stop_id':'freq_stops_cluster'}, errors='raise', inplace=True)
+
+# add info on clusters to df
+reclustered_stops = stop_segments_clustered_df_nn_freq.merge(ranking_i, on='cluster_id')
+print(len(stop_segments_clustered_df_nn_freq) == len(reclustered_stops)) # no points lost
+reclustered_stops
+
+#%%
+print(reclustered_stops['time_cluster_1'].equals(reclustered_stops['time_cluster']))
+print(reclustered_stops['freq_stops_cluster_1'].equals(reclustered_stops['freq_stops_cluster']))
+
 
 #%%
 # weekdays are from 0-4, weekend is 5 & 6
-stop_segments_clustered_df_nn_freq['pot_loc'] = np.where(
+reclustered_stops.rename(columns={'pot_loc': 'pot_loc_1'}, inplace=True) 
+
+reclustered_stops['pot_loc'] = np.where(
                                         # conditions for potential work locations
                                         # must be a weekday
-                                        (stop_segments_clustered_df_nn_freq['day']<5) & # 5 & 6 = saturaday and sunday
+                                        (reclustered_stops['day']<5) & # 5 & 6 = saturaday and sunday
                                         # must be between 9 am and 5pm
-                                        (stop_segments_clustered_df_nn_freq['hour'] >= 9) & (stop_segments_clustered_df_nn_freq['hour'] <= 17) &
+                                        (reclustered_stops['hour'] >= 9) & (reclustered_stops['hour'] <= 17) &
                                         # any stop duration for work must be at least 30 minutes
-                                        (stop_segments_clustered_df_nn_freq['stop_duration_s'] >= 1800) &
+                                        (reclustered_stops['stop_duration_s'] >= 1800) &
                                         # must have at least 3 visits to location a week - data sample is only for one week
-                                        (stop_segments_clustered_df_nn_freq['n_weekly_visits'] >=3),
+                                        (reclustered_stops['n_weekly_visits'] >=3),
                                         # potential work location
                                         'work', 
                                         # conditions for home locations
                                         # must be between 8 pm and 4 am
-                                        np.where((stop_segments_clustered_df_nn_freq['hour'] >= 20) | (stop_segments_clustered_df_nn_freq['hour'] <= 4),
+                                        np.where((reclustered_stops['hour'] >= 20) | (reclustered_stops['hour'] <= 4),
                                         # potential home location
                                         'home',
                                         # otherwise not a potential home or work location
                                         'na'))
-stop_segments_clustered_df_nn_freq.head()     
+reclustered_stops.head()     
+#%%
+print(reclustered_stops['pot_loc_1'].equals(reclustered_stops['pot_loc']))
+reclustered_stops['pot_loc_dif'] = reclustered_stops['pot_loc_1'] == reclustered_stops['pot_loc']
+# look at changes in proxy locations
+proxy_dif = reclustered_stops[reclustered_stops['pot_loc_dif']==False] # proxies have changed for 38 stop points
+print(len(proxy_dif))
+print(proxy_dif['pot_loc_1'].unique())
+print(proxy_dif['pot_loc'].unique())
+proxy_dif[['pot_loc_1', 'pot_loc']] # from work to na
+
 
 #%% per user, find cluster most time spent at for potential work and home location
 #  aggregate the time spent at potential home/ work cluster 
 # keep only one stay point representing the stop_id per cluster (stop_id is linked to stop length)
-stop_segments_clustered_df_nn_freq_stopid = stop_segments_clustered_df_nn_freq.sort_values('stop_id').drop_duplicates(subset=['stop_id']) # keeps first occurance of stop_id
+reclustered_stops_stopid = reclustered_stops.sort_values('stop_id').drop_duplicates(subset=['stop_id']) # keeps first occurance of stop_id
 # get total time spent at cluster
-c_time = stop_segments_clustered_df_nn_freq_stopid.groupby('cluster_id')['stop_duration_s'].sum().to_frame().reset_index()
+c_time = reclustered_stops_stopid.groupby('cluster_id')['stop_duration_s'].sum().to_frame().reset_index()
 c_time.rename(columns={'stop_duration_s': 'c_sum_stop_duration_s'}, inplace=True)
 
 # add info on time spent at cluster to df
-stop_segments_clustered_df_nn_freq_tc = stop_segments_clustered_df_nn_freq.merge(c_time, on='cluster_id')
-print(len(stop_segments_clustered_df_nn_freq) == len(stop_segments_clustered_df_nn_freq_tc))
-stop_segments_clustered_df_nn_freq_tc
+reclustered_stops_tc = reclustered_stops.merge(c_time, on='cluster_id')
+print(len(reclustered_stops) == len(reclustered_stops_tc))
+reclustered_stops_tc
 
 
 
 #%% assign home location based on most time spent at location
-home_stops = stop_segments_clustered_df_nn_freq_tc.loc[stop_segments_clustered_df_nn_freq_tc['pot_loc']=='home']
+home_stops = reclustered_stops_tc.loc[reclustered_stops_tc['pot_loc']=='home']
 home_max_stay = home_stops.groupby('uid')['c_sum_stop_duration_s'].max().to_frame().reset_index()
 home_max_stay.rename(columns={'c_sum_stop_duration_s': 'home_max_stay'}, inplace=True)
 # add aggregated time to df
@@ -118,7 +169,7 @@ home_stops_max_stay
 
 
 #%% assign work location based on most time spent at location
-work_stops = stop_segments_clustered_df_nn_freq_tc.loc[stop_segments_clustered_df_nn_freq_tc['pot_loc']=='work']
+work_stops = reclustered_stops_tc.loc[reclustered_stops_tc['pot_loc']=='work']
 work_max_stay = work_stops.groupby('uid')['c_sum_stop_duration_s'].max().to_frame().reset_index()
 work_max_stay.rename(columns={'c_sum_stop_duration_s': 'work_max_stay'}, inplace=True)
 # add aggregated time to df
@@ -142,7 +193,7 @@ workhomeloc.drop(columns=['work_max_stay', 'work', 'home_max_stay', 'home'], inp
 workhomeloc
 
 #%%
-print(len(stop_segments_clustered_df_nn_freq_tc))
+print(len(reclustered_stops_tc))
 print('number of points work related', len(work_stops_max_stay))
 print('number of points home related', len(home_stops_max_stay))
 print(len(work_stops_max_stay) + len(home_stops_max_stay))
@@ -152,8 +203,8 @@ print(workhomeloc.point_id.nunique())
 #%% add home and work locations to df
 workhomeloc_id = workhomeloc[['point_id', 'proxy_home_work']].copy()
 
-stop_segments_clustered_workhome = stop_segments_clustered_df_nn_freq_tc.merge(workhomeloc_id, how='left', on='point_id')
-print(len(stop_segments_clustered_df_nn_freq_tc) - len(stop_segments_clustered_workhome), 'expected 0 ')
+stop_segments_clustered_workhome = reclustered_stops_tc.merge(workhomeloc_id, how='left', on='point_id')
+print(len(reclustered_stops_tc) - len(stop_segments_clustered_workhome), 'expected 0 ')
 
 stop_segments_clustered_workhome
 
@@ -416,7 +467,7 @@ print(sigloc_stop_segments.uid.nunique())
 print(sigloc_stop_segments.tid.nunique())
 
 #%% save as csv
-sigloc_stop_segments.to_csv('Output_reclustering/A_1_8_03_top100_ftdf_150kmh_noisefiltered_rg_stops_reclustered_workhome_ranked.csv', index=False)  
+#sigloc_stop_segments.to_csv('Output_reclustering/A_1_8_03_top100_ftdf_150kmh_noisefiltered_rg_stops_reclustered_workhome_ranked.csv', index=False)  
 
 
 
