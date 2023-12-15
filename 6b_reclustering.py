@@ -134,4 +134,10 @@ for i in cloaked_stops_4326.uid.unique():
 
 print(cloaked_stops_clustered.cluster.unique())
 cloaked_stops_clustered.head()
+
+#%% add cluster_id
+cloaked_stops_clustered['cluster_id']= cloaked_stops_clustered['cluster'].astype('str') + '_' + cloaked_stops_clustered['uid'].astype('str') 
+cloaked_stops_clustered
+
 #%%
+cloaked_stops_clustered.to_csv('Output_141223/A_1_8_03_top100_ftdf_150kmh_nf_d_sigloc_cloaked_t2_b100_reclustered.csv', index=False)  
