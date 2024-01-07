@@ -13,6 +13,7 @@ os.chdir('H:/DataProcessing/MovementAnonymisation/')
 
 #%%# load data
 clustered_stop_segments_centroids_gdf_4326 = pd.read_csv('Output_141223/A_1_8_03_top100_ftdf_150kmh_nf_d_sigloc_cloaked_t2_b100_reclustered.csv')
+#clustered_stop_segments_centroids_gdf_4326 = pd.read_csv('Output_040124/A_1_8_03_top100_ftdf_150kmh_noisefiltered_rg_stops_clustered.csv')
 clustered_stop_segments_centroids_gdf_4326.cluster.unique() # not only noisy clusters
 #%% add datetime
 clustered_stop_segments_centroids_gdf_4326['datetime_akl_tz_dt'] = pd.to_datetime(clustered_stop_segments_centroids_gdf_4326['datetime_akl_tz']) 
@@ -153,16 +154,28 @@ reclustered_stops_tc
 
 
 
+
+#%% sum_stop_duration_s is not the same in  both dataframes
+print(reclustered_stops_tc['c_sum_stop_duration_s_x'].equals(reclustered_stops_tc['c_sum_stop_duration_s_y']))
+reclustered_stops_tc.rename(columns={'c_sum_stop_duration_s_x': 'c_sum_stop_duration_s_raw', 'c_sum_stop_duration_s_y': 'c_sum_stop_duration_s_reclustered'}, inplace=True)
+
+
+
+
 #%% assign home location based on most time spent at location
 home_stops = reclustered_stops_tc.loc[reclustered_stops_tc['pot_loc']=='home']
-home_max_stay = home_stops.groupby('uid')['c_sum_stop_duration_s'].max().to_frame().reset_index()
-home_max_stay.rename(columns={'c_sum_stop_duration_s': 'home_max_stay'}, inplace=True)
+list(home_stops.columns)
+#%%
+home_max_stay = home_stops.groupby('uid')['c_sum_stop_duration_s_reclustered'].max().to_frame().reset_index()
+home_max_stay.head()
+#%%
+home_max_stay.rename(columns={'c_sum_stop_duration_s_reclustered': 'home_max_stay'}, inplace=True)
 # add aggregated time to df
 home_stops_max_stay = home_stops.merge(home_max_stay, on='uid')
 print(len(home_stops) - len(home_stops_max_stay), 'expected 0')
 
 # final home allocation
-home_stops_max_stay['home'] = np.where((home_stops_max_stay['c_sum_stop_duration_s'] == home_stops_max_stay['home_max_stay']), 'home', 'other')
+home_stops_max_stay['home'] = np.where((home_stops_max_stay['c_sum_stop_duration_s_reclustered'] == home_stops_max_stay['home_max_stay']), 'home', 'other')
 print(home_stops_max_stay.groupby('uid')['home'].count().min() > 0, 'expected True') # every user has a home assigned
 home_stops_max_stay
 
@@ -170,14 +183,14 @@ home_stops_max_stay
 
 #%% assign work location based on most time spent at location
 work_stops = reclustered_stops_tc.loc[reclustered_stops_tc['pot_loc']=='work']
-work_max_stay = work_stops.groupby('uid')['c_sum_stop_duration_s'].max().to_frame().reset_index()
-work_max_stay.rename(columns={'c_sum_stop_duration_s': 'work_max_stay'}, inplace=True)
+work_max_stay = work_stops.groupby('uid')['c_sum_stop_duration_s_reclustered'].max().to_frame().reset_index()
+work_max_stay.rename(columns={'c_sum_stop_duration_s_reclustered': 'work_max_stay'}, inplace=True)
 # add aggregated time to df
 work_stops_max_stay = work_stops.merge(work_max_stay, on='uid')
 print(len(work_stops) - len(work_stops_max_stay), 'expected 0')
 
 # final work allocation
-work_stops_max_stay['work'] = np.where((work_stops_max_stay['c_sum_stop_duration_s'] == work_stops_max_stay['work_max_stay']), 'work', 'other')
+work_stops_max_stay['work'] = np.where((work_stops_max_stay['c_sum_stop_duration_s_reclustered'] == work_stops_max_stay['work_max_stay']), 'work', 'other')
 print(work_stops_max_stay.groupby('uid')['work'].count().min() > 0, 'expected True') # every user has a work assigned
 work_stops_max_stay
 
@@ -214,12 +227,12 @@ stop_segments_clustered_workhome
 
 #%%
 # number of work and home locations assigned
-cluster_proxy = stop_segments_clustered_workhome.groupby(['cluster_id', 'proxy_home_work'])['nzl'].count().to_frame().reset_index()
+cluster_proxy = stop_segments_clustered_workhome.groupby(['cluster_id', 'proxy_home_work_y'])['nzl'].count().to_frame().reset_index()
 # some clusters have home and work assigned - i.e. cluster 0.0_05001957978e7d64c4c542c191feb5e9d5365a13: 2,023 stay points for home, 950 stay points for work
 # each cluster should only have one function, therefore count should be 1
-cluster_proxy_count = cluster_proxy.groupby('cluster_id')['proxy_home_work'].count().to_frame().reset_index()
+cluster_proxy_count = cluster_proxy.groupby('cluster_id')['proxy_home_work_y'].count().to_frame().reset_index()
 # look at clusters with more than one function assigned
-cluster_proxy_o1 = cluster_proxy_count.loc[cluster_proxy_count['proxy_home_work'] > 1].copy()
+cluster_proxy_o1 = cluster_proxy_count.loc[cluster_proxy_count['proxy_home_work_y'] > 1].copy()
 cluster_proxy_o1 # 89 clusters out of 547 have more than one function assigned
 
 # list of clusters that need final assignment of work vs home location
@@ -228,13 +241,13 @@ cluster_proxy_o1_l
 
 #%% look at cluster ids with two different proxies
 cluster_proxy_o1_df = stop_segments_clustered_workhome[stop_segments_clustered_workhome['cluster_id'].isin(cluster_proxy_o1_l)]
-cluster_proxy_o1_count = cluster_proxy_o1_df.groupby(['cluster_id', 'proxy_home_work'])['nzl'].count().to_frame().reset_index()
+cluster_proxy_o1_count = cluster_proxy_o1_df.groupby(['cluster_id', 'proxy_home_work_y'])['nzl'].count().to_frame().reset_index()
 
 print(cluster_proxy_o1_count.cluster_id.nunique())
-print(cluster_proxy_o1_count.proxy_home_work.unique())
+print(cluster_proxy_o1_count.proxy_home_work_y.unique())
 cluster_proxy_o1_count 
 #%%
-cluster_proxy_o1_df['proxy_home_work_nnan'] = cluster_proxy_o1_df['proxy_home_work'].copy()
+cluster_proxy_o1_df['proxy_home_work_nnan'] = cluster_proxy_o1_df['proxy_home_work_y'].copy()
 cluster_proxy_o1_df['proxy_home_work_nnan'] = cluster_proxy_o1_df['proxy_home_work_nnan'].fillna(-999)
 cluster_proxy_o1_count_nnan = cluster_proxy_o1_df.groupby(['cluster_id', 'proxy_home_work_nnan'])['stop_id'].count().to_frame().reset_index()
 
@@ -278,7 +291,7 @@ print(len(stop_segments_clustered_workhome_final))
 print(stop_segments_clustered_workhome_final.uid.nunique())
 print(stop_segments_clustered_workhome_final.tid.nunique())
 #%% save as csv
-stop_segments_clustered_workhome_final.to_csv('Output_reclustering/A_1_8_03_top100_ftdf_150kmh_noisefiltered_rg_stops_reclustered_workhome.csv', index=False)  
+stop_segments_clustered_workhome_final.to_csv('Output_040124/A_1_8_03_top100_ftdf_150kmh_noisefiltered_rg_stops_reclustered_workhome.csv', index=False)  
 
 
 
@@ -317,10 +330,10 @@ cluster_visits_count_sd = cluster_visits_count.sort_values(['uid', 'n_weekly_vis
 
 # add info on home/ work location to cluster
 # split df in home and work
-home_proxy_final = stop_segments_clustered_workhome_df.loc[stop_segments_clustered_workhome_df['proxy_home_work_final'] == 'home']
-print(home_proxy_final['proxy_home_work_final'].unique())
-work_proxy_final = stop_segments_clustered_workhome_df.loc[stop_segments_clustered_workhome_df['proxy_home_work_final'] == 'work']
-print(work_proxy_final['proxy_home_work_final'].unique())
+home_proxy_final = stop_segments_clustered_workhome_df.loc[stop_segments_clustered_workhome_df['proxy_home_work_final_y'] == 'home']
+print(home_proxy_final['proxy_home_work_final_y'].unique())
+work_proxy_final = stop_segments_clustered_workhome_df.loc[stop_segments_clustered_workhome_df['proxy_home_work_final_y'] == 'work']
+print(work_proxy_final['proxy_home_work_final_y'].unique())
 
 # create list for home and work
 home_proxy_final_l = home_proxy_final['cluster_id'].values.tolist()
@@ -357,10 +370,10 @@ sigloc_t
 #%% groubby uid , cluster_id, c_sum_stop_duration_s
 #sigloc_t5_t = sigloc_t.groupby(['uid', 'cluster_id'])['c_sum_stop_duration_s'].nlargest(5).to_frame().reset_index()
 # nlargest NOT WORKING?
-sigloc_t_sum = sigloc_t.groupby(['uid', 'cluster_id'])['c_sum_stop_duration_s'].sum().to_frame().reset_index()
+sigloc_t_sum = sigloc_t.groupby(['uid', 'cluster_id'])['c_sum_stop_duration_s_reclustered'].sum().to_frame().reset_index()
 
 # sort by user and weekly time spent at cluster
-cluster_time = sigloc_t_sum.sort_values(['uid', 'c_sum_stop_duration_s'], ascending=[True, False])
+cluster_time = sigloc_t_sum.sort_values(['uid', 'c_sum_stop_duration_s_reclustered'], ascending=[True, False])
 
 # only keep top 5 clusters per user
 sigloc_t5_t = cluster_time.groupby('uid').head(5).copy()
@@ -378,8 +391,8 @@ sigloc_t5_t
 
 #%% (3) combine ranking
 print(stop_segments_clustered_workhome_df['cluster_id'].nunique()) #2051
-print(len(sigloc_t5_t)) # 484, as expected, top 5 clusters only
-print(len(sigloc_t5_f)) # 484, as expected, top 5 clusters
+print(len(sigloc_t5_t)) 
+print(len(sigloc_t5_f)) 
 print(sigloc_t5_t['rank_time'].unique()) # expected ranks up to 5
 print(sigloc_t5_f['rank_frequency'].unique()) # [1 2 3 4 5]
 # same number of clusters as top 5 locations, but are they the same clusters?
@@ -390,13 +403,13 @@ cid_sigloc_t5_t['cid'] = np.where(cid_sigloc_t5_t['cluster_id'].isin(l_cid_siglo
     'same',
     'different')
 
-cid_sigloc_t5_t.groupby(by=['cid']).count() # 134 clusters are different
+cid_sigloc_t5_t.groupby(by=['cid']).count() # 171 clusters are different
 
 #%%
 # join significant locations ranked by time and frequency
 sigloc = sigloc_t5_t.merge(sigloc_t5_f,  how='outer', on=['cluster_id', 'uid'])
-print(len(sigloc)) # 618 
-print(len(sigloc) - len(sigloc_t5_t)) # 134 significant locations are different based on ranking method
+print(len(sigloc)) # 642 
+print(len(sigloc) - len(sigloc_t5_t)) # 171 significant locations are different based on ranking method
 sigloc
 
 #%% combine ranking, weight 50/50
@@ -442,9 +455,9 @@ print(sigloc_nnan_int.n_weekly_visits.median())
 print(sigloc_nnan_int.n_weekly_visits.max())
 
 #%% min, max, median time spent at any cluster
-print(sigloc.c_sum_stop_duration_s.min()/60) # in minutes
-print(sigloc.c_sum_stop_duration_s.median()/60/60) # in hours
-print(sigloc.c_sum_stop_duration_s.max()/60/60) # in hours
+print(sigloc.c_sum_stop_duration_s_reclustered.min()/60) # in minutes
+print(sigloc.c_sum_stop_duration_s_reclustered.median()/60/60) # in hours
+print(sigloc.c_sum_stop_duration_s_reclustered.max()/60/60) # in hours
 
 #%%
 print(len(sigloc))
@@ -452,7 +465,7 @@ print(sigloc.uid.nunique())
 
 #%% join sig info to clutser df
 # clean df
-sigloc.drop(columns=['uid', 'c_sum_stop_duration_s', 'n_weekly_visits', 'cluster', 'home_work'], inplace=True)
+sigloc.drop(columns=['uid', 'c_sum_stop_duration_s_reclustered', 'n_weekly_visits', 'cluster', 'home_work'], inplace=True)
 
 # merge
 print(len(stop_segments_clustered_workhome_df))
@@ -467,7 +480,7 @@ print(sigloc_stop_segments.uid.nunique())
 print(sigloc_stop_segments.tid.nunique())
 
 #%% save as csv
-#sigloc_stop_segments.to_csv('Output_reclustering/A_1_8_03_top100_ftdf_150kmh_noisefiltered_rg_stops_reclustered_workhome_ranked.csv', index=False)  
+sigloc_stop_segments.to_csv('Output_040124/A_1_8_03_top100_ftdf_150kmh_noisefiltered_rg_stops_reclustered_workhome_ranked.csv', index=False)  
 
 
 
@@ -483,18 +496,18 @@ sigloc_stop_segments.rank_5050_round_down.unique()
 sigloc_t = sigloc_stop_segments.drop_duplicates(subset=['cluster_id'])
 
 # only interested in home or work locations
-hw_t=sigloc_t.loc[(sigloc_t['proxy_home_work_final'] == 'home') | (sigloc_t['proxy_home_work_final'] == 'work' )].copy()
+hw_t=sigloc_t.loc[(sigloc_t['proxy_home_work_final_y'] == 'home') | (sigloc_t['proxy_home_work_final_y'] == 'work' )].copy()
 print( 'number of users without a home or work cluster: ', stop_segments_clustered_workhome_df.uid.nunique() - hw_t.uid.nunique())
-hw_t['c_sum_stop_duration_s_dailyavg'] = hw_t['c_sum_stop_duration_s']/7
-print('median average number of hours spent at home or work cluster daily:', hw_t['c_sum_stop_duration_s_dailyavg'].median()/60/60)
+hw_t['c_sum_stop_duration_s_dailyavg_r'] = hw_t['c_sum_stop_duration_s_reclustered']/7
+print('median average number of hours spent at home or work cluster daily:', hw_t['c_sum_stop_duration_s_dailyavg_r'].median()/60/60)
 # median daily time spent at cluster in hours
-print(hw_t.groupby('proxy_home_work_final')['c_sum_stop_duration_s_dailyavg'].median()/60/60)
-hw_t.groupby('proxy_home_work_final')['c_sum_stop_duration_s_dailyavg'].count()
+print(hw_t.groupby('proxy_home_work_final_y')['c_sum_stop_duration_s_dailyavg_r'].median()/60/60)
+hw_t.groupby('proxy_home_work_final_y')['c_sum_stop_duration_s_dailyavg_r'].count()
 
 #%%
 stopid = stop_segments_clustered_workhome_df.drop_duplicates(subset=['stop_id'])
 # only interested in home or work locations
-hw_stopid=stopid.loc[(stopid['proxy_home_work_final'] == 'home') | (stopid['proxy_home_work_final'] == 'work' )].copy()
+hw_stopid=stopid.loc[(stopid['proxy_home_work_final_y'] == 'home') | (stopid['proxy_home_work_final_y'] == 'work' )].copy()
 
 # all clusters (either home or work)
 clusterid_t_d = hw_stopid.groupby(['cluster_id', 'day'])['stop_duration_s'].sum().to_frame().reset_index()     
@@ -502,10 +515,10 @@ clusterid_t_d_m = clusterid_t_d.groupby(['cluster_id'])['stop_duration_s'].media
 print(clusterid_t_d_m.stop_duration_s.median()/60/60) # median of median dailt time spent at cluster                     
 
 # split by home and work
-clusterid_t_d_hw = hw_stopid.groupby(['cluster_id', 'proxy_home_work_final', 'day'])['stop_duration_s'].sum().to_frame().reset_index()     
-clusterid_t_d_m_hw = clusterid_t_d_hw.groupby(['cluster_id', 'proxy_home_work_final'])['stop_duration_s'].median().to_frame().reset_index()         
-clusterid_t_d_m_h = clusterid_t_d_m_hw.loc[(clusterid_t_d_m_hw['proxy_home_work_final'] == 'home')].copy()
-clusterid_t_d_m_w = clusterid_t_d_m_hw.loc[(clusterid_t_d_m_hw['proxy_home_work_final'] == 'work')].copy()
+clusterid_t_d_hw = hw_stopid.groupby(['cluster_id', 'proxy_home_work_final_y', 'day'])['stop_duration_s'].sum().to_frame().reset_index()     
+clusterid_t_d_m_hw = clusterid_t_d_hw.groupby(['cluster_id', 'proxy_home_work_final_y'])['stop_duration_s'].median().to_frame().reset_index()         
+clusterid_t_d_m_h = clusterid_t_d_m_hw.loc[(clusterid_t_d_m_hw['proxy_home_work_final_y'] == 'home')].copy()
+clusterid_t_d_m_w = clusterid_t_d_m_hw.loc[(clusterid_t_d_m_hw['proxy_home_work_final_y'] == 'work')].copy()
 
 print(clusterid_t_d_m_w.stop_duration_s.median()/60/60)# median of median daily time spent at cluster    
 print(clusterid_t_d_m_h.stop_duration_s.median()/60/60) # median of median daily time spent at cluster    
