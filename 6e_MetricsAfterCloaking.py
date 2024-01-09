@@ -30,6 +30,9 @@ cloaked_t2_b200 = pd.read_csv('Output_291123/Output_Cloaking/A_1_8_03_top100_ftd
 print(cloaked_t2_b200.tid.nunique()) # 646
 cloaked_t2_b200.head()
 
+#%%
+#A_1_8_03_top100_ftdf_150kmh_nf_d_sigloc_cloaked_t5_b200.csv
+#A_1_8_03_top100_ftdf_150kmh_nf_d_sigloc_cloaked_t5_b500.csv
 
 #%%  function to calculate information loss by user id/ trajectory id
 def get_informationloss(raw_df, cloaked_df, id, cloaking_method):
@@ -61,16 +64,13 @@ def get_informationloss(raw_df, cloaked_df, id, cloaking_method):
     
 #%%
 il_tid_c_t2_b200 = get_informationloss(t, cloaked_t2_b200, 'tid', 'cloaked_t2_b200')
-
-#%%
 il_uid_c_t2_b200 = get_informationloss(t, cloaked_t2_b200, 'uid', 'cloaked_t2_b200')
 
 
-#%%
 #%% basic scatter plot trajectory length vs change in trajectory length
 # independent variable on x axis
 # dependent variable on y axis
-def get_scatter(df, x, y, xlabel, ylabel, title, alpha=0.3):
+def get_scatter_inverty(df, x, y, xlabel, ylabel, title, alpha=0.3):
     plt.scatter(df[x], df[y], alpha=alpha)
     plt.xlabel(xlabel)
     plt.ylabel(ylabel)
@@ -78,11 +78,17 @@ def get_scatter(df, x, y, xlabel, ylabel, title, alpha=0.3):
     plt.gca().invert_yaxis() # invert y axis
     plt.show() # the shorther the trajectory the bigger the change in trajectory length after cloaking
 
+def get_scatter_invert(df, x, y, xlabel, ylabel, title, alpha=0.3):
+    plt.scatter(df[x], df[y], alpha=alpha)
+    plt.xlabel(xlabel)
+    plt.ylabel(ylabel)
+    plt.title(title)
+    plt.show() # the shorther the trajectory the bigger the change in trajectory length after cloaking
 
 #%%
-get_scatter(il_tid_c_t2_b200, 'n_raw', 'informationloss_per', 'Number of trajectory points by trajectoy', 'information loss (%)', 'Cloaking top 2 significant locations, 200m obfuscation radius')
+get_scatter_inverty(il_tid_c_t2_b200, 'n_raw', 'informationloss_per', 'Number of trajectory points by trajectoy', 'information loss (%)', 'Cloaking top 2 significant locations, 200m obfuscation radius')
 #%%
-get_scatter(il_uid_c_t2_b200, 'n_raw', 'informationloss_per', 'Number of trajectory points by user', 'information loss (%)', 'Cloaking top 2 significant locations, 200m obfuscation radius')
+get_scatter_inverty(il_uid_c_t2_b200, 'n_raw', 'informationloss_per', 'Number of trajectory points by user', 'information loss (%)', 'Cloaking top 2 significant locations, 200m obfuscation radius')
 
 
 
@@ -140,7 +146,7 @@ tl = get_trajectorylength(cloaked_t2_b200, 'cloaked_t2_b200')
 tl
 
 #%%
-get_scatter(tl, 'traj_length_km', 'dif_traj_length_km_per', 'trajectory length (km)', 'change in trajectory length (%)', 'Cloaking top 2 significant locations, 200m obfuscation radius')
+get_scatter_inverty(tl, 'traj_length_km', 'dif_traj_length_km_per', 'trajectory length (km)', 'change in trajectory length (%)', 'Cloaking top 2 significant locations, 200m obfuscation radius')
 
 
 #%% trajectory length by user
@@ -164,7 +170,7 @@ def get_tl_change_u(df, cloaking_method):
 tl_u = get_tl_change_u(tl, 'cloaked_t2_b200')
 tl_u
 #%%
-get_scatter(tl_u, 'traj_length_km', 'dif_traj_length_km_u_per', 'trajectory length (km) by user', 'change in trajectory length (%)', 'Cloaking top 2 significant locations, 200m obfuscation radius')
+get_scatter_inverty(tl_u, 'traj_length_km', 'dif_traj_length_km_u_per', 'trajectory length (km) by user', 'change in trajectory length (%)', 'Cloaking top 2 significant locations, 200m obfuscation radius')
 
 
 
@@ -204,7 +210,7 @@ def get_rog(raw_df, cloaked_df, cloaking_method):
 #%%
 rog = get_rog(t, cloaked_t2_b200, 'cloaked_t2_b200')
 #%%
-get_scatter(rog, 'radius_of_gyration_u_km', 'diff_rg_per', 'radius of gyration (km) by user', 'change in radius of gyration (%)', 'Cloaking top 2 significant locations, 200m obfuscation radius')
+get_scatter_invert(rog, 'radius_of_gyration_u_km', 'diff_rg_per', 'radius of gyration (km) by user', 'change in radius of gyration (%)', 'Cloaking top 2 significant locations, 200m obfuscation radius')
 
 
 #%%
@@ -247,3 +253,52 @@ il_tl_rog_u.sort_values(by='diff_rg_per', ascending=False) # some rog increase, 
 # users with high increase (over 100%) in radius of gyration, have a high information loss (85 - 99.9%), change in trajectory length varies from -55 to -100%.
 
 
+
+
+
+
+#%%
+def get_changes(raw_df, cloaked_df, id, cloaking_method):
+
+    # information loss
+    il = get_informationloss(raw_df=raw_df, cloaked_df=cloaked_df, id=id, cloaking_method=cloaking_method)
+
+    # changes in trajectory length
+    tl = get_trajectorylength(cloaked_df=cloaked_df, cloaking_method=cloaking_method)
+    tl_u = get_tl_change_u(tl, cloaking_method=cloaking_method)
+
+    # changed in radius of gyration
+    rog = get_rog(raw_df=raw_df, cloaked_df=cloaked_df, cloaking_method=cloaking_method) 
+
+    # combine changes 
+    il_tl = il.merge(tl_u)
+    il_tl_rog = il_tl.merge(rog)
+    il_tl_rog.drop(columns=['informationloss_based_on', 'diff_n_points', 'dif_traj_length_km_u', 'dif_based_on', 'diff_rg_km'], inplace=True)
+
+
+    # scatter plots
+    get_scatter_inverty(il_tl_rog, 'traj_length_km', 'dif_traj_length_km_u_per', 'total trajectory length (km) by user', 'change in trajectory length (%)', cloaking_method)
+    get_scatter_inverty(il_tl_rog, 'n_raw', 'informationloss_per', 'total number of trajectory points by user', 'information loss (%)', cloaking_method)
+    get_scatter(il_tl_rog, 'radius_of_gyration_u_km', 'diff_rg_per', 'radius of gyration (km) by user', 'change in radius of gyration (%)', cloaking_method)
+    get_scatter_inverty(il_tl_rog, 'radius_of_gyration_u_km', 'informationloss_per', 'radius of gyration (km) by user', 'information loss (%)', cloaking_method)
+    get_scatter_inverty(il_tl_rog, 'traj_length_km', 'informationloss_per', 'total trajectory length (km) by user', 'information loss (%)', cloaking_method)
+
+    return(il_tl_rog)
+
+#%%
+changes_cloaked_t2_b200 = get_changes(t, cloaked_t2_b200, 'uid', cloaking_method='cloaked_t2_b200')
+changes_cloaked_t2_b200
+#%%
+# cloaked trajectories
+cloaked_t5_b200 = pd.read_csv('Output_291123/Output_Cloaking/A_1_8_03_top100_ftdf_150kmh_nf_d_sigloc_cloaked_t5_b200.csv')
+print(cloaked_t2_b200.tid.nunique()) # 646
+cloaked_t5_b500 = pd.read_csv('Output_291123/Output_Cloaking/A_1_8_03_top100_ftdf_150kmh_nf_d_sigloc_cloaked_t5_b500.csv')
+print(cloaked_t2_b200.tid.nunique()) # 646
+
+
+#%%
+changes_cloaked_t5_b200 = get_changes(t, cloaked_t5_b200, 'uid', cloaking_method='cloaked_t5_b200')
+changes_cloaked_t5_b200
+#%%
+changes_cloaked_t5_b500 = get_changes(t, cloaked_t2_b200, 'uid', cloaking_method='cloaked_t5_b500')
+changes_cloaked_t5_b500
