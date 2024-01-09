@@ -161,7 +161,89 @@ def get_tl_change_u(df, cloaking_method):
 
     return(tl_u)
 #%%
-get_tl_change_u(tl, 'cloaked_t2_b200')
+tl_u = get_tl_change_u(tl, 'cloaked_t2_b200')
+tl_u
+#%%
+get_scatter(tl_u, 'traj_length_km', 'dif_traj_length_km_u_per', 'trajectory length (km) by user', 'change in trajectory length (%)', 'Cloaking top 2 significant locations, 200m obfuscation radius')
+
 
 
 #%% radius of gyration
+cloaked_t2_b200.radius_of_gyration_u_km
+#%%
+cloaked_t2_b200
+
+#%%
+from skmob.measures.individual import radius_of_gyration # computes radius of gyration for each user in km
+
+def get_rog(raw_df, cloaked_df, cloaking_method):
+    # radius of gyration in km by user, only one record per user needed (raw trajectory, rog already calculated)
+    t_rg = raw_df[['uid', 'radius_of_gyration_u_km']].copy().drop_duplicates(subset='uid') # raw radius of gyration in km by user
+    
+    # calculate rog for cloaked trajectories
+    rg_df = radius_of_gyration(cloaked_df)
+
+    # add radius of gyration to df
+    rg_df.rename(columns={'radius_of_gyration':'radius_of_gyration_u_km_after'}, errors='raise', inplace=True)
+    rg = t_rg.merge(rg_df)
+    print(len(t_rg)==len(rg))
+    
+    # calculate change in radius of gyration
+    rg['method']= cloaking_method
+    rg['diff_rg_km'] = (rg['radius_of_gyration_u_km'] - rg['radius_of_gyration_u_km_after'])*-1
+    rg['diff_rg_per'] = (100/rg['radius_of_gyration_u_km'])*rg['diff_rg_km']
+
+    print(cloaking_method)
+    print('change in radius of gyration by user:')
+    print('maximum:', round(rg.diff_rg_per.min(),2), '%')
+    print('median: ', round(rg.diff_rg_per.median(),2), '%')
+    print('minimum: ', round(rg.diff_rg_per.max(),2), '%')
+    print('standard deviation:', round(rg.diff_rg_per.std(),2))
+
+    return(rg)
+#%%
+rog = get_rog(t, cloaked_t2_b200, 'cloaked_t2_b200')
+#%%
+get_scatter(rog, 'radius_of_gyration_u_km', 'diff_rg_per', 'radius of gyration (km) by user', 'change in radius of gyration (%)', 'Cloaking top 2 significant locations, 200m obfuscation radius')
+
+
+#%%
+rog.sort_values(by='diff_rg_per', ascending=False) # some rog increase, some decrease
+#%%
+rog['increased_rog'] = np.where(rog['radius_of_gyration_u_km_after'] > rog['radius_of_gyration_u_km'], 'increased rog', 'decreased rog')
+# look at users with increased rog
+rog_i = rog.loc[rog['increased_rog'] =='increased rog']
+
+# look at users with decreased rog
+rog_d = rog.loc[rog['increased_rog'] =='decreased rog']
+
+#%%
+print('looking at users with an increased rog')
+print('minimum increase in rog: ', round(rog_i.diff_rg_per.min(),2), '%')
+print('median increase in rog: ', round(rog_i.diff_rg_per.median(),2), '%')
+print('maximum increase in rog: ', round(rog_i.diff_rg_per.max(),2), '%')
+print('standard deviation: ', round(rog_i.diff_rg_per.std(),2), '%')
+
+#%%
+print('looking at users with a decreased rog')
+print('maximum decrease in rog: ', round(rog_d.diff_rg_per.min(),2), '%')
+print('median increase in rog: ', round(rog_d.diff_rg_per.median(),2), '%')
+print('minimum decrease in rog: ', round(rog_d.diff_rg_per.max(),2), '%')
+print('standard deviation: ', round(rog_d.diff_rg_per.std(),2), '%')
+
+
+#%% combine all user based information
+il_tl_u = il_uid_c_t2_b200.merge(tl_u)
+print(len(il_tl_u)==len(il_uid_c_t2_b200))
+il_tl_rog_u = il_tl_u.merge(rog)
+print(len(il_tl_rog_u))
+
+#%% clean up df
+il_tl_rog_u.drop(columns=['informationloss_based_on', 'diff_n_points', 'dif_traj_length_km_u', 'dif_based_on', 'diff_rg_km'], inplace=True)
+il_tl_rog_u
+
+#%% look at users with increased rog
+il_tl_rog_u.sort_values(by='diff_rg_per', ascending=False) # some rog increase, some decrease
+# users with high increase (over 100%) in radius of gyration, have a high information loss (85 - 99.9%), change in trajectory length varies from -55 to -100%.
+
+
