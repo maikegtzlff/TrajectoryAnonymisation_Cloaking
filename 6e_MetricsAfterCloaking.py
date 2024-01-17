@@ -385,6 +385,7 @@ def get_scatter_reg(df1, df2, x, y, xlabel, ylabel, title, file_location, alpha=
     # save plot 
     plt.savefig(file_location + '/' + x + '_vs_' + y  + '_' + df1.method.unique()[0] + '_' +  df2.method.unique()[0] +'.png', transparent=True)
 
+##### change in trajectory length vs trajectory length #####
 #%%
 get_scatter_reg(changes_l_nd[1], changes_l_nd[2], 
     'traj_length_km', 'dif_traj_length_km_per', 
@@ -421,14 +422,13 @@ get_scatter_reg(changes_l_nd[9], changes_l_nd[10],
     'raw trajectory length (km)', 'change in trajectory length (%)', 
     'change in trajectory length - trajectories with sampling rates over 60 seconds',
     'Cloaking_Output_100124/Metrics/plots')
-#%%
+
 #%% 5 significant locations: sampling rates over 60 seconds, 200 and 500 m buffer
 get_scatter_reg(changes_l_nd[11], changes_l_nd[12], 
     'traj_length_km', 'dif_traj_length_km_per', 
     'raw trajectory length (km)', 'change in trajectory length (%)',
     'change in trajectory length - trajectories with sampling rates over 60 seconds',
     'Cloaking_Output_100124/Metrics/plots')
-
 
 
 #%% UNDER/OVER 10 SECONDS
@@ -453,7 +453,7 @@ get_scatter_reg(changes_l_nd[17], changes_l_nd[18],
     'raw trajectory length (km)', 'change in trajectory length (%)', 
     'change in trajectory length - trajectories with sampling rates over 10 seconds',
     'Cloaking_Output_100124/Metrics/plots' )
-#%%
+
 #%% 5 significant locations: sampling rates over 60 seconds, 200 and 500 m buffer
 get_scatter_reg(changes_l_nd[19], changes_l_nd[20], 
     'traj_length_km', 'dif_traj_length_km_per',
@@ -464,8 +464,7 @@ get_scatter_reg(changes_l_nd[19], changes_l_nd[20],
 
 
 
-
-
+##### information loss vs trajectory points #####
 #%%
 get_scatter_reg(changes_l_nd[1], changes_l_nd[2], 
     'n_raw', 'informationloss_per', 'number of raw trajectory points', 
@@ -534,5 +533,88 @@ get_scatter_reg(changes_l_nd[17], changes_l_nd[18],
 get_scatter_reg(changes_l_nd[19], changes_l_nd[20], 
     'n_raw', 'informationloss_per', 
     'number of raw trajectory points', 'information loss (%)',
+    'information loss  - trajectories with sampling rates over 10 seconds',
+     'Cloaking_Output_100124/Metrics/plots' )
+
+
+
+
+
+
+
+
+
+
+
+
+##### information loss vs trajectory length #####
+#%%
+get_scatter_reg(changes_l_nd[1], changes_l_nd[2], 
+    'traj_length_km', 'informationloss_per', 'trajectory length (km)', 
+    'information loss (%)', 'information loss - same significance level',
+    'Cloaking_Output_100124/Metrics/plots')
+
+#%%
+get_scatter_reg(changes_l_nd[1], changes_l_nd[3], 
+    'traj_length_km', 'informationloss_per', 'trajectory length (km)',
+    'information loss (%)', 'information loss  - same obfuscation radius',
+    'Cloaking_Output_100124/Metrics/plots' )
+
+#%% 2 significant locations: sampling rates under 60 seconds, 200 and 500 m buffer
+get_scatter_reg(changes_l_nd[21], changes_l_nd[6],
+     'traj_length_km', 'informationloss_per', 
+     'trajectory length (km)', 'information loss (%)',
+     'information loss  - trajectories with sampling rates under 60 seconds',
+     'Cloaking_Output_100124/Metrics/plots')
+
+#%% 5 significant locations: sampling rates under 60 seconds, 200 and 500 m buffer
+get_scatter_reg(changes_l_nd[7], changes_l_nd[8], 
+    'traj_length_km', 'informationloss_per', 
+    'trajectory length (km)', 'information loss (%)',
+    'information loss  - trajectories with sampling rates under 60 seconds',
+    'Cloaking_Output_100124/Metrics/plots' )
+
+#%% sampling rates over 60 seconds
+#%% 2 significant locations: sampling rates over 60 seconds, 200 and 500 m buffer
+get_scatter_reg(changes_l_nd[9], changes_l_nd[10], 
+    'traj_length_km', 'informationloss_per', 
+    'trajectory length (km)', 'information loss (%)', 
+    'information loss  - trajectories with sampling rates over 60 seconds',
+     'Cloaking_Output_100124/Metrics/plots')
+
+#%% 5 significant locations: sampling rates over 60 seconds, 200 and 500 m buffer
+get_scatter_reg(changes_l_nd[11], changes_l_nd[12], 
+    'traj_length_km', 'informationloss_per', 
+    'trajectory length (km)', 'information loss (%)',
+    'information loss  - trajectories with sampling rates over 60 seconds',
+     'Cloaking_Output_100124/Metrics/plots' )
+
+#%% UNDER/OVER 10 SECONDS
+#%% 2 significant locations: sampling rates under 60 seconds, 200 and 500 m buffer
+get_scatter_reg(changes_l_nd[13], changes_l_nd[14], 
+    'traj_length_km', 'informationloss_per', 
+    'trajectory length (km)', 'information loss (%)', 
+    'information loss  - trajectories with sampling rates under 10 seconds',
+     'Cloaking_Output_100124/Metrics/plots' )
+#%%
+#%% 5 significant locations: sampling rates under 60 seconds, 200 and 500 m buffer
+get_scatter_reg(changes_l_nd[15], changes_l_nd[16],
+    'traj_length_km', 'informationloss_per', 
+    'trajectory length (km)', 'information loss (%)',
+    'information loss  - trajectories with sampling rates under 10 seconds',
+     'Cloaking_Output_100124/Metrics/plots' )
+
+#%% sampling rates over 60 seconds
+#%% 2 significant locations: sampling rates over 60 seconds, 200 and 500 m buffer
+get_scatter_reg(changes_l_nd[17], changes_l_nd[18],
+    'traj_length_km', 'informationloss_per', 
+    'trajectory length (km)', 'information loss (%)', 
+    'information loss  - trajectories with sampling rates over 10 seconds',
+     'Cloaking_Output_100124/Metrics/plots' )
+
+#%% 5 significant locations: sampling rates over 60 seconds, 200 and 500 m buffer
+get_scatter_reg(changes_l_nd[19], changes_l_nd[20], 
+    'traj_length_km', 'informationloss_per', 
+    'trajectory length (km)', 'information loss (%)',
     'information loss  - trajectories with sampling rates over 10 seconds',
      'Cloaking_Output_100124/Metrics/plots' )
