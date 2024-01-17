@@ -16,24 +16,61 @@ from datetime import datetime, timedelta
 import warnings
 warnings.filterwarnings('ignore')
 
-
-
-
-#%% read data
 os.chdir('H:/DataProcessing/MovementAnonymisation/')
+#%% read data
 
 # raw trajectory data
 t = pd.read_csv('Output_041223/trajectories/trajectories_with_sigloc/A_1_8_03_top100_ftdf_150kmh_nf_d_sigloc.csv')
 
 # cloaked trajectories
-cloaked_t2_b200 = pd.read_csv('Output_291123/Output_Cloaking/A_1_8_03_top100_ftdf_150kmh_nf_d_sigloc_cloaked_t2_b200.csv')
-print(cloaked_t2_b200.tid.nunique()) # 646
-cloaked_t2_b200.head()
+cloaked_t2_b100 = pd.read_csv('Cloaking_Output_100124/A_1_8_03_top100_ftdf_150kmh_nf_d_sigloc_cloaked_t2_b100.csv') 
+cloaked_t2_b200 = pd.read_csv('Cloaking_Output_100124/A_1_8_03_top100_ftdf_150kmh_nf_d_sigloc_cloaked_t2_b200.csv') 
+cloaked_t2_b500 = pd.read_csv('Cloaking_Output_100124/A_1_8_03_top100_ftdf_150kmh_nf_d_sigloc_cloaked_t2_b500.csv') 
+cloaked_t5_b200 = pd.read_csv('Cloaking_Output_100124/A_1_8_03_top100_ftdf_150kmh_nf_d_sigloc_cloaked_t5_b200.csv') 
+cloaked_t5_b500 = pd.read_csv('Cloaking_Output_100124/A_1_8_03_top100_ftdf_150kmh_nf_d_sigloc_cloaked_t5_b500.csv') 
+cloaked_u60_t2_b200 = pd.read_csv('Cloaking_Output_100124/A_1_8_03_top100_ftdf_150kmh_nf_d_sigloc_cloaked_u60_t2_b200.csv') 
+cloaked_u60_t2_b500 = pd.read_csv('Cloaking_Output_100124/A_1_8_03_top100_ftdf_150kmh_nf_d_sigloc_cloaked_u60_t2_b500.csv') 
+cloaked_u60_t5_b200 = pd.read_csv('Cloaking_Output_100124/A_1_8_03_top100_ftdf_150kmh_nf_d_sigloc_cloaked_u60_t5_b200.csv') 
+cloaked_u60_t5_b500 = pd.read_csv('Cloaking_Output_100124/A_1_8_03_top100_ftdf_150kmh_nf_d_sigloc_cloaked_u60_t5_b500.csv') 
+cloaked_o60_t2_b200 = pd.read_csv('Cloaking_Output_100124/A_1_8_03_top100_ftdf_150kmh_nf_d_sigloc_cloaked_o60_t2_b200.csv') 
+cloaked_o60_t2_b500 = pd.read_csv('Cloaking_Output_100124/A_1_8_03_top100_ftdf_150kmh_nf_d_sigloc_cloaked_o60_t2_b500.csv') 
+cloaked_o60_t5_b200 = pd.read_csv('Cloaking_Output_100124/A_1_8_03_top100_ftdf_150kmh_nf_d_sigloc_cloaked_o60_t5_b200.csv') 
+cloaked_o60_t5_b500 = pd.read_csv('Cloaking_Output_100124/A_1_8_03_top100_ftdf_150kmh_nf_d_sigloc_cloaked_o60_t5_b500.csv') 
+cloaked_br = pd.read_csv('Cloaking_Output_100124/A_1_8_03_top100_ftdf_150kmh_nf_d_sigloc_cloaked_br.csv') 
+cloaked_u10_t2_b200 = pd.read_csv('Cloaking_Output_100124/A_1_8_03_top100_ftdf_150kmh_nf_d_sigloc_cloaked_u10_t2_b200.csv') 
+cloaked_u10_t2_b500 = pd.read_csv('Cloaking_Output_100124/A_1_8_03_top100_ftdf_150kmh_nf_d_sigloc_cloaked_u10_t2_b500.csv') 
+cloaked_u10_t5_b200 = pd.read_csv('Cloaking_Output_100124/A_1_8_03_top100_ftdf_150kmh_nf_d_sigloc_cloaked_u10_t5_b200.csv') 
+cloaked_u10_t5_b500 = pd.read_csv('Cloaking_Output_100124/A_1_8_03_top100_ftdf_150kmh_nf_d_sigloc_cloaked_u10_t5_b500.csv') 
+cloaked_o10_t2_b200 = pd.read_csv('Cloaking_Output_100124/A_1_8_03_top100_ftdf_150kmh_nf_d_sigloc_cloaked_o10_t2_b200.csv') 
+cloaked_o10_t2_b500 = pd.read_csv('Cloaking_Output_100124/A_1_8_03_top100_ftdf_150kmh_nf_d_sigloc_cloaked_o10_t2_b500.csv') 
+cloaked_o10_t5_b200 = pd.read_csv('Cloaking_Output_100124/A_1_8_03_top100_ftdf_150kmh_nf_d_sigloc_cloaked_o10_t5_b200.csv') 
+cloaked_o10_t5_b500 = pd.read_csv('Cloaking_Output_100124/A_1_8_03_top100_ftdf_150kmh_nf_d_sigloc_cloaked_o10_t5_b500.csv') 
 
 #%%
-#A_1_8_03_top100_ftdf_150kmh_nf_d_sigloc_cloaked_t5_b200.csv
-#A_1_8_03_top100_ftdf_150kmh_nf_d_sigloc_cloaked_t5_b500.csv
+cloaked_t2_b100['method'] = 'cloaked_t2_b100'
+cloaked_t2_b200['method'] = 'cloaked_t2_b200'
+cloaked_t2_b500['method'] = 'cloaked_t2_b500'
+cloaked_t5_b200['method'] = 'cloaked_t5_b200'
+cloaked_t5_b500['method'] =  'cloaked_t5_b500'
+cloaked_u60_t2_b200['method'] =  'cloaked_u60_t2_b200'
+cloaked_u60_t2_b500['method'] =  'cloaked_u60_t2_b500'
+cloaked_u60_t5_b200['method'] =  'cloaked_u60_t5_b200'
+cloaked_u60_t5_b500['method'] =  'cloaked_u60_t5_b500'
+cloaked_o60_t2_b200['method'] =  'cloaked_o60_t2_b200'
+cloaked_o60_t2_b500['method'] =  'cloaked_o60_t2_b500'
+cloaked_o60_t5_b200['method'] =  'cloaked_o60_t5_b200'
+cloaked_o60_t5_b500['method'] =  'cloaked_o60_t5_b500'
+cloaked_br['method'] =  'cloaked_br'
+cloaked_u10_t2_b200['method'] =  'cloaked_u10_t2_b200'
+cloaked_u10_t2_b500['method'] =  'cloaked_u10_t2_b500'
+cloaked_u10_t5_b200['method'] =  'cloaked_u10_t5_b200'
+cloaked_u10_t5_b500['method'] =  'cloaked_u10_t5_b500'
+cloaked_o10_t2_b200['method'] =  'cloaked_o10_t2_b200'
+cloaked_o10_t2_b500['method'] =  'cloaked_o10_t2_b500'
+cloaked_o10_t5_b200['method'] =  'cloaked_o10_t5_b200'
+cloaked_o10_t5_b500['method'] =  'cloaked_o10_t5_b500'
 
+#%%
 #%%  function to calculate information loss by user id/ trajectory id
 def get_informationloss(raw_df, cloaked_df, id, cloaking_method):
     # count number of trajectory points by tid/uid for raw trajectory
@@ -61,40 +98,7 @@ def get_informationloss(raw_df, cloaked_df, id, cloaking_method):
     print('standard deviation: ', round(il_cloaked.informationloss_per.std(),2))
 
     return(il_cloaked)
-    
-#%%
-il_tid_c_t2_b200 = get_informationloss(t, cloaked_t2_b200, 'tid', 'cloaked_t2_b200')
-il_uid_c_t2_b200 = get_informationloss(t, cloaked_t2_b200, 'uid', 'cloaked_t2_b200')
-
-
-#%% basic scatter plot trajectory length vs change in trajectory length
-# independent variable on x axis
-# dependent variable on y axis
-def get_scatter_inverty(df, x, y, xlabel, ylabel, title, alpha=0.3):
-    plt.scatter(df[x], df[y], alpha=alpha)
-    plt.xlabel(xlabel)
-    plt.ylabel(ylabel)
-    plt.title(title)
-    plt.gca().invert_yaxis() # invert y axis
-    plt.show() # the shorther the trajectory the bigger the change in trajectory length after cloaking
-
-def get_scatter_invert(df, x, y, xlabel, ylabel, title, alpha=0.3):
-    plt.scatter(df[x], df[y], alpha=alpha)
-    plt.xlabel(xlabel)
-    plt.ylabel(ylabel)
-    plt.title(title)
-    plt.show() # the shorther the trajectory the bigger the change in trajectory length after cloaking
-
-#%%
-get_scatter_inverty(il_tid_c_t2_b200, 'n_raw', 'informationloss_per', 'Number of trajectory points by trajectoy', 'information loss (%)', 'Cloaking top 2 significant locations, 200m obfuscation radius')
-#%%
-get_scatter_inverty(il_uid_c_t2_b200, 'n_raw', 'informationloss_per', 'Number of trajectory points by user', 'information loss (%)', 'Cloaking top 2 significant locations, 200m obfuscation radius')
-
-
-
-
-
-#%% 
+#%% function to calculate trajectory lentght after cloaking
 def get_trajectorylength(cloaked_df, cloaking_method):
     # load data into movingpandas format
     traj_collection = mpd.TrajectoryCollection(cloaked_df, 'tid', t='datetime_akl_tz', x='lng', y='lat')
@@ -140,14 +144,6 @@ def get_trajectorylength(cloaked_df, cloaking_method):
 
 
     return(cloaked_df_si_tl_tid_df)
-    
-#%%
-tl = get_trajectorylength(cloaked_t2_b200, 'cloaked_t2_b200')
-tl
-
-#%%
-get_scatter_inverty(tl, 'traj_length_km', 'dif_traj_length_km_per', 'trajectory length (km)', 'change in trajectory length (%)', 'Cloaking top 2 significant locations, 200m obfuscation radius')
-
 
 #%% trajectory length by user
 # sum up length of all trips
@@ -166,23 +162,11 @@ def get_tl_change_u(df, cloaking_method):
     print('standard deviation:', round(tl_u.dif_traj_length_km_u_per.std(),2))
 
     return(tl_u)
-#%%
-tl_u = get_tl_change_u(tl, 'cloaked_t2_b200')
-tl_u
-#%%
-get_scatter_inverty(tl_u, 'traj_length_km', 'dif_traj_length_km_u_per', 'trajectory length (km) by user', 'change in trajectory length (%)', 'Cloaking top 2 significant locations, 200m obfuscation radius')
 
-
-
-#%% radius of gyration
-cloaked_t2_b200.radius_of_gyration_u_km
-#%%
-cloaked_t2_b200
-
-#%%
+#%% function to calculate radius of gyration after cloaking 
 from skmob.measures.individual import radius_of_gyration # computes radius of gyration for each user in km
-
 def get_rog(raw_df, cloaked_df, cloaking_method):
+
     # radius of gyration in km by user, only one record per user needed (raw trajectory, rog already calculated)
     t_rg = raw_df[['uid', 'radius_of_gyration_u_km']].copy().drop_duplicates(subset='uid') # raw radius of gyration in km by user
     
@@ -207,57 +191,26 @@ def get_rog(raw_df, cloaked_df, cloaking_method):
     print('standard deviation:', round(rg.diff_rg_per.std(),2))
 
     return(rg)
-#%%
-rog = get_rog(t, cloaked_t2_b200, 'cloaked_t2_b200')
-#%%
-get_scatter_invert(rog, 'radius_of_gyration_u_km', 'diff_rg_per', 'radius of gyration (km) by user', 'change in radius of gyration (%)', 'Cloaking top 2 significant locations, 200m obfuscation radius')
 
+#%% basic scatter plot trajectory length vs change in trajectory length
+# independent variable on x axis
+# dependent variable on y axis
+def get_scatter_inverty(df, x, y, xlabel, ylabel, title, alpha=0.3):
+    plt.scatter(df[x], df[y], alpha=alpha)
+    plt.xlabel(xlabel)
+    plt.ylabel(ylabel)
+    plt.title(title)
+    plt.gca().invert_yaxis() # invert y axis
+    plt.show() # the shorther the trajectory the bigger the change in trajectory length after cloaking
 
-#%%
-rog.sort_values(by='diff_rg_per', ascending=False) # some rog increase, some decrease
-#%%
-rog['increased_rog'] = np.where(rog['radius_of_gyration_u_km_after'] > rog['radius_of_gyration_u_km'], 'increased rog', 'decreased rog')
-# look at users with increased rog
-rog_i = rog.loc[rog['increased_rog'] =='increased rog']
+def get_scatter(df, x, y, xlabel, ylabel, title, alpha=0.3):
+    plt.scatter(df[x], df[y], alpha=alpha)
+    plt.xlabel(xlabel)
+    plt.ylabel(ylabel)
+    plt.title(title)
+    plt.show() # the shorther the trajectory the bigger the change in trajectory length after cloaking
 
-# look at users with decreased rog
-rog_d = rog.loc[rog['increased_rog'] =='decreased rog']
-
-#%%
-print('looking at users with an increased rog')
-print('minimum increase in rog: ', round(rog_i.diff_rg_per.min(),2), '%')
-print('median increase in rog: ', round(rog_i.diff_rg_per.median(),2), '%')
-print('maximum increase in rog: ', round(rog_i.diff_rg_per.max(),2), '%')
-print('standard deviation: ', round(rog_i.diff_rg_per.std(),2), '%')
-
-#%%
-print('looking at users with a decreased rog')
-print('maximum decrease in rog: ', round(rog_d.diff_rg_per.min(),2), '%')
-print('median increase in rog: ', round(rog_d.diff_rg_per.median(),2), '%')
-print('minimum decrease in rog: ', round(rog_d.diff_rg_per.max(),2), '%')
-print('standard deviation: ', round(rog_d.diff_rg_per.std(),2), '%')
-
-
-#%% combine all user based information
-il_tl_u = il_uid_c_t2_b200.merge(tl_u)
-print(len(il_tl_u)==len(il_uid_c_t2_b200))
-il_tl_rog_u = il_tl_u.merge(rog)
-print(len(il_tl_rog_u))
-
-#%% clean up df
-il_tl_rog_u.drop(columns=['informationloss_based_on', 'diff_n_points', 'dif_traj_length_km_u', 'dif_based_on', 'diff_rg_km'], inplace=True)
-il_tl_rog_u
-
-#%% look at users with increased rog
-il_tl_rog_u.sort_values(by='diff_rg_per', ascending=False) # some rog increase, some decrease
-# users with high increase (over 100%) in radius of gyration, have a high information loss (85 - 99.9%), change in trajectory length varies from -55 to -100%.
-
-
-
-
-
-
-#%%
+#%% function to get changed in number of trajectory points, trajectory length and radius of gyration
 def get_changes(raw_df, cloaked_df, id, cloaking_method):
 
     # information loss
@@ -265,40 +218,243 @@ def get_changes(raw_df, cloaked_df, id, cloaking_method):
 
     # changes in trajectory length
     tl = get_trajectorylength(cloaked_df=cloaked_df, cloaking_method=cloaking_method)
-    tl_u = get_tl_change_u(tl, cloaking_method=cloaking_method)
+    #tl_u = get_tl_change_u(tl, cloaking_method=cloaking_method)
 
     # changed in radius of gyration
-    rog = get_rog(raw_df=raw_df, cloaked_df=cloaked_df, cloaking_method=cloaking_method) 
+    #rog = get_rog(raw_df=raw_df, cloaked_df=cloaked_df, cloaking_method=cloaking_method) 
 
     # combine changes 
-    il_tl = il.merge(tl_u)
-    il_tl_rog = il_tl.merge(rog)
-    il_tl_rog.drop(columns=['informationloss_based_on', 'diff_n_points', 'dif_traj_length_km_u', 'dif_based_on', 'diff_rg_km'], inplace=True)
+    il_tl = il.merge(tl)
+    #il_tl_rog = il_tl.merge(rog)
+    #il_tl_rog.drop(columns=['informationloss_based_on', 'diff_n_points', 'dif_traj_length_km_u', 'dif_based_on', 'diff_rg_km'], inplace=True)
+    il_tl.drop(columns=['informationloss_based_on', 'diff_n_points', 'dif_based_on'], inplace=True)
 
 
     # scatter plots
-    get_scatter_inverty(il_tl_rog, 'traj_length_km', 'dif_traj_length_km_u_per', 'total trajectory length (km) by user', 'change in trajectory length (%)', cloaking_method)
-    get_scatter_inverty(il_tl_rog, 'n_raw', 'informationloss_per', 'total number of trajectory points by user', 'information loss (%)', cloaking_method)
-    get_scatter(il_tl_rog, 'radius_of_gyration_u_km', 'diff_rg_per', 'radius of gyration (km) by user', 'change in radius of gyration (%)', cloaking_method)
-    get_scatter_inverty(il_tl_rog, 'radius_of_gyration_u_km', 'informationloss_per', 'radius of gyration (km) by user', 'information loss (%)', cloaking_method)
-    get_scatter_inverty(il_tl_rog, 'traj_length_km', 'informationloss_per', 'total trajectory length (km) by user', 'information loss (%)', cloaking_method)
+    #get_scatter_inverty(il_tl, 'traj_length_km', 'dif_traj_length_km', 'trajectory length (km)', 'change in trajectory length (%)', il_tl.method)
+    #get_scatter_inverty(il_tl, 'n_raw', 'informationloss_per', 'total number of trajectory points', 'information loss (%)', il_tl.method)
+    #get_scatter_inverty(il_tl, 'traj_length_km', 'informationloss_per', 'total trajectory length (km)', 'information loss (%)', il_tl.method)
+  
 
-    return(il_tl_rog)
+    return(il_tl)
 
-#%%
-changes_cloaked_t2_b200 = get_changes(t, cloaked_t2_b200, 'uid', cloaking_method='cloaked_t2_b200')
-changes_cloaked_t2_b200
-#%%
-# cloaked trajectories
-cloaked_t5_b200 = pd.read_csv('Output_291123/Output_Cloaking/A_1_8_03_top100_ftdf_150kmh_nf_d_sigloc_cloaked_t5_b200.csv')
-print(cloaked_t2_b200.tid.nunique()) # 646
-cloaked_t5_b500 = pd.read_csv('Output_291123/Output_Cloaking/A_1_8_03_top100_ftdf_150kmh_nf_d_sigloc_cloaked_t5_b500.csv')
-print(cloaked_t2_b200.tid.nunique()) # 646
+
+
+
 
 
 #%%
-changes_cloaked_t5_b200 = get_changes(t, cloaked_t5_b200, 'uid', cloaking_method='cloaked_t5_b200')
-changes_cloaked_t5_b200
+cloaked_dfs = [cloaked_t2_b100, cloaked_t2_b200, cloaked_t2_b500,
+                cloaked_t5_b200, cloaked_t5_b500,
+                cloaked_br,
+                cloaked_u60_t2_b200, cloaked_u60_t2_b500,
+                cloaked_u60_t5_b200, cloaked_u60_t5_b500,
+                cloaked_o60_t2_b200, cloaked_o60_t2_b500,
+                cloaked_o60_t5_b200, cloaked_o60_t5_b500,
+                cloaked_u10_t2_b200, cloaked_u10_t2_b500,
+                cloaked_u10_t5_b200, cloaked_u10_t5_b500,
+                cloaked_o10_t2_b200, cloaked_o10_t2_b500,
+                cloaked_o10_t5_b200, cloaked_o10_t5_b500]
+
+
 #%%
-changes_cloaked_t5_b500 = get_changes(t, cloaked_t2_b200, 'uid', cloaking_method='cloaked_t5_b500')
-changes_cloaked_t5_b500
+changes_l = []
+
+for df in cloaked_dfs:
+    c = get_changes(t, df, 'tid', df['method'])
+    changes_l.append(c)
+#%% u60 t2 b200 is missing
+m = get_changes(t, cloaked_u60_t2_b200, 'tid', 'cloaked_u60_t2_b200') #cloaked_u60_t2_b200['method'])
+m
+#%%
+print(len(changes_l))
+changes_l.append(m)
+print(len(changes_l))
+
+#%% save changes to csv
+changes_df = pd.concat(changes_l)
+changes_df.to_csv('Cloaking_Output_100124/Metrics/changesaftercloaking_A_1_8_03_top100_ftdf_150kmh_nf_d_sigloc.csv')
+
+#%%
+#%% get list number for each cloaking method
+i = 0
+while i < len(changes_l):
+    print(i)
+    print(changes_l[i].method.unique())
+
+    i += 1
+#%% 'cloaked_u60_t2_b500' is listed twice, remove duplicate
+changes_l_nd = changes_l.copy()
+print(len(changes_l_nd))
+changes_l_nd.pop(6)
+print(len(changes_l_nd))
+#%% get list number for each cloaking method
+i = 0
+while i < len(changes_l_nd):
+    print(i)
+    print(changes_l_nd[i].method.unique())
+
+    i += 1
+
+
+
+
+
+#%%
+import seaborn as sns
+#%% change in trajectory length - same level of significance, different obfuscation radii
+fig, ax = plt.subplots(figsize=(6,6))
+
+sns.regplot(data=changes_l_nd[0], x='traj_length_km', y='dif_traj_length_km_per',
+            scatter_kws = {'color': 'mediumblue', 'alpha': 0.3, 's':15},
+            line_kws = {'color': 'mediumblue'},
+            ax=ax, label = changes_l_nd[0].method.unique())
+sns.regplot(data=changes_l_nd[1], x='traj_length_km', y='dif_traj_length_km_per',
+            scatter_kws = {'color': 'red', 'alpha': 0.3, 's':15},
+            line_kws = {'color': 'red'},
+            ax=ax, label = changes_l_nd[1].method.unique())
+sns.regplot(data=changes_l_nd[2], x='traj_length_km', y='dif_traj_length_km_per',
+            scatter_kws = {'color': 'orange', 'alpha': 0.3, 's':15},
+            line_kws = {'color': 'orange'},
+            ax=ax, label = changes_l_nd[2].method.unique())           
+
+ax.invert_yaxis()
+ax.set(ylabel='change in trajectory length (%)', xlabel='raw trajectory length (km)')
+ax.legend()
+fig.suptitle('change in trajectory length - same level of significance, different obfuscation radii')
+
+#%%
+#%% change in trajectory length - same obfuscation radius, different level of significance
+fig, ax = plt.subplots(figsize=(6,6))
+
+
+sns.regplot(data=changes_l_nd[1], x='traj_length_km', y='dif_traj_length_km_per',
+            scatter_kws = {'color': 'red', 'alpha': 0.3, 's':15},
+            line_kws = {'color': 'red'},
+            ax=ax, label = changes_l_nd[1].method.unique())
+sns.regplot(data=changes_l_nd[3], x='traj_length_km', y='dif_traj_length_km_per',
+            scatter_kws = {'color': 'blue', 'alpha': 0.3, 's':15},
+            line_kws = {'color': 'blue'},
+            ax=ax, label = changes_l_nd[3].method.unique())           
+
+ax.invert_yaxis()
+ax.set(ylabel='change in trajectory length (%)', xlabel='raw trajectory length (km)')
+ax.legend()
+fig.suptitle('change in trajectory length - same obfuscation radius, different level of significance')
+
+
+#%% change in trajectory length - based on sampling rate, same significance level, different obfuscation radii
+fig, ax = plt.subplots(figsize=(6,6))
+
+sns.regplot(data=changes_l_nd[0], x='traj_length_km', y='dif_traj_length_km_per',
+            scatter_kws = {'color': 'mediumblue', 'alpha': 0.3, 's':15},
+            line_kws = {'color': 'mediumblue'},
+            ax=ax, label = changes_l_nd[0].method.unique())
+sns.regplot(data=changes_l_nd[1], x='traj_length_km', y='dif_traj_length_km_per',
+            scatter_kws = {'color': 'red', 'alpha': 0.3, 's':15},
+            line_kws = {'color': 'red'},
+            ax=ax, label = changes_l_nd[1].method.unique())
+sns.regplot(data=changes_l_nd[2], x='traj_length_km', y='dif_traj_length_km_per',
+            scatter_kws = {'color': 'orange', 'alpha': 0.3, 's':15},
+            line_kws = {'color': 'orange'},
+            ax=ax, label = changes_l_nd[2].method.unique())       
+
+ax.invert_yaxis()
+ax.set(ylabel='change in trajectory length (%)', xlabel='raw trajectory length (km)')
+ax.legend()
+fig.suptitle('change in trajectory length - same level of significance, different obfuscation radii')
+
+#%%
+def get_scatter_reg(df1, df2, x, y, xlabel, ylabel, title, alpha=0.3, s=15):
+    fig, ax = plt.subplots(figsize=(6,6))
+
+    sns.regplot(data=df1, x=x, y=y,
+            scatter_kws = {'color': 'mediumblue', 'alpha': alpha, 's':s},
+            line_kws = {'color': 'mediumblue'},
+            ax=ax, label = df1.method.unique())
+    sns.regplot(data=df2, x=x, y=y,
+            scatter_kws = {'color': 'red', 'alpha': alpha, 's':s},
+            line_kws = {'color': 'red'},
+            ax=ax, label = df2.method.unique())
+
+    ax.invert_yaxis()
+    ax.set_ylim(5, -105)
+    ax.set(ylabel=ylabel, xlabel=xlabel)
+    ax.legend()
+    fig.suptitle(title)
+
+#%%
+get_scatter_reg(changes_l_nd[1], changes_l_nd[2], 'traj_length_km', 'dif_traj_length_km_per', 'raw trajectory length (km)', 'change in trajectory length (%)', 'change in trajectory length - same significance level' )
+
+#%%
+get_scatter_reg(changes_l_nd[1], changes_l_nd[3], 'traj_length_km', 'dif_traj_length_km_per', 'raw trajectory length (km)', 'change in trajectory length (%)', 'change in trajectory length - same obfuscation radius' )
+
+#%% 2 significant locations: sampling rates under 60 seconds, 200 and 500 m buffer
+get_scatter_reg(changes_l_nd[21], changes_l_nd[6], 'traj_length_km', 'dif_traj_length_km_per', 'raw trajectory length (km)', 'change in trajectory length (%)', 'change in trajectory length - trajectories with sampling rates under 60 seconds' )
+#%%
+#%% 5 significant locations: sampling rates under 60 seconds, 200 and 500 m buffer
+get_scatter_reg(changes_l_nd[7], changes_l_nd[8], 'traj_length_km', 'dif_traj_length_km_per', 'raw trajectory length (km)', 'change in trajectory length (%)','change in trajectory length - trajectories with sampling rates under 60 seconds' )
+
+#%% sampling rates over 60 seconds
+#%% 2 significant locations: sampling rates over 60 seconds, 200 and 500 m buffer
+get_scatter_reg(changes_l_nd[9], changes_l_nd[10], 'traj_length_km', 'dif_traj_length_km_per', 'raw trajectory length (km)', 'change in trajectory length (%)', 'change in trajectory length - trajectories with sampling rates over 60 seconds' )
+#%%
+#%% 5 significant locations: sampling rates over 60 seconds, 200 and 500 m buffer
+get_scatter_reg(changes_l_nd[11], changes_l_nd[12], 'traj_length_km', 'dif_traj_length_km_per', 'raw trajectory length (km)', 'change in trajectory length (%)','change in trajectory length - trajectories with sampling rates over 60 seconds' )
+
+
+
+#%% UNDER/OVER 10 SECONDS
+#%% 2 significant locations: sampling rates under 60 seconds, 200 and 500 m buffer
+get_scatter_reg(changes_l_nd[13], changes_l_nd[14], 'traj_length_km', 'dif_traj_length_km_per', 'raw trajectory length (km)', 'change in trajectory length (%)', 'change in trajectory length - trajectories with sampling rates under 10 seconds' )
+#%%
+#%% 5 significant locations: sampling rates under 60 seconds, 200 and 500 m buffer
+get_scatter_reg(changes_l_nd[15], changes_l_nd[16], 'traj_length_km', 'dif_traj_length_km_per', 'raw trajectory length (km)', 'change in trajectory length (%)','change in trajectory length - trajectories with sampling rates under 10 seconds' )
+
+#%% sampling rates over 60 seconds
+#%% 2 significant locations: sampling rates over 60 seconds, 200 and 500 m buffer
+get_scatter_reg(changes_l_nd[17], changes_l_nd[18], 'traj_length_km', 'dif_traj_length_km_per', 'raw trajectory length (km)', 'change in trajectory length (%)', 'change in trajectory length - trajectories with sampling rates over 10 seconds' )
+#%%
+#%% 5 significant locations: sampling rates over 60 seconds, 200 and 500 m buffer
+get_scatter_reg(changes_l_nd[19], changes_l_nd[20], 'traj_length_km', 'dif_traj_length_km_per', 'raw trajectory length (km)', 'change in trajectory length (%)','change in trajectory length - trajectories with sampling rates over 10 seconds' )
+
+
+
+
+
+
+#%%
+#%%
+get_scatter_reg(changes_l_nd[1], changes_l_nd[2], 'n_raw', 'informationloss_per', 'number of raw trajectory points', 'information loss (%)', 'information loss - same significance level' )
+
+#%%
+get_scatter_reg(changes_l_nd[1], changes_l_nd[3], 'n_raw', 'informationloss_per', 'number of raw trajectory points', 'information loss (%)', 'information loss  - same obfuscation radius' )
+
+#%% 2 significant locations: sampling rates under 60 seconds, 200 and 500 m buffer
+get_scatter_reg(changes_l_nd[21], changes_l_nd[6], 'n_raw', 'informationloss_per', 'number of raw trajectory points', 'information loss (%)', 'information loss  - trajectories with sampling rates under 60 seconds' )
+#%%
+#%% 5 significant locations: sampling rates under 60 seconds, 200 and 500 m buffer
+get_scatter_reg(changes_l_nd[7], changes_l_nd[8], 'n_raw', 'informationloss_per', 'number of raw trajectory points', 'information loss (%)','information loss  - trajectories with sampling rates under 60 seconds' )
+
+#%% sampling rates over 60 seconds
+#%% 2 significant locations: sampling rates over 60 seconds, 200 and 500 m buffer
+get_scatter_reg(changes_l_nd[9], changes_l_nd[10], 'n_raw', 'informationloss_per', 'number of raw trajectory points', 'information loss (%)', 'information loss  - trajectories with sampling rates over 60 seconds' )
+#%%
+#%% 5 significant locations: sampling rates over 60 seconds, 200 and 500 m buffer
+get_scatter_reg(changes_l_nd[11], changes_l_nd[12], 'n_raw', 'informationloss_per', 'number of raw trajectory points', 'information loss (%)','information loss  - trajectories with sampling rates over 60 seconds' )
+
+
+
+#%% UNDER/OVER 10 SECONDS
+#%% 2 significant locations: sampling rates under 60 seconds, 200 and 500 m buffer
+get_scatter_reg(changes_l_nd[13], changes_l_nd[14], 'n_raw', 'informationloss_per', 'number of raw trajectory points', 'information loss (%)', 'information loss  - trajectories with sampling rates under 10 seconds' )
+#%%
+#%% 5 significant locations: sampling rates under 60 seconds, 200 and 500 m buffer
+get_scatter_reg(changes_l_nd[15], changes_l_nd[16], 'n_raw', 'informationloss_per', 'number of raw trajectory points', 'information loss (%)','information loss  - trajectories with sampling rates under 10 seconds' )
+
+#%% sampling rates over 60 seconds
+#%% 2 significant locations: sampling rates over 60 seconds, 200 and 500 m buffer
+get_scatter_reg(changes_l_nd[17], changes_l_nd[18], 'n_raw', 'informationloss_per', 'number of raw trajectory points', 'information loss (%)', 'information loss  - trajectories with sampling rates over 10 seconds' )
+#%%
+#%% 5 significant locations: sampling rates over 60 seconds, 200 and 500 m buffer
+get_scatter_reg(changes_l_nd[19], changes_l_nd[20], 'n_raw', 'informationloss_per', 'number of raw trajectory points', 'information loss (%)','information loss  - trajectories with sampling rates over 10 seconds' )
