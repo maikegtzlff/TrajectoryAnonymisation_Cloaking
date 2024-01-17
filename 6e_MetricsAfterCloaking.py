@@ -618,3 +618,147 @@ get_scatter_reg(changes_l_nd[19], changes_l_nd[20],
     'trajectory length (km)', 'information loss (%)',
     'information loss  - trajectories with sampling rates over 10 seconds',
      'Cloaking_Output_100124/Metrics/plots' )
+
+#%%
+#%%
+t = 0
+for i in changes_l_nd:
+    print(t)
+    print(i.method.unique())
+    t= t+1
+
+#%%
+
+
+#%%
+##### information loss vs trajectory length #####
+#%% increasing sensitivity level
+get_scatter_reg(changes_l_nd[2], changes_l_nd[4], 
+    'traj_length_km', 'informationloss_per', 'trajectory length (km)', 
+    'information loss (%)', 'information loss - same obfuscation radius',
+    'Cloaking_Output_100124/Metrics/plots')
+
+#%% b 200
+get_scatter_reg(changes_l_nd[1], changes_l_nd[3], 
+    'traj_length_km', 'informationloss_per', 'trajectory length (km)', 
+    'information loss (%)', 'information loss - same obfuscation radius',
+    'Cloaking_Output_100124/Metrics/plots')
+#%% under 60 seconds
+get_scatter_reg(changes_l_nd[21], changes_l_nd[7], 
+    'traj_length_km', 'informationloss_per', 'trajectory length (km)', 
+    'information loss (%)', 'information loss - same obfuscation radius',
+    'Cloaking_Output_100124/Metrics/plots')
+
+#%% over 60 seconds
+get_scatter_reg(changes_l_nd[9], changes_l_nd[11], 
+    'traj_length_km', 'informationloss_per', 'trajectory length (km)', 
+    'information loss (%)', 'information loss - same obfuscation radius',
+    'Cloaking_Output_100124/Metrics/plots')
+
+#%% under 10 seconds
+get_scatter_reg(changes_l_nd[13], changes_l_nd[15], 
+    'traj_length_km', 'informationloss_per', 'trajectory length (km)', 
+    'information loss (%)', 'information loss - same obfuscation radius',
+    'Cloaking_Output_100124/Metrics/plots')
+
+#%% over 10 seconds
+get_scatter_reg(changes_l_nd[17], changes_l_nd[19], 
+    'traj_length_km', 'informationloss_per', 'trajectory length (km)', 
+    'information loss (%)', 'information loss - same obfuscation radius',
+    'Cloaking_Output_100124/Metrics/plots')
+
+## b 500
+#%%
+get_scatter_reg(changes_l_nd[2], changes_l_nd[4], 
+    'traj_length_km', 'informationloss_per', 'trajectory length (km)', 
+    'information loss (%)', 'information loss - same obfuscation radius',
+    'Cloaking_Output_100124/Metrics/plots')
+
+
+#%% under 60
+get_scatter_reg(changes_l_nd[6], changes_l_nd[8], 
+    'traj_length_km', 'informationloss_per', 'trajectory length (km)', 
+    'information loss (%)', 'information loss - same obfuscation radius',
+    'Cloaking_Output_100124/Metrics/plots')
+
+#%% over 60
+get_scatter_reg(changes_l_nd[10], changes_l_nd[12], 
+    'traj_length_km', 'informationloss_per', 'trajectory length (km)', 
+    'information loss (%)', 'information loss - same obfuscation radius',
+    'Cloaking_Output_100124/Metrics/plots')
+
+#%% under 10
+get_scatter_reg(changes_l_nd[14], changes_l_nd[16], 
+    'traj_length_km', 'informationloss_per', 'trajectory length (km)', 
+    'information loss (%)', 'information loss - same obfuscation radius',
+    'Cloaking_Output_100124/Metrics/plots')
+
+#%% over 10
+get_scatter_reg(changes_l_nd[18], changes_l_nd[20], 
+    'traj_length_km', 'informationloss_per', 'trajectory length (km)', 
+    'information loss (%)', 'information loss - same obfuscation radius',
+    'Cloaking_Output_100124/Metrics/plots')
+
+#%%
+
+
+### same sensitivity level (t5), increased obfuscation radius
+##### information loss vs trajectory length #####
+#%% t5
+get_scatter_reg(changes_l_nd[3], changes_l_nd[4], 
+    'traj_length_km', 'informationloss_per', 'trajectory length (km)', 
+    'information loss (%)', 'information loss - same significance level',
+    'Cloaking_Output_100124/Metrics/plots')
+#%% under 60 seconds, t5
+get_scatter_reg(changes_l_nd[7], changes_l_nd[8], 
+    'traj_length_km', 'informationloss_per', 'trajectory length (km)', 
+    'information loss (%)', 'information loss - same significance level',
+    'Cloaking_Output_100124/Metrics/plots')
+
+#%% over 60 seconds, t5
+get_scatter_reg(changes_l_nd[11], changes_l_nd[12], 
+    'traj_length_km', 'informationloss_per', 'trajectory length (km)', 
+    'information loss (%)', 'information loss - same significance level',
+    'Cloaking_Output_100124/Metrics/plots')
+
+#%% under 10 seconds, t5
+get_scatter_reg(changes_l_nd[15], changes_l_nd[16], 
+    'traj_length_km', 'informationloss_per', 'trajectory length (km)', 
+    'information loss (%)', 'information loss - same significance level',
+    'Cloaking_Output_100124/Metrics/plots')
+
+#%% over 10 seconds, t5
+get_scatter_reg(changes_l_nd[19], changes_l_nd[20], 
+    'traj_length_km', 'informationloss_per', 'trajectory length (km)', 
+    'information loss (%)', 'information loss - same significance level',
+    'Cloaking_Output_100124/Metrics/plots')
+
+
+
+#%% increasing obfuscation radius t2
+get_scatter_reg(changes_l_nd[1], changes_l_nd[2], 
+    'traj_length_km', 'informationloss_per', 'trajectory length (km)', 
+    'information loss (%)', 'information loss - same significance level',
+    'Cloaking_Output_100124/Metrics/plots')
+
+#%% under 60, t2
+get_scatter_reg(changes_l_nd[6], changes_l_nd[21], 
+    'traj_length_km', 'informationloss_per', 'trajectory length (km)', 
+    'information loss (%)', 'information loss - same significance level',
+    'Cloaking_Output_100124/Metrics/plots')
+#%% over 60, t2
+get_scatter_reg(changes_l_nd[9], changes_l_nd[10], 
+    'traj_length_km', 'informationloss_per', 'trajectory length (km)', 
+    'information loss (%)', 'information loss - same significance level',
+    'Cloaking_Output_100124/Metrics/plots')
+
+#%% under 10, t2
+get_scatter_reg(changes_l_nd[13], changes_l_nd[14], 
+    'traj_length_km', 'informationloss_per', 'trajectory length (km)', 
+    'information loss (%)', 'information loss - same significance level',
+    'Cloaking_Output_100124/Metrics/plots')
+#%% over 10, t2
+get_scatter_reg(changes_l_nd[17], changes_l_nd[18], 
+    'traj_length_km', 'informationloss_per', 'trajectory length (km)', 
+    'information loss (%)', 'information loss - same significance level',
+    'Cloaking_Output_100124/Metrics/plots')
