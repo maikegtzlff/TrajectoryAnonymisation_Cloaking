@@ -19,13 +19,13 @@ mpd.show_versions()
 # set wd
 os.chdir('H:/DataProcessing/MovementAnonymisation/')
 
-# load data
-df = pd.read_csv('raw_data/pre-lockdown/A_1_8_03.csv')
-
-#%%
-print('number of raw trajectory points: ', len(df)) # 36,234,702
-print('number of users: ', df.hashed_id.nunique()) # 181,867
+#%% load data
+columns = ['nzl', 'hashed_id', 'latitude', 'longitude', 'unix_timestamp', 'geom', 'na', 'hashed_id_2']
+df = pd.read_csv('raw_data/top100users_alltime/maike_test_all.csv', header=None, sep="\t", names=columns)
+print(df.hashed_id.equals(df.hashed_id_2))
 df.head()
+#%%
+df.na.unique()
 
 #%% datetime from unix timestamp
 df['datetime_gmt'] = pd.to_datetime(df['unix_timestamp'], unit='s') 
@@ -37,11 +37,11 @@ print(df.dtypes)
 df.head()
 
 #%%
-print('number of raw trajectory points: ', len(df)) # 36,234,702
-print('number of users: ', df.hashed_id.nunique()) # 181,867
-print('duration of data collection: ', df.datetime_akl_tz.max() - df.datetime_akl_tz.min()) # Timedelta('7 days 00:00:00')
-print('first data collection: ', df.datetime_akl_tz.min()) # 2020-02-29 11:00:00+13:00
-print('last data collection: ', df.datetime_akl_tz.max()) # 2020-03-07 11:00:00+13:00
+print('number of raw trajectory points: ', len(df)) # 17,135,795
+print('number of users: ', df.hashed_id.nunique()) # 100 (pre-selected, those are the most active ones in the 1 week data sample pre-lockdown from 2020-02-29 to 2020-03-07)
+print('duration of data collection: ', df.datetime_akl_tz.max() - df.datetime_akl_tz.min()) #  699 days 23:55:15
+print('first data collection: ', df.datetime_akl_tz.min()) # 2019-01-01 13:04:43+13:00
+print('last data collection: ', df.datetime_akl_tz.max()) # 2020-12-01 12:59:58+13:00
 
 #%% add point and trajectory id to df
 # get date only for trajectory id
@@ -56,31 +56,29 @@ df.head()
 
 
 #%% find most active user/ users with most trajectory points (to reduce data sample)
-# users must have at least 70 weekly trajectory points for clustering
+# users must have at least 70 weekly trajectory points for clustering 
 #df.groupby('hashed_id')['nzl'].count()
-user_count = df.groupby('hashed_id')['nzl'].count().reset_index().sort_values('nzl', ascending=False)
-user_count.rename(columns={'nzl': 'tpts_u_raw'}, inplace=True, errors="raise")#%% reduce df, only keep user id in df of top250 users
-print('number of users with less than 70 trajectory points in sample', len(user_count[user_count['tpts_u_raw'] <70]))
-user_top100 = user_count.head(100)
-print('for top 100 users: minimum number of points by user must be > 70: ', user_top100.tpts_u_raw.min() > 70, ', expected True')
-user_top100.head()
-
-
-
-#%% reduce df, only keep user id in df of top 100 users
-df_top100 = df.merge(user_top100, left_on='hashed_id', right_on='hashed_id', suffixes=('_left', '_right'))
-print('Number of points in sample: ', len(df_top100)) 
-# 1,563,951 points for top 250 users
-# 780,581 points for top 100 users
-print('Number of users in sample: ', df_top100.hashed_id.nunique()) # 100
-df_top100.head()
+# get week number by year
+df['Year_WeekNr'] = df['datetime_akl_tz'].dt.isocalendar().year.astype('str') + '_' + df['datetime_akl_tz'].dt.isocalendar().week.astype('str')
 
 #%%
-print(df_top100.hashed_id.nunique())
-print(df_top100.trajectory_id.nunique())
-print(len(df_top100))
+user_count = df.groupby(['hashed_id', 'Year_WeekNr'])['nzl'].count().reset_index().sort_values('nzl', ascending=False)
+user_count.rename(columns={'nzl': 'weeklypts_u_raw'}, inplace=True, errors="raise")
+user_count
+#%% number of users not fulfilling criteria
+print('number of users with less than 70 trajectory points in sample', user_count[user_count['weeklypts_u_raw'] <70].hashed_id.nunique()) # 73
+#%% identify users with at least one week with less than 70 trajectory points
+user_LowWeeklyAcitivty = user_count[user_count['weeklypts_u_raw'] <70].hashed_id.unique()
+df_activeusers = df[~df['hashed_id'].isin(user_LowWeeklyAcitivty)]
+print(len(df))
+print(len(df_activeusers))
+print(len(df)-len(df_activeusers)) # number of points removed
+print(df.hashed_id.nunique() - df_activeusers.hashed_id.nunique() == user_count[user_count['weeklypts_u_raw'] <70].hashed_id.nunique())
+print(user_count[user_count['weeklypts_u_raw'] <70].hashed_id.nunique()) # 73
+print(df_activeusers.hashed_id.nunique()) # 27
+
 #%% save to csv
-df_top100.to_csv('Output_291123/A_1_8_03_top100.csv', index=False)  
+df_activeusers.to_csv('Output_Cloaking_top100_alltime/A_1_8_03_top100_alltime_activeusers.csv', index=False)  
 
 
 
