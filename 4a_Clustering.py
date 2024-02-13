@@ -6,18 +6,21 @@ import shapely
 from shapely.geometry import MultiPoint
 
 # set wd
-os.chdir('H:/DataProcessing/MovementAnonymisation/')
+#os.chdir('H:/DataProcessing/MovementAnonymisation/')
+os.chdir('/Users/maikegatzlaff/Library/CloudStorage/OneDrive-TheUniversityofAuckland/DataProcessing/MovementAnonymisation/Cloaking_top100_alltime/')
+
 
 #%%# load data - STOPS ONLY
-stop_segments = pd.read_csv('Output_291123/A_1_8_03_top100_ftdf_150kmh_noisefiltered_rg_stops.csv') # includes info on stops and trajectory length etc
+stop_segments = pd.read_csv('Output_Cloaking_top100_alltime/stops/A_1_8_03_top100_ftdf_150kmh_noisefiltered_stop_segments_inclDuration.csv') # includes info on stops and trajectory length etc
 
-# add datetime
-stop_segments['datetime_akl_tz_dt'] = pd.to_datetime(stop_segments['datetime_akl_tz']) 
-print('currently no timezone assigned? ', stop_segments['datetime_akl_tz_dt'].dt.tz)
-stop_segments['datetime_akl_tz_dt'] = stop_segments['datetime_akl_tz_dt'].dt.tz_convert('Pacific/Auckland')
-print('currently no timezone assigned? ', stop_segments['datetime_akl_tz_dt'].dt.tz)
+# add datetime from unix timestamp
+stop_segments['datetime_gmt'] = pd.to_datetime(stop_segments['unix_timestamp'], unit='s') 
+print('currently no timezone assigned: ', stop_segments['datetime_gmt'].dt.tz is None, 'expect True')
+stop_segments['datetime_gmt_tz'] = stop_segments['datetime_gmt'].dt.tz_localize('UTC')
+stop_segments['datetime_akl_tz'] = stop_segments['datetime_gmt_tz'].dt.tz_convert('Pacific/Auckland') # works, start and end time in local time
+print('currently no timezone assigned? ', stop_segments['datetime_akl_tz'].dt.tz is None, 'expect False')
 print(stop_segments.dtypes)
-stop_segments.head(1)
+stop_segments.head()
 
 #%%
 print(len(stop_segments))
@@ -30,32 +33,44 @@ print(stop_segments.tid.nunique())
 # based on https://geoffboeing.com/2014/08/clustering-to-reduce-spatial-data-set-size/
 # https://scikit-learn.org/stable/auto_examples/cluster/plot_dbscan.html#sphx-glr-auto-examples-cluster-plot-dbscan-py
 
+import geopandas as gpd
+import pandas as pd
+
 import numpy as np
 from sklearn.cluster import DBSCAN
 from geopy.distance import great_circle
 from shapely.geometry import MultiPoint
 
 def get_cluster(gdf, radius, min_points): # radius in km
-    print('input gdf must be in epsg crs 4326, must have lat and lng columns')
+    # control input fulfills requirements
+    # must be a gdf 
+    # crs must be epsg 4326
+    # must have lat and lng columns
+    if isinstance(gdf, gpd.geodataframe.GeoDataFrame) and gdf.crs == 4326 and set(['lat','lng']).issubset(gdf.columns):
+        # clustering
 
-    matrix = gdf[["lat", "lng"]].to_numpy()
+        matrix = gdf[['lat', 'lng']].to_numpy()
 
-    kms_per_radian = 6371.0088
-    epsilon = radius / kms_per_radian
+        kms_per_radian = 6371.0088
+        epsilon = radius / kms_per_radian
 
-    db = DBSCAN(eps=epsilon, min_samples=min_points, algorithm='ball_tree', metric='haversine').fit(np.radians(matrix))
-    cluster_labels = db.labels_
-    num_clusters = len(set(cluster_labels))
-    n_noise_ = list(cluster_labels).count(-1)
-    clusters_DBSCAN = pd.Series([matrix[cluster_labels == n] for n in range(num_clusters)])
-    print('Number of clusters: {}'.format(num_clusters))
-    print("Estimated number of noise points: %d" % n_noise_)
+        db = DBSCAN(eps=epsilon, min_samples=min_points, algorithm='ball_tree', metric='haversine').fit(np.radians(matrix))
+        cluster_labels = db.labels_
+        num_clusters = len(set(cluster_labels))
+        n_noise_ = list(cluster_labels).count(-1)
+        clusters_DBSCAN = pd.Series([matrix[cluster_labels == n] for n in range(num_clusters)])
+        print('Number of clusters: {}'.format(num_clusters))
+        print('Estimated number of noise points: %d' % n_noise_)
 
-    # adding cluster labels to gdf
-    cluster_gdf = gdf
-    cluster_gdf['cluster'] = cluster_labels
+        # adding cluster labels to gdf
+        cluster_gdf = gdf
+        cluster_gdf['cluster'] = cluster_labels
 
-    return(cluster_gdf)
+        return(cluster_gdf)
+    
+    else:
+        print('input gdf must be in epsg crs 4326, must have lat and lng columns')
+
 
 #%% prep data
 # get_cluster function requires lat lng columns IN DEGREES (4326)
@@ -71,62 +86,52 @@ stop_segments_gdf_4326.head()
 
 
 
-#%% columns for empty df
-print(stop_segments_gdf_4326.columns)
 
 
 #%%
-#stops_clustered = pd.DataFrame(columns = ['datetime_akl_tz_dt', 'nzl', 'uid', 'unix_timestamp', 'geom',
-#       'datetime_gmt', 'datetime_gmt_tz', 'datetime_akl_tz', 'date', 'tid',
-#       'point_id', 'n', 'datetime', 'geom_staypoint',
-#       'radius_of_gyration_u_km', 'lng', 'lat', 'stop_id',
-#       'geom_stop_median_loc', 'stop_start', 'stop_end', 'stop_duration_s',
-#       'geometry']) # empty df
-stops_clustered = pd.DataFrame(columns = ['datetime_akl_tz_dt', 'nzl', 'uid', 'unix_timestamp', 'geom',
-       'datetime_gmt', 'datetime_gmt_tz', 'datetime_akl_tz', 'date', 'tid',
-       'point_id', 'tpts_u_raw', 'datetime', 'geom_staypoint',
-       'radius_of_gyration_u_km', 'tpts_u', 'tpts_t', 't_si', 't_l_m',
-       'traj_sampling_s', 'traj_length_km', 'u_min_traj_sampling_s',
-       'u_min_traj_length_km', 'u_max_traj_sampling_s', 'u_max_traj_length_km',
-       'u_median_traj_sampling_s', 'u_median_traj_length_km', 'lng', 'lat',
-       'stop_id', 'geom_stop_median_loc', 'stop_start', 'stop_end',
-       'stop_duration_s', 'geometry']) # empty df
-    
+stop_segments_gdf_4326.groupby(['uid']).count()
+# 9af1aaa9ad4d076028a31102ef23fd16eeee2e32	145,666 - all users before had less trajeectory points
+#%% saving memory by only looking at users with less than 100k trajectory points
+u_p_n = stop_segments_gdf_4326.groupby(['uid'])['nzl'].count().to_frame().reset_index()
+u_p_n_u100k = u_p_n[u_p_n['nzl'] <100000]
+u_p_n_u100k_list = u_p_n_u100k['uid'].values.tolist()
+# filter df by users in list
+u_p_n_u100k_mask = stop_segments_gdf_4326['uid'].isin(u_p_n_u100k_list)
+u_p_n_u100k_df = stop_segments_gdf_4326[u_p_n_u100k_mask]
+print(u_p_n_u100k_df.uid.nunique()) # 22 uids, office computer: stops DBSCAN with loop 19, uid:e110ea3a61c5bb2984e1e4fe6f5fd4ef36762035, number of trajecory points by user 83668 - MemoryError: bad allocation - but worked for user uid:81f5ef2a49ed456cfbd0fb819af4ff019d09ed4d with 89818 points
+u_p_n_u100k_df
 
-# clustering by USER - based on stop points
-for i in stop_segments_gdf_4326.uid.unique():
-    print('uid:', i)
-    stop_segments_gdf_4326_s = stop_segments_gdf_4326.loc[stop_segments_gdf_4326.uid == i] # subset dataframe for unique user id
 
-    # get clusters for user
-    cluster_u = get_cluster(stop_segments_gdf_4326_s, 0.06, 4) # RADIUS IN KM (5 meters less than stop detection, based on Lucchini et al. (2021)), min 4 points 
-    stops_clustered = pd.concat([stops_clustered, cluster_u]) # append subdf to df
+#%% working with lists
+emptylist = []
 
-stops_clustered.head()
+grouped = stop_segments_gdf_4326.groupby(['uid']) #u_p_n_u100k_df.groupby(['uid'])
+n= 1
 
-# cluster id will not be unique in full dataset: # create unique cluster id per uid
-stops_clustered['cluster_id'] = stops_clustered['cluster'].astype(str) + '_' + stops_clustered['uid']
+for u, g in grouped:
+    print('loop count:', n)
+    print('uid:' + str(u))
+    #print(type(g)) # gdf
+    print('number of trajecory points by user', len(g))
+    #print(g)
 
-print(type(stops_clustered)) # outputs a df, has no crs
-print(stops_clustered.shape[0]) 
+    emptylist.append(get_cluster(g, 0.06, 4)) # must be overriding previous dictonary entries, as only the last user is stored
+    n=n+1 
 
-# create geodataframe
-clustered_stop_segments_gdf_4326 = gpd.GeoDataFrame(
-    stops_clustered, geometry=stops_clustered.geometry, crs='EPSG:4326')
-print(clustered_stop_segments_gdf_4326.crs)
-print(clustered_stop_segments_gdf_4326.geometry)
-
-# setting crs to 2193
-clustered_stop_segments_gdf_2193 = clustered_stop_segments_gdf_4326.to_crs(2193)
-print(clustered_stop_segments_gdf_2193.crs)
-print(clustered_stop_segments_gdf_2193.geometry)
-
-clustered_stop_segments_gdf_2193.head()
+#list to df
+stops_clustered = gpd.GeoDataFrame(pd.concat(emptylist, ignore_index=True), crs=emptylist[0].crs)
+stops_clustered
 
 #%%
-print(len(clustered_stop_segments_gdf_2193))
-print(clustered_stop_segments_gdf_2193.uid.nunique())
-print(clustered_stop_segments_gdf_2193.tid.nunique())
+print(stops_clustered.crs)
+print(stops_clustered.geometry)
+#%%
+stops_clustered.to_csv('Output_Cloaking_top100_alltime/stops/clustering/A_1_8_03_top100_ftdf_150kmh_noisefiltered_stop_segments_clustered.csv', index=False)  
+
+
+
+
+
 
 #%% function to get cluster centroids
 def get_cluster_centroid(gdf):
@@ -181,5 +186,5 @@ print(list(clustered_stop_segments_centroids_gdf_4326.columns))
 
 
 #%% save as csv
-clustered_stop_segments_centroids_gdf_4326.to_csv('Output_291123/A_1_8_03_top100_ftdf_150kmh_noisefiltered_rg_stops_clustered.csv', index=False)  
-
+clustered_stop_segments_centroids_gdf_4326.to_csv('Output_Cloaking_top100_alltime/stops/clustering/A_1_8_03_top100_ftdf_150kmh_noisefiltered_stop_segments_clustered.csv', index=False)  
+#%%
