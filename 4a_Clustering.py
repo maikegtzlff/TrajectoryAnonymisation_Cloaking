@@ -105,7 +105,7 @@ u_p_n_u100k_df
 #%% working with lists
 emptylist = []
 
-grouped = stop_segments_gdf_4326.groupby(['uid']) #u_p_n_u100k_df.groupby(['uid'])
+grouped = u_p_n_u100k_df.groupby(['uid']) #stop_segments_gdf_4326.groupby(['uid']) # kernel crashes on mac/ bad memory error on pc for users with over 100k points
 n= 1
 
 for u, g in grouped:
@@ -120,17 +120,14 @@ for u, g in grouped:
 
 #list to df
 stops_clustered = gpd.GeoDataFrame(pd.concat(emptylist, ignore_index=True), crs=emptylist[0].crs)
+stops_clustered.rename(columns={'cluster':'cluster_id'}, inplace=True)
 stops_clustered
 
 #%%
 print(stops_clustered.crs)
 print(stops_clustered.geometry)
-#%%
-stops_clustered.to_csv('Output_Cloaking_top100_alltime/stops/clustering/A_1_8_03_top100_ftdf_150kmh_noisefiltered_stop_segments_clustered.csv', index=False)  
-
-
-
-
+#%% save clustered stop segments to csv 
+stops_clustered.to_csv('Output_Cloaking_top100_alltime/stops/clustering/A_1_8_03_top100_ftdf_150kmh_noisefiltered_stop_segments_clustered_u100k.csv', index=False)  # less than 100k points per user, 22 users
 
 
 #%% function to get cluster centroids
@@ -174,17 +171,18 @@ def get_cluster_centroid(gdf):
     return(clustered_c_stop_segments_gdf_4326)
 
 #%% get CLUSTER CENTROIDS
-clustered_stop_segments_centroids_gdf_4326 = get_cluster_centroid(clustered_stop_segments_gdf_4326)
-clustered_stop_segments_centroids_gdf_4326.head()
+stops_clustered_centroids = get_cluster_centroid(stops_clustered)
+stops_clustered_centroids.head()
 
 #%%
-print(len(clustered_stop_segments_centroids_gdf_4326))
-print(clustered_stop_segments_centroids_gdf_4326.uid.nunique())
-print(clustered_stop_segments_centroids_gdf_4326.tid.nunique())
-print(list(clustered_stop_segments_centroids_gdf_4326.columns))
+print(len(stops_clustered_centroids))
+print(stops_clustered_centroids.uid.nunique())
+print(stops_clustered_centroids.tid.nunique())
+print(list(stops_clustered_centroids.columns))
 
 
 
 #%% save as csv
-clustered_stop_segments_centroids_gdf_4326.to_csv('Output_Cloaking_top100_alltime/stops/clustering/A_1_8_03_top100_ftdf_150kmh_noisefiltered_stop_segments_clustered.csv', index=False)  
+stops_clustered_centroids.to_csv('Output_Cloaking_top100_alltime/stops/clustering/A_1_8_03_top100_ftdf_150kmh_noisefiltered_stop_segments_clustered_centroids_u100k.csv', index=False)  
+
 #%%
