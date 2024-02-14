@@ -7,8 +7,6 @@ os.chdir('H:/DataProcessing/MovementAnonymisation/')
 #%%# load data
 stop_segments_clustered_workhome_nn_df = pd.read_csv('Output_Cloaking_top100_alltime/stops/clustering/A_1_8_03_top100_ftdf_150kmh_noisefiltered_stop_segments_clustered_centroids_u100k_workhome_nn.csv')
 
-#%%
-# add datetime
 #%% add datetime from unix timestamp
 stop_segments_clustered_workhome_nn_df['datetime_gmt'] = pd.to_datetime(stop_segments_clustered_workhome_nn_df['unix_timestamp'], unit='s') 
 print('currently no timezone assigned: ', stop_segments_clustered_workhome_nn_df['datetime_gmt'].dt.tz is None, 'expect True')
