@@ -6,14 +6,15 @@ import numpy as np
 os.chdir('H:/DataProcessing/MovementAnonymisation/')
 
 #%%# load data
-stop_segments_clustered_df = pd.read_csv('Output_Cloaking_top100_alltime/stops/clustering/A_1_8_03_top100_ftdf_150kmh_noisefiltered_stop_segments_clustered_centroids_u100k.csv')
-#%% add datetime from unix timestamp
-stop_segments_clustered_df['datetime_gmt'] = pd.to_datetime(stop_segments_clustered_df['unix_timestamp'], unit='s') 
-print('currently no timezone assigned: ', stop_segments_clustered_df['datetime_gmt'].dt.tz is None, 'expect True')
-stop_segments_clustered_df['datetime_gmt_tz'] = stop_segments_clustered_df['datetime_gmt'].dt.tz_localize('UTC')
-stop_segments_clustered_df['datetime_akl_tz'] = stop_segments_clustered_df['datetime_gmt_tz'].dt.tz_convert('Pacific/Auckland') # works, start and end time in local time
-print('currently no timezone assigned? ', stop_segments_clustered_df['datetime_akl_tz'].dt.tz is None, 'expect False')
+stop_segments_clustered_df = pd.read_csv('Output_291123/A_1_8_03_top100_ftdf_150kmh_noisefiltered_rg_stops_clustered.csv')
+
+# add datetime
+stop_segments_clustered_df['datetime_akl_tz_dt'] = pd.to_datetime(stop_segments_clustered_df['datetime_akl_tz']) 
+print('currently no timezone assigned? ', stop_segments_clustered_df['datetime_akl_tz_dt'].dt.tz)
+stop_segments_clustered_df['datetime_akl_tz_dt'] = stop_segments_clustered_df['datetime_akl_tz_dt'].dt.tz_convert('Pacific/Auckland')
+print('currently no timezone assigned? ', stop_segments_clustered_df['datetime_akl_tz_dt'].dt.tz)
 print(stop_segments_clustered_df.dtypes)
+
 stop_segments_clustered_df.head()
 
 #%%
@@ -21,19 +22,18 @@ print(len(stop_segments_clustered_df))
 print(stop_segments_clustered_df.uid.nunique())
 print(stop_segments_clustered_df.tid.nunique())
 
+
 #%% remove noise
-stop_segments_clustered_df_nn = stop_segments_clustered_df.loc[stop_segments_clustered_df['cluster_id'] != -1].copy()
-stop_segments_clustered_df_nn.cluster_id.min()
+stop_segments_clustered_df_nn = stop_segments_clustered_df.loc[stop_segments_clustered_df['cluster'] != -1].copy()
+stop_segments_clustered_df_nn.cluster.min()
 
 #%%
 print(len(stop_segments_clustered_df_nn))
 print(stop_segments_clustered_df_nn.uid.nunique())
 print(stop_segments_clustered_df_nn.tid.nunique())
+
 #%%
-#%%
-stop_segments_clustered_df_nn['hour'] = stop_segments_clustered_df_nn['datetime_akl_tz_dt'].apply(lambda x: x.hours)
-#%%
-# NO moving window of 28 days 
+# moving window of 28 days // data sample only covers one week
 # Luchini et al. (2021): "for each user i and stop si(t) in a day t, we aggreaget the time spent in t-14,t+14 days into two buckets:
 # potential residential time: we sum the time between 8pm and 4 am spent in stop si
 # potential work time: we sum the weekday time between 9am and 5pm spent in stop s.
@@ -43,14 +43,13 @@ stop_segments_clustered_df_nn['hour'] = stop_segments_clustered_df_nn['datetime_
 # look at clusters
 
 # add hour and weekday information to stop segments
-#%%
-stop_segments_clustered_df_nn['hour'] = stop_segments_clustered_df_nn['datetime_akl_tz'].dt.hour
-stop_segments_clustered_df_nn['day'] = stop_segments_clustered_df_nn['datetime_akl_tz'].dt.weekday # where Monday is 0 and Sunday is 6
+stop_segments_clustered_df_nn['hour'] = stop_segments_clustered_df_nn['datetime_akl_tz_dt'].dt.hour
+stop_segments_clustered_df_nn['day'] = stop_segments_clustered_df_nn['datetime_akl_tz_dt'].dt.weekday # where Monday is 0 and Sunday is 6
 
 # column for frequency of visits (min 3 days a week)
-# stop_segment_id_x = 1 visit
+# stop_id = 1 visit
 # interested in visits to cluster_ids on differnet days
-c_visits_daily = stop_segments_clustered_df_nn.groupby(['cluster_id','day'])['stop_segment_id_x'].count().to_frame().reset_index() # clustered stay points by day
+c_visits_daily = stop_segments_clustered_df_nn.groupby(['cluster_id','day'])['stop_id'].count().to_frame().reset_index() # clustered stay points by day
 # c_visits_daily # i.e. cluster_id 0.0_05001957978e7d64c4c542c191feb5e9d5365a13 has visits on 5 days, cluster 9.0_fbe906873514e9223ef147d6b827dd559c378aa7	 has visits on 1 day
 c_vistis_weekly = c_visits_daily.groupby(['cluster_id'])['day'].count().to_frame().reset_index()
 c_vistis_weekly.rename(columns={'day': 'n_weekly_visits'}, inplace=True) # WEEKLY BECAUSE DATA SAMPLE IS FOR ONE WEEK ONLY
@@ -84,8 +83,8 @@ stop_segments_clustered_df_nn_freq.head()
 
 #%% per user, find cluster most time spent at for potential work and home location
 #  aggregate the time spent at potential home/ work cluster 
-# keep only one stay point representing the stop_segment_id_x per cluster (stop_segment_id_x is linked to stop length)
-stop_segments_clustered_df_nn_freq_stopid = stop_segments_clustered_df_nn_freq.sort_values('stop_segment_id_x').drop_duplicates(subset=['stop_segment_id_x']) # keeps first occurance of stop_segment_id_x
+# keep only one stay point representing the stop_id per cluster (stop_id is linked to stop length)
+stop_segments_clustered_df_nn_freq_stopid = stop_segments_clustered_df_nn_freq.sort_values('stop_id').drop_duplicates(subset=['stop_id']) # keeps first occurance of stop_id
 # get total time spent at cluster
 c_time = stop_segments_clustered_df_nn_freq_stopid.groupby('cluster_id')['stop_duration_s'].sum().to_frame().reset_index()
 c_time.rename(columns={'stop_duration_s': 'c_sum_stop_duration_s'}, inplace=True)
@@ -180,7 +179,7 @@ cluster_proxy_o1_count
 #%%
 cluster_proxy_o1_df['proxy_home_work_nnan'] = cluster_proxy_o1_df['proxy_home_work'].copy()
 cluster_proxy_o1_df['proxy_home_work_nnan'] = cluster_proxy_o1_df['proxy_home_work_nnan'].fillna(-999)
-cluster_proxy_o1_count_nnan = cluster_proxy_o1_df.groupby(['cluster_id', 'proxy_home_work_nnan'])['stop_segment_id_x'].count().to_frame().reset_index()
+cluster_proxy_o1_count_nnan = cluster_proxy_o1_df.groupby(['cluster_id', 'proxy_home_work_nnan'])['stop_id'].count().to_frame().reset_index()
 
 print(cluster_proxy_o1_count_nnan.cluster_id.nunique())
 print(cluster_proxy_o1_count_nnan.proxy_home_work_nnan.unique())
@@ -206,7 +205,7 @@ cluster_proxy_o1_count_nnan_s = cluster_proxy_o1_count_nnan.sort_values(['cluste
               ascending = [True, True])
 # drop duplicates, keep first occurence
 cluster_proxy_o1_count_nnan_s_p = cluster_proxy_o1_count_nnan_s.drop_duplicates(subset=['cluster_id'])
-print(cluster_proxy_o1_count_nnan_s_p.groupby(['proxy_home_work_nnan'])['stop_segment_id_x'].count()) # mostly home locations, 2 work clusters
+print(cluster_proxy_o1_count_nnan_s_p.groupby(['proxy_home_work_nnan'])['stop_id'].count()) # mostly home locations, 2 work clusters
 cluster_proxy_o1_count_nnan_s_p
 
 #%% add final cluster home work allocation to df
@@ -222,4 +221,4 @@ print(len(stop_segments_clustered_workhome_final))
 print(stop_segments_clustered_workhome_final.uid.nunique())
 print(stop_segments_clustered_workhome_final.tid.nunique())
 #%% save as csv
-stop_segments_clustered_workhome_final.to_csv('Output_Cloaking_top100_alltime/stops/clustering/A_1_8_03_top100_ftdf_150kmh_noisefiltered_stop_segments_clustered_centroids_u100k_workhome.csv', index=False)  
+stop_segments_clustered_workhome_final.to_csv('Output_291123/A_1_8_03_top100_ftdf_150kmh_noisefiltered_rg_stops_clustered_workhome.csv', index=False)  
