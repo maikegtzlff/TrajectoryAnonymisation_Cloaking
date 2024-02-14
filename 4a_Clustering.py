@@ -86,11 +86,6 @@ stop_segments_gdf_4326.head()
 
 
 
-
-
-#%%
-stop_segments_gdf_4326.groupby(['uid']).count()
-# 9af1aaa9ad4d076028a31102ef23fd16eeee2e32	145,666 - all users before had less trajeectory points
 #%% saving memory by only looking at users with less than 100k trajectory points
 u_p_n = stop_segments_gdf_4326.groupby(['uid'])['nzl'].count().to_frame().reset_index()
 u_p_n_u100k = u_p_n[u_p_n['nzl'] <100000]
