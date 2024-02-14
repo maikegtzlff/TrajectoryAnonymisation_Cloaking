@@ -120,8 +120,11 @@ for u, g in grouped:
 
 #list to df
 stops_clustered = gpd.GeoDataFrame(pd.concat(emptylist, ignore_index=True), crs=emptylist[0].crs)
-stops_clustered.rename(columns={'cluster':'cluster_id'}, inplace=True)
-stops_clustered
+stops_clustered.head()
+
+#%% create a cluster id which is unique for each user
+stops_clustered['cluster_id'] = stops_clustered['uid'] + '_' + stops_clustered['cluster'].astype('str')
+stops_clustered.head()
 
 #%%
 print(stops_clustered.crs)
@@ -131,6 +134,8 @@ stops_clustered.to_csv('Output_Cloaking_top100_alltime/stops/clustering/A_1_8_03
 
 
 #%% function to get cluster centroids
+from shapely.geometry import MultiPoint
+
 def get_cluster_centroid(gdf):
     # group stay points by cluster id
     grouped_stops = gdf.groupby('cluster_id')
@@ -166,8 +171,7 @@ def get_cluster_centroid(gdf):
     clustered_c_stop_segments_gdf_4326 = gdf.merge(c_centroids_df, on='cluster_id')
     print('Number of centroids', c_centroids_df.shape[0]) 
     print('Number of centroid ids', gdf.cluster_id.nunique()) 
-    print('Number of clustered stop points', gdf.shape[0]) 
-    print('Number of clustered stop points with centroid information', gdf.shape[0]) 
+    print('Number of clustered stop segments with centroid information', gdf.shape[0]) 
     return(clustered_c_stop_segments_gdf_4326)
 
 #%% get CLUSTER CENTROIDS
