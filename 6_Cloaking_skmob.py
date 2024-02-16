@@ -43,10 +43,10 @@ t_gdf = gpd.GeoDataFrame(
     t, geometry=gpd.points_from_xy(t.lng, t.lat))
 
 # set crs
-t_2193_r = t_gdf.set_crs(4326, allow_override=True).to_crs(2193)
-print(t_2193_r.crs)
-print(t_2193_r.head())
-t_2193_r.head(250).plot()
+t_2193_sig = t_gdf.set_crs(4326, allow_override=True).to_crs(2193)
+print(t_2193_sig.crs)
+print(t_2193_sig.head())
+t_2193_sig.head(250).plot()
 
 
 
@@ -54,7 +54,7 @@ t_2193_r.head(250).plot()
 
 #%% look at cluster centroids to create gfd of potentially sensitive locations
 import shapely
-c = t_2193_r[t_2193_r['centroid'].notnull()]
+c = t_2193_sig[t_2193_sig['centroid'].notnull()]
 c.head()
 
 # set geometry column to centroids, ensure crs is correct
@@ -78,7 +78,7 @@ print('Number of centroids in sample: ', c_2193_u.centroid.nunique()) # 4787
 
 ### functions ###
 #%% define function to cloak gdf
-def get_cloaking(top_rank, centroids_gdf, buffer_dist, t_gdf):
+def get_cloaking(top_rank, centroids_gdf, buffer_dist, t_gdf, cmethod):
     '''
     identifies trajectory points within sensitive buffers and removes these from the trajctory gdf
     top_rank = number of top ranks
@@ -159,6 +159,9 @@ def get_cloaking(top_rank, centroids_gdf, buffer_dist, t_gdf):
     # removing pip from trajectory gdf
     tpip_a = tpip_df_u.point_id.unique() # array of points to remove
     tpip_cloaked = t_gdf[~t_gdf['point_id'].isin(tpip_a)] # keeps points not in list = removes points in list
+
+    # add cloaking method to df
+    tpip_cloaked['method'] = cmethod
 
     return(tpip_cloaked)
 
@@ -413,11 +416,6 @@ def get_desc_t(tgdf, desc=True):
 
 
 
-#%%
-t_2193_sig = t_2193_r.copy() # need to change variable name before
-
-
-
 #%% MASKING AND TABLE COMPARING MASKING OUTCOMES
 # skmob environment
 # import skmob
@@ -428,51 +426,40 @@ r =  get_desc_t(t_2193_sig, False)
 r
 
 #%% CLOAKING TOP 2 RANKS
-cloaked_t2_b100 = get_cloaking(2, c_2193_u, 100, t_2193_sig)
-#cloaked_t2_b200 = get_cloaking(2, c_2193_u, 200, t_2193_sig)
-cloaked_t2_b500 = get_cloaking(2, c_2193_u, 500, t_2193_sig)
+cloaked_df_list = []
 
-cloaked_t2_b100.to_csv('Cloaking_Output_100124/A_1_8_03_top100_ftdf_150kmh_nf_d_sigloc_cloaked_t2_b100.csv', index=False) 
-cloaked_t2_b500.to_csv('Cloaking_Output_100124/A_1_8_03_top100_ftdf_150kmh_nf_d_sigloc_cloaked_t2_b500.csv', index=False) 
+cloaked_t2_b100 = get_cloaking(2, c_2193_u, 100, t_2193_sig, 'cloaked_t2_b100')
+cloaked_t2_b200 = get_cloaking(2, c_2193_u, 200, t_2193_sig, 'cloaked_t2_b200')
+cloaked_t2_b500 = get_cloaking(2, c_2193_u, 500, t_2193_sig, 'cloaked_t2_b500')
+
+# append df to list and save to csv
+cloaked_df_list.append(cloaked_t2_b100)
+cloaked_df_list.append(cloaked_t2_b200)
+cloaked_df_list.append(cloaked_t2_b500)
 
 
-#%% calculate information loss
+#%% calculate information loss -skmob
 cloaked_t2_b100_il = get_information_loss(t_2193_sig, cloaked_t2_b100, 'cloaking top2 b100m')
 cloaked_t2_b200_il = get_information_loss(t_2193_sig, cloaked_t2_b200, 'cloaking top2 b200m')
-#cloaked_t2_b500_il = get_information_loss(t_2193_sig, cloaked_t2_b500, 'cloaking top2 b500m')
+cloaked_t2_b500_il = get_information_loss(t_2193_sig, cloaked_t2_b500, 'cloaking top2 b500m')
 # adding to table
-#il = pd.concat([il, cloaked_t2_b100_il, cloaked_t2_b200_il,cloaked_t2_b500_il]) 
-#il.round(2)
+il = pd.concat([il, cloaked_t2_b100_il, cloaked_t2_b200_il,cloaked_t2_b500_il]) 
+il.round(2)
 
-
-#%%
-cloaked_t2_b100.groupby(['cluster_id'])['point_id'].count().reset_index().point_id.unique() 
-# one point per cluster after cloaking
-# based on t = pd.read_csv('Output_ranked/A_1_8_03_top100_trajectories_ranked.csv')
-
-# mutiple points per cluster when using t = pd.read_csv('trajectories_with_sigloc/A_1_8_03_top100_ftdf_150kmh_nf_d_sigloc.csv')
-
-#%%
-cloaked_t2_b100.to_csv('Output_Cloaking/A_1_8_03_top100_ftdf_150kmh_nf_d_sigloc_cloaked_t2_b100.csv', index=False) 
-
-
-#%%
-cloaked_t2_b100.to_csv('Output_Cloaking/A_1_8_03_top100_ftdf_150kmh_nf_d_sigloc_cloaked_t2_b100.csv', index=False) 
-
-
-
-
-
-
-#%%
-#cloaked_t2_b200.to_csv('Output_Cloaking/A_1_8_03_top100_ftdf_150kmh_nf_d_sigloc_cloaked_t2_b200.csv', index=False) 
-#%%
-#cloaked_t2_b500.to_csv('Output_Cloaking/A_1_8_03_top100_ftdf_150kmh_nf_d_sigloc_cloaked_t2_b500.csv', index=False) 
 
 #%%
 # CLOAKING TOP 5 RANKS
-cloaked_t5_b200 = get_cloaking(5, c_2193_u, 200, t_2193_sig)
-cloaked_t5_b500 = get_cloaking(5, c_2193_u, 500, t_2193_sig)
+cloaked_t5_b100 = get_cloaking(5, c_2193_u, 100, t_2193_sig, 'cloaked_t5_b100')
+cloaked_t5_b200 = get_cloaking(5, c_2193_u, 200, t_2193_sig, 'cloaked_t5_b200')
+cloaked_t5_b500 = get_cloaking(5, c_2193_u, 500, t_2193_sig, 'cloaked_t5_b500')
+
+# append df to list and save to csv
+cloaked_df_list.append(cloaked_t5_b100)
+cloaked_df_list.append(cloaked_t5_b200)
+cloaked_df_list.append(cloaked_t5_b500)
+
+
+
 #%% calculate information loss -skmob
 cloaked_t5_b200_il = get_information_loss(t_2193_sig, cloaked_t5_b200, 'cloaking top5 b200m')
 cloaked_t5_b500_il = get_information_loss(t_2193_sig, cloaked_t5_b500, 'cloaking top5 b500m')
@@ -481,19 +468,122 @@ cloaked_t5_b500_il = get_information_loss(t_2193_sig, cloaked_t5_b500, 'cloaking
 il = pd.concat([il, cloaked_t5_b200_il, cloaked_t5_b500_il]) 
 il.round(2)
 
-#%%
-cloaked_t5_b200.to_csv('Output_Cloaking/A_1_8_03_top100_ftdf_150kmh_nf_d_sigloc_cloaked_t5_b200.csv', index=False) 
-cloaked_t5_b500.to_csv('Output_Cloaking/A_1_8_03_top100_ftdf_150kmh_nf_d_sigloc_cloaked_t5_b500.csv', index=False) 
 
 
+#%% save to csv
+pd.concat(cloaked_df_list).to_csv('Output_Cloaking_top100_alltime/stops/cloaking/A_1_8_03_top100_ftdf_150kmh_noisefiltered_significantLocations_cloaked.csv', index=False)
+
+
+#%% load some data
+user_metrics = pd.read_csv('Output_Cloaking_top100_alltime/metrics/byuid/A_1_8_03_top100_ftdf_150kmh_noisefiltered_rog_npts_mc_stat_reg_si_tl.csv')
+user_metrics
+#%% add user metrics (radius of gyration, total points, center of mass, stationarity, regularity, median sampling rate, median trajectory length by user to df)
+# 27 users, not 22
+#%% check users
+print(user_metrics.uid.nunique())
+# only keep users for whom stops have been detected and ranked
+user_metrics_u = user_metrics[user_metrics['uid'].isin(t_2193_sig.uid.unique())]
+print(user_metrics_u.uid.nunique())
+print(user_metrics_u.uid.nunique() == t_2193_sig.uid.nunique())
+
+#%% merge user metrics to trajectories
+t_2193_sig_usermetrics = t_2193_sig.merge(user_metrics_u, on=['uid'], how='left')
+print(len(t_2193_sig)==len(t_2193_sig_usermetrics))
+print('len before join: ', len(t_2193_sig))
+print('len after join: ', len(t_2193_sig_usermetrics))
 #%%
-# subset users by sampling rate (under / over 60 seconds) 
-t_2193_u60 = t_2193_sig.loc[t_2193_sig['tid_sampling_rate_u60s'] == True]
-t_2193_o60 = t_2193_sig.loc[t_2193_sig['tid_sampling_rate_u60s'] == False]
-print('Number of users with median sampling rate under 60 seconds', t_2193_u60.uid.nunique()) # 100
-print('Number of users with median sampling rate 60 seconds or over', t_2193_o60.uid.nunique()) # 20
-print('Number of points with median sampling rate under 60 seconds', t_2193_u60.shape[0]) # 621,865
-print('Number of points with median sampling rate 60 seconds or over', t_2193_o60.shape[0]) # 12,977
+t_2193_sig_usermetrics.head()
+
+#%% trajectory metrics
+t_nf_desc = pd.read_csv('Output_Cloaking_top100_alltime/A_1_8_03_top100_ftdf_150kmh_noisefiltered_desc.csv')
+t_nf_desc
+#%% check users
+print(t_nf_desc.uid.nunique())
+# only keep users for whom stops have been detected and ranked
+t_nf_desc_u = t_nf_desc[t_nf_desc['uid'].isin(t_2193_sig_usermetrics.uid.unique())]
+print(t_nf_desc_u.uid.nunique())
+print(t_nf_desc_u.uid.nunique() == t_2193_sig_usermetrics.uid.nunique())
+#%% minimise df and check for duplicate rows
+t_nf_desc_u_m = t_nf_desc_u[['tid', 'traj_sampling_s', 'traj_length_km', 't_l_m']].copy()
+# duplicate rows in desc
+t_nf_desc_u_m_nd = t_nf_desc_u_m.drop_duplicates() # only keep one record per tid
+print(len(t_nf_desc_u) - len(t_nf_desc_u_m)) # no duplicates
+print(len(t_nf_desc_u_m_nd) == t_nf_desc_u_m_nd.tid.nunique()) # one row = unqiue tid
+t_nf_desc_u_m_nd.head()
+
+#%%
+t_2193_sig_desc = t_2193_sig_usermetrics.merge(t_nf_desc_u_m_nd, on=['tid'], how='left')
+print('len before join: ', len(t_2193_sig_usermetrics))
+print('len after join: ', len(t_2193_sig_desc))
+print(len(t_2193_sig_usermetrics) == len(t_2193_sig_desc))
+t_2193_sig_desc.head()
+#%% save to cvs
+t_2193_sig_desc.to_csv('Output_Cloaking_top100_alltime/stops/clustering/A_1_8_03_top100_ftdf_150kmh_noisefiltered_significantLocations_incrawcharacteristics.csv', index=False)  
+
+
+
+#%%
+t_2193_sig_desc.head()
+
+
+#%% cloak trajectories by sampling rate/ trajectory length
+
+#%%
+t_2193_sig_desc['tid_sampling_rate_u60s'] = t_2193_sig_desc['traj_sampling_s'] <60
+t_2193_sig_desc['tid_sampling_rate'] = np.where(t_2193_sig_desc['tid_sampling_rate_u60s']==True, 'u60sec', 'o60sec' ) 
+t_2193_sig_desc.head()
+#%% 
+t_2193_sig_desc.groupby(['tid_sampling_rate'])['tid_sampling_rate'].count()
+# 185810 trajectory points over 60 seconds
+# 2863321 rajectory points under 60 seconds
+
+#%%
+def get_cloaking_parameters(t_df, c_df, cmethod, sensitivity, buffer):
+    cloaked_si_list = []
+    grouped_si = t_df.groupby(['tid_sampling_rate']) 
+    n= 1
+
+    for key, group in grouped_si:
+        print('loop count:', n)
+        # look at subsample size
+        print('sampling interval under 60 seconds:' + key)
+        print('Number of points with median sampling rate under 60 seconds', len(group)) # 185810 under 60 seconds, 2863321 over 60 seconds
+
+        # cloaking
+        cloaked = get_cloaking(sensitivity, c_df, buffer, group, f'{cmethod}{key}')
+        cloaked_si_list.append(cloaked) 
+
+        n=n+1 
+#%%
+test = get_cloaking_parameters(t_2193_sig_desc, c_2193_u, 'cloaking_top2_b200_si_', 2, 200 )
+test[0]
+#%%
+
+# data incl trajectory length and sampling rate: t_2193_sig_desc
+cloaked_si_list = []
+grouped_si = t_2193_sig_desc.groupby(['tid_sampling_rate']) 
+n= 1
+
+for key, group in grouped_si:
+    print('loop count:', n)
+    # look at subsample size
+    print('sampling interval under 60 seconds:' + key)
+    print('Number of points with median sampling rate under 60 seconds', len(group)) # 185810 under 60 seconds, 2863321 over 60 seconds
+
+    # cloaking
+    cloaked = get_cloaking(2, c_2193_u, 200, group, f'cloaking_top2_b200_si_{key}')
+    cloaked_si_list.append(cloaked) 
+
+    n=n+1 
+#%%
+
+
+
+
+
+
+
+
 #%%
 # cloaking users with median sampling rates under 60 seconds
 il_u6 = get_desc_t(t_2193_u60)
@@ -674,6 +764,7 @@ il_a_r_csv.to_csv('Output_Cloaking/A_1_8_03_top100_ftdf_150kmh_nf_dist_Cloaking_
 
 
 #%% save cloaked trajectories to csv
+cloaked_t2_b100.to_csv('Cloaking_Output_100124/A_1_8_03_top100_ftdf_150kmh_nf_d_sigloc_cloaked_t2_b200.csv', index=False) 
 cloaked_t2_b200.to_csv('Cloaking_Output_100124/A_1_8_03_top100_ftdf_150kmh_nf_d_sigloc_cloaked_t2_b200.csv', index=False) 
 cloaked_t5_b200.to_csv('Cloaking_Output_100124/A_1_8_03_top100_ftdf_150kmh_nf_d_sigloc_cloaked_t5_b200.csv', index=False) 
 cloaked_t5_b500.to_csv('Cloaking_Output_100124/A_1_8_03_top100_ftdf_150kmh_nf_d_sigloc_cloaked_t5_b500.csv', index=False) 
