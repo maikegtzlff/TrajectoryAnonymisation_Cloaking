@@ -11,8 +11,8 @@ from skmob.measures.individual import radius_of_gyration
 
 
 # set wd
-os.chdir('H:/DataProcessing/MovementAnonymisation/')
-#os.chdir('/Users/maikegatzlaff/Desktop/trajectories')
+#os.chdir('H:/DataProcessing/MovementAnonymisation/')
+os.chdir('/Users/maikegatzlaff/Library/CloudStorage/OneDrive-TheUniversityofAuckland/DataProcessing/MovementAnonymisation/Cloaking_top100_alltime/')
 
 #%%# load data
 t = pd.read_csv('Output_Cloaking_top100_alltime/stops/clustering/A_1_8_03_top100_ftdf_150kmh_noisefiltered_significantLocations.csv')
@@ -474,9 +474,11 @@ il.round(2)
 pd.concat(cloaked_df_list).to_csv('Output_Cloaking_top100_alltime/stops/cloaking/A_1_8_03_top100_ftdf_150kmh_noisefiltered_significantLocations_cloaked.csv', index=False)
 
 
+
 #%% load some data
 user_metrics = pd.read_csv('Output_Cloaking_top100_alltime/metrics/byuid/A_1_8_03_top100_ftdf_150kmh_noisefiltered_rog_npts_mc_stat_reg_si_tl.csv')
 user_metrics
+
 #%% add user metrics (radius of gyration, total points, center of mass, stationarity, regularity, median sampling rate, median trajectory length by user to df)
 # 27 users, not 22
 #%% check users
@@ -527,55 +529,52 @@ t_2193_sig_desc.head()
 
 
 #%% cloak trajectories by sampling rate/ trajectory length
-
-#%%
-t_2193_sig_desc['tid_sampling_rate_u60s'] = t_2193_sig_desc['traj_sampling_s'] <60
-t_2193_sig_desc['tid_sampling_rate'] = np.where(t_2193_sig_desc['tid_sampling_rate_u60s']==True, 'u60sec', 'o60sec' ) 
+#%% classify sampling rate
+t_2193_sig_desc['tid_sampling_uo60s'] = np.where(t_2193_sig_desc['traj_sampling_s'] < 60, 'u60', 'o60')
+t_2193_sig_desc['tid_sampling_uo10s'] = np.where(t_2193_sig_desc['traj_sampling_s'] < 10, 'u10', 'o10')
 t_2193_sig_desc.head()
+
 #%% 
-t_2193_sig_desc.groupby(['tid_sampling_rate'])['tid_sampling_rate'].count()
-# 185810 trajectory points over 60 seconds
-# 2863321 rajectory points under 60 seconds
+print(t_2193_sig_desc.groupby(['tid_sampling_uo60s'])['tid_sampling_uo60s'].count())
+# o60     235623
+# u60    3933855
+print(t_2193_sig_desc.groupby(['tid_sampling_uo10s'])['tid_sampling_uo10s'].count())
+# o10    2012183
+# u10    2157295
+
 
 #%%
-def get_cloaking_parameters(t_df, c_df, cmethod, sensitivity, buffer):
+def get_cloaking_parameters(t_df, c_df, cmethod, sensitivity, buffer, samplingratecol):
     cloaked_si_list = []
-    grouped_si = t_df.groupby(['tid_sampling_rate']) 
+    grouped_si = t_df.groupby([samplingratecol]) 
     n= 1
 
     for key, group in grouped_si:
         print('loop count:', n)
         # look at subsample size
-        print('sampling interval under 60 seconds:' + key)
-        print('Number of points with median sampling rate under 60 seconds', len(group)) # 185810 under 60 seconds, 2863321 over 60 seconds
+        print('sampling interval:' + str(key))
+        print('Number of points with median sampling rate', str(key),': ', len(group)) # 185810 under 60 seconds, 2863321 over 60 seconds
 
         # cloaking
         cloaked = get_cloaking(sensitivity, c_df, buffer, group, f'{cmethod}{key}')
         cloaked_si_list.append(cloaked) 
 
         n=n+1 
+    return(cloaked_si_list)
 #%%
-test = get_cloaking_parameters(t_2193_sig_desc, c_2193_u, 'cloaking_top2_b200_si_', 2, 200 )
-test[0]
-#%%
+cloaked_samplingrate = get_cloaking_parameters(t_2193_sig_desc, c_2193_u, 'cloaking_top2_b200_si_', 2, 200, 'tid_sampling_uo60s')
+cloaked_10s = get_cloaking_parameters(t_2193_sig_desc, c_2193_u, 'cloaking_top2_b200_si_', 2, 200, 'tid_sampling_uo10s')
+print(len(cloaked_samplingrate))
+cloaked_samplingrate.append(cloaked_10s)
+print(len(cloaked_samplingrate))
+#%# %%
 
-# data incl trajectory length and sampling rate: t_2193_sig_desc
-cloaked_si_list = []
-grouped_si = t_2193_sig_desc.groupby(['tid_sampling_rate']) 
-n= 1
 
-for key, group in grouped_si:
-    print('loop count:', n)
-    # look at subsample size
-    print('sampling interval under 60 seconds:' + key)
-    print('Number of points with median sampling rate under 60 seconds', len(group)) # 185810 under 60 seconds, 2863321 over 60 seconds
 
-    # cloaking
-    cloaked = get_cloaking(2, c_2193_u, 200, group, f'cloaking_top2_b200_si_{key}')
-    cloaked_si_list.append(cloaked) 
+# %%
 
-    n=n+1 
-#%%
+# %%
+
 
 
 
