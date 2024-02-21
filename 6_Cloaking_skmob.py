@@ -370,7 +370,7 @@ def get_cloaking_r(c_gdf, t_gdf, rank_high=2, buffer_dist_high = 500, buffer_dis
 
 #%%
 #%% description of trajectories 
-def get_desc_t(tgdf, desc=True):
+def get_desc_t(tgdf, cmethod, desc=True):
 
     # radius of gyration
     rg = skmob.measures.individual.radius_of_gyration(tgdf)
@@ -388,7 +388,7 @@ def get_desc_t(tgdf, desc=True):
         return(tgdf_count_rg_u)
     elif desc == True:
         il_desc = pd.DataFrame(
-            {'method': ['raw trajectories'], 
+            {'method': [cmethod], 
             # total number of points before masking
             'total_n_pts': [tgdf_count_rg_u['n_pts_raw'].sum()],            
             # total number of points 
@@ -419,10 +419,10 @@ def get_desc_t(tgdf, desc=True):
 #%% MASKING AND TABLE COMPARING MASKING OUTCOMES
 # skmob environment
 # import skmob
-il = get_desc_t(t_2193_sig)
+il = get_desc_t(t_2193_sig, 'raw trajectories')
 il.round(2)
-# min, meax etc number of points of raw trajectroy
-r =  get_desc_t(t_2193_sig, False)
+#%% min, meax etc number of points of raw trajectroy
+r =  get_desc_t(t_2193_sig, 'raw trajectories',False)
 r
 
 #%% CLOAKING TOP 2 RANKS
@@ -552,29 +552,67 @@ def get_cloaking_parameters(t_df, c_df, cmethod, sensitivity, buffer, samplingra
     for key, group in grouped_si:
         print('loop count:', n)
         # look at subsample size
-        print('sampling interval:' + str(key))
-        print('Number of points with median sampling rate', str(key),': ', len(group)) # 185810 under 60 seconds, 2863321 over 60 seconds
+        si = str(key).replace('(', '').replace(',)', '').replace("'", "")
+        print('sampling interval:', si)
+        print('Number of points with median sampling rate', si,': ', len(group)) # 185810 under 60 seconds, 2863321 over 60 seconds
 
         # cloaking
-        cloaked = get_cloaking(sensitivity, c_df, buffer, group, f'{cmethod}{key}')
+        cloaked = get_cloaking(sensitivity, c_df, buffer, group, f'{cmethod}{si}')
         cloaked_si_list.append(cloaked) 
 
         n=n+1 
     return(cloaked_si_list)
+
+
+#%% cloak sampling intervals u/o 60 seconds by sensitivity level and cloaking distance
+def get_cloaking_multiplescenarios(sig_rank_1, sig_rank_2, 
+                                   cdist_1, cdist_2, cdist_3, 
+                                   raw_t, 
+                                   centroid_t,
+                                   si_column):
+
+    sigl = [sig_rank_1, sig_rank_2]
+    cdist = [cdist_1, cdist_2, cdist_3]
+    cloaked_list = []
+
+    for i in sigl:
+        for x in cdist:
+            print('significance level:', i)
+            print('cloaking distance: ', x)
+
+            cloaked_samplingrate = get_cloaking_parameters(raw_t, centroid_t, f'cloaking_top{i}b{x}_si_', i, x, si_column)
+            cloaked_list.append(cloaked_samplingrate[0])
+            cloaked_list.append(cloaked_samplingrate[1])
+    return(cloaked_list)
+
 #%%
-cloaked_samplingrate = get_cloaking_parameters(t_2193_sig_desc, c_2193_u, 'cloaking_top2_b200_si_', 2, 200, 'tid_sampling_uo60s')
-cloaked_10s = get_cloaking_parameters(t_2193_sig_desc, c_2193_u, 'cloaking_top2_b200_si_', 2, 200, 'tid_sampling_uo10s')
-print(len(cloaked_samplingrate))
-cloaked_samplingrate.append(cloaked_10s)
-print(len(cloaked_samplingrate))
-#%# %%
+cloaking_uo60s = get_cloaking_multiplescenarios(2, 5, 100, 200, 500, t_2193_sig_desc, c_2193_u, 'tid_sampling_uo60s')          
+for i in range(len(cloaking_uo60s)):
+    print(cloaking_uo60s[i].method.unique())
+#%%
+cloaking_uo10s = get_cloaking_multiplescenarios(2, 5, 100, 200, 500, t_2193_sig_desc, c_2193_u, 'tid_sampling_uo10s')          
+for i in range(len(cloaking_uo10s)):
+    print(cloaking_uo10s[i].method.unique())
+
+#%%
 
 
 
-# %%
 
-# %%
 
+
+#%% information loss
+grouped_si = t_2193_sig_desc.groupby([tid_sampling_uo60s]) 
+
+tid_sampling_uo60s
+#%%
+for i in cloaked_samplingrate:
+    # use corresponding raw trajectory subset
+    if i
+    # get information loss
+    il = get_information_loss(t_2193_u60, i, 'cloaking u60 top2 b200m')
+    print(il)
+#%%
 
 
 
