@@ -142,7 +142,7 @@ for key, group in grouped_cm:
 
 
 #%% function to plot different cloaking methods on one plot
-def get_informationloss_plt(t_pts_grouped, cmethod, key1, key2, key3): 
+def get_informationloss_plt(t_pts_grouped, cmethod, key1, key2, key3, xmax_median=False): 
 
     cloaking_key1 = t_pts_grouped.get_group(key1)
     cloaking_key2 = t_pts_grouped.get_group(key2)
@@ -167,7 +167,7 @@ def get_informationloss_plt(t_pts_grouped, cmethod, key1, key2, key3):
     ax.legend(title='obfuscation radius')
 
     # change y axis
-    plt.ylim(-105,5)
+    plt.ylim(-105,5)    
     ax = plt.gca()
     ax.set_ylim(ax.get_ylim()[::-1]) # invert y axis
 
@@ -178,8 +178,13 @@ def get_informationloss_plt(t_pts_grouped, cmethod, key1, key2, key3):
     plt.title( f'{maskingmethod} the {siglevel} most sensitive locations, increased cloaking distance')
 
     ax.set(ylabel = 'information loss (%)', xlabel ='trajectory length (km)')
+    # change x axis and save
+    if xmax_median == True:
+        plt.xlim(0, cloaking_key3.t_l_km.median() + cloaking_key3.t_l_km.std())
+        plt.savefig(f'Output_Cloaking_top100_alltime/anonymised/cloaked/plots/informationloss/informationloss_tid/nooutliers/A_1_8_03_top100_ftdf_150kmh_noisefiltered_cloaked_ILvstlength_medianplusstdv{method}.png', bbox_inches='tight', dpi=300)
+    else:
+        plt.savefig(f'Output_Cloaking_top100_alltime/anonymised/cloaked/plots/informationloss/informationloss_tid/A_1_8_03_top100_ftdf_150kmh_noisefiltered_cloaked_ILvstlength_{method}.png', bbox_inches='tight', dpi=300)
 
-    plt.savefig(f'Output_Cloaking_top100_alltime/anonymised/cloaked/plots/informationloss/informationloss_tid/A_1_8_03_top100_ftdf_150kmh_noisefiltered_cloaked_ILvstlength_{method}.png', bbox_inches='tight', dpi=300)
     plt.show()
 
 
@@ -189,10 +194,13 @@ for key, group in grouped_cm:
     print(key)
 #%% top 2
 get_informationloss_plt(grouped_cm, 'sig2_increasingObfuscation', 'cloaking_top2b100', 'cloaking_top2b200', 'cloaking_top2b500')
+#%% median + stdv as max
+get_informationloss_plt(grouped_cm, 'sig2_increasingObfuscation', 'cloaking_top2b100', 'cloaking_top2b200', 'cloaking_top2b500', True)
+
 #%% top 5
 get_informationloss_plt(grouped_cm, 'sig5_increasingObfuscation', 'cloaking_top5b100', 'cloaking_top5b200', 'cloaking_top5b500')
-
-
+#%% median + stdv
+get_informationloss_plt(grouped_cm, 'sig5_increasingObfuscation', 'cloaking_top5b100', 'cloaking_top5b200', 'cloaking_top5b500', True)
 
 
 
