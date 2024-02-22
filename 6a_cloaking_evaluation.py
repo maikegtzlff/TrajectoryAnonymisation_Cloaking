@@ -141,55 +141,56 @@ for key, group in grouped_cm:
 
 
 
-#%% plot different cloaking methods on one plot
-    
-#%%
-grouped_cm = t_pts.groupby(['method'])
-for key, group in grouped_cm:
-    print(key)
+#%% function to plot different cloaking methods on one plot
+def get_informationloss_plt(t_pts_grouped, cmethod, key1, key2, key3): 
 
-cloaking_top2b100 = grouped_cm.get_group('cloaking_top2b100')
-cloaking_top2b200 = grouped_cm.get_group('cloaking_top2b200')
-cloaking_top2b500 = grouped_cm.get_group('cloaking_top2b500')
+    cloaking_key1 = t_pts_grouped.get_group(key1)
+    cloaking_key2 = t_pts_grouped.get_group(key2)
+    cloaking_key3 = t_pts_grouped.get_group(key3)
 
-# plotting
-fig, ax = plt.subplots(figsize=(6,6))
+    # plotting
+    fig, ax = plt.subplots(figsize=(6,6))
 
-sns.regplot(data=cloaking_top2b100, x='t_l_km', y='per_diff_n_tpts',
+    sns.regplot(data=cloaking_key1, x='t_l_km', y='per_diff_n_tpts',
             scatter_kws= {'color':'red', 'alpha':0.1}, 
             line_kws={'color':'red'},
             ax=ax, label= '100m')
-sns.regplot(data=cloaking_top2b200, x='t_l_km', y='per_diff_n_tpts',
+    sns.regplot(data=cloaking_key2, x='t_l_km', y='per_diff_n_tpts',
             scatter_kws= {'color':'blue', 'alpha':0.1}, 
             line_kws={'color':'blue'},
             ax=ax, label= '200m')
-sns.regplot(data=cloaking_top2b500, x='t_l_km', y='per_diff_n_tpts',
+    sns.regplot(data=cloaking_key3, x='t_l_km', y='per_diff_n_tpts',
             scatter_kws= {'color':'black', 'alpha':0.1}, 
             line_kws={'color':'black'},
             ax=ax, label= '500m')
 
-ax.legend(title='obfuscation radius')
+    ax.legend(title='obfuscation radius')
 
-# change y axis
-plt.ylim(-105,5)
-ax = plt.gca()
-ax.set_ylim(ax.get_ylim()[::-1]) # invert y axis
+    # change y axis
+    plt.ylim(-105,5)
+    ax = plt.gca()
+    ax.set_ylim(ax.get_ylim()[::-1]) # invert y axis
 
-method = 'increasingObfuscation'
-maskingmethod = str(cloaking_top2b500.method_general.unique()).replace("['", "").replace("']", "")
-siglevel = str(cloaking_top2b500.siglevel.unique()).replace("['", "").replace("']", "")
+    method = cmethod
+    maskingmethod = str(cloaking_key1.method_general.unique()).replace("['", "").replace("']", "")
+    siglevel = str(cloaking_key1.siglevel.unique()).replace("['", "").replace("']", "")
 
-plt.title( f'{maskingmethod} the {siglevel} most sensitive locations, increased cloaking distance')
+    plt.title( f'{maskingmethod} the {siglevel} most sensitive locations, increased cloaking distance')
 
-ax.set(ylabel = 'information loss (%)', xlabel ='trajectory length (km)')
+    ax.set(ylabel = 'information loss (%)', xlabel ='trajectory length (km)')
 
-plt.savefig(f'Output_Cloaking_top100_alltime/anonymised/cloaked/plots/informationloss/informationloss_tid/A_1_8_03_top100_ftdf_150kmh_noisefiltered_cloaked_ILvstlength_{method}.png', bbox_inches='tight', dpi=300)
-plt.show()
-
-    
+    plt.savefig(f'Output_Cloaking_top100_alltime/anonymised/cloaked/plots/informationloss/informationloss_tid/A_1_8_03_top100_ftdf_150kmh_noisefiltered_cloaked_ILvstlength_{method}.png', bbox_inches='tight', dpi=300)
+    plt.show()
 
 
-
+#%% plot different cloaking methods on one plot
+grouped_cm = t_pts.groupby(['method'])
+for key, group in grouped_cm:
+    print(key)
+#%% top 2
+get_informationloss_plt(grouped_cm, 'sig2_increasingObfuscation', 'cloaking_top2b100', 'cloaking_top2b200', 'cloaking_top2b500')
+#%% top 5
+get_informationloss_plt(grouped_cm, 'sig5_increasingObfuscation', 'cloaking_top5b100', 'cloaking_top5b200', 'cloaking_top5b500')
 
 
 
