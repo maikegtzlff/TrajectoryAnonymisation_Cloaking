@@ -269,24 +269,46 @@ t_pts['cloakingdesc'] = np.where(t_pts['method'] == 'cloaking_top2b100', '2 most
 
 t_pts.head()
                                 
-#%% boxplot
-sns.set(style='darkgrid')
 
-ax = sns.boxplot(data=t_pts, x='t_l_km_grouped', y='per_diff_n_tpts', hue='cloakingdesc' , palette='Blues', order=['< 10km', '10 to 100km', '101 to 200km', '201 to 300km', '301 to 400km', '401 to 500km', '> 500km' ])
-# reservse y axis
-plt.gca().invert_yaxis()
-# axis labels and orienation
-plt.ylabel('information loss (%)')
-plt.xlabel('trajectory length (km)')
-plt.xticks(rotation=90)
 
-ax.legend(title='Cloaking method')
-sns.move_legend(ax, 'upper left', bbox_to_anchor=(1, 1))
+#%% boxplot (by day)
+# get day of week 
+t_pts['date'] = t_pts['tid'].str.split('_').str[0].astype('int')
+t_pts['datetime'] = pd.to_datetime(t_pts['date'], format='%Y%m%d')
+t_pts['day'] = t_pts['datetime'].dt.dayofweek # 0 - 4 weekdays, 5 & 6 weekend 
 
-plt.savefig('Output_Cloaking_top100_alltime/anonymised/cloaked/plots/informationloss/informationloss_tid/boxplots/A_1_8_03_top100_ftdf_150kmh_noisefiltered_cloaked_ILvstlength_boxplot.png', bbox_inches='tight', dpi=300)
+# split dataframe into weekdays and weekends
+t_pts_weekdays = t_pts[t_pts['day'].isin([0,1,2,3,4])]
+t_pts_weekends = t_pts[t_pts['day'].isin([5,6])]
+print(len(t_pts_weekdays) + len(t_pts_weekends) == len(t_pts), 'expected True')   
 
+#%% boxplot for weekdays
+def get_boxplot_informationloss(cloadk_df, output, plttitle = None):
+    sns.set(style='darkgrid')
+
+    ax = sns.boxplot(data=cloadk_df, x='t_l_km_grouped', y='per_diff_n_tpts', hue='cloakingdesc' , palette='Blues', order=['< 10km', '10 to 100km', '101 to 200km', '201 to 300km', '301 to 400km', '401 to 500km', '> 500km' ])
+    # reservse y axis
+    plt.gca().invert_yaxis()
+    # axis labels and orienation
+    plt.ylabel('information loss (%)')
+    plt.xlabel('trajectory length (km)')
+    plt.xticks(rotation=90)
+
+    ax.legend(title='Cloaking method')
+    sns.move_legend(ax, 'upper left', bbox_to_anchor=(1, 1))
+
+    if plttitle != None:
+        plt.title(plttitle)
+
+    plt.savefig(f'Output_Cloaking_top100_alltime/anonymised/cloaked/plots/informationloss/informationloss_tid/boxplots/A_1_8_03_top100_ftdf_150kmh_noisefiltered_cloaked_{output}_ILvstlength_boxplot.png', bbox_inches='tight', dpi=300)
 
 #%%
+get_boxplot_informationloss(t_pts, 'alldays', 'cloaking trajectories on all days')
+#%%
+get_boxplot_informationloss(t_pts_weekdays, 'weekdays', 'cloaking weekday trajectories')
+#%%
+get_boxplot_informationloss(t_pts_weekends, 'weekends', 'cloaking weekend trajectories')
+
 
 
 
