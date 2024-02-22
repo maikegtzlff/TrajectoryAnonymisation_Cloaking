@@ -142,48 +142,66 @@ for key, group in grouped_cm:
 
 
 #%% function to plot different cloaking methods on one plot
-def get_informationloss_plt(t_pts_grouped, cmethod, key1, key2, key3, xmax_median=False): 
+def get_informationloss_plt(t_pts_grouped, methodfolder, cmethod, key1, key2, key3 = None, xmax_median=False): 
 
     cloaking_key1 = t_pts_grouped.get_group(key1)
     cloaking_key2 = t_pts_grouped.get_group(key2)
-    cloaking_key3 = t_pts_grouped.get_group(key3)
+
+    method = cmethod
+    maskingmethod = str(cloaking_key1.method_general.unique()).replace("['", "").replace("']", "")
+    siglevel = str(cloaking_key1.siglevel.unique()).replace("['", "").replace("']", "")
+    cdist = str(cloaking_key1.cloakingdist.unique()).replace("['", "").replace("']", "") + 'm'
 
     # plotting
+    if methodfolder == 'increasingObfuscation':
+        label1 = str(cloaking_key1.cloakingdist.unique()).replace("['", "").replace("']", "") + 'm'
+        label2 = str(cloaking_key2.cloakingdist.unique()).replace("['", "").replace("']", "") + 'm'
+        legendtitle = 'obfuscation radius'
+        plttitle = f'{maskingmethod} the {siglevel} most sensitive locations, increased cloaking distance'
+    elif methodfolder == 'increasingSignificance':
+        label1 = str(cloaking_key1.siglevel.unique()).replace("['", "").replace("']", "")
+        label2 = str(cloaking_key2.siglevel.unique()).replace("['", "").replace("']", "")
+        legendtitle = 'level of sensitivity'
+        plttitle = f'{maskingmethod} significant locations at {cdist}, increased sensitivity'
+
+
     fig, ax = plt.subplots(figsize=(6,6))
 
     sns.regplot(data=cloaking_key1, x='t_l_km', y='per_diff_n_tpts',
             scatter_kws= {'color':'red', 'alpha':0.1}, 
             line_kws={'color':'red'},
-            ax=ax, label= '100m')
+            ax=ax, label= label1)
     sns.regplot(data=cloaking_key2, x='t_l_km', y='per_diff_n_tpts',
             scatter_kws= {'color':'blue', 'alpha':0.1}, 
             line_kws={'color':'blue'},
-            ax=ax, label= '200m')
-    sns.regplot(data=cloaking_key3, x='t_l_km', y='per_diff_n_tpts',
+            ax=ax, label= label2)
+    
+    if key3 != None:
+        cloaking_key3 = t_pts_grouped.get_group(key3)
+        label3 = str(cloaking_key3.cloakingdist.unique()).replace("['", "").replace("']", "") + 'm'
+
+        sns.regplot(data=cloaking_key3, x='t_l_km', y='per_diff_n_tpts',
             scatter_kws= {'color':'black', 'alpha':0.1}, 
             line_kws={'color':'black'},
-            ax=ax, label= '500m')
+            ax=ax, label= label3)
 
-    ax.legend(title='obfuscation radius')
+    ax.legend(title=legendtitle)
 
     # change y axis
     plt.ylim(-105,5)    
     ax = plt.gca()
     ax.set_ylim(ax.get_ylim()[::-1]) # invert y axis
 
-    method = cmethod
-    maskingmethod = str(cloaking_key1.method_general.unique()).replace("['", "").replace("']", "")
-    siglevel = str(cloaking_key1.siglevel.unique()).replace("['", "").replace("']", "")
-
-    plt.title( f'{maskingmethod} the {siglevel} most sensitive locations, increased cloaking distance')
+    plt.title(plttitle)
 
     ax.set(ylabel = 'information loss (%)', xlabel ='trajectory length (km)')
+    
     # change x axis and save
     if xmax_median == True:
-        plt.xlim(0, cloaking_key3.t_l_km.median() + cloaking_key3.t_l_km.std())
-        plt.savefig(f'Output_Cloaking_top100_alltime/anonymised/cloaked/plots/informationloss/informationloss_tid/nooutliers/A_1_8_03_top100_ftdf_150kmh_noisefiltered_cloaked_ILvstlength_medianplusstdv{method}.png', bbox_inches='tight', dpi=300)
+        plt.xlim(0, cloaking_key1.t_l_km.median() + cloaking_key1.t_l_km.std())
+        plt.savefig(f'Output_Cloaking_top100_alltime/anonymised/cloaked/plots/informationloss/informationloss_tid/{methodfolder}/nooutliers/A_1_8_03_top100_ftdf_150kmh_noisefiltered_cloaked_ILvstlength_medianplusstdv{method}.png', bbox_inches='tight', dpi=300)
     else:
-        plt.savefig(f'Output_Cloaking_top100_alltime/anonymised/cloaked/plots/informationloss/informationloss_tid/A_1_8_03_top100_ftdf_150kmh_noisefiltered_cloaked_ILvstlength_{method}.png', bbox_inches='tight', dpi=300)
+        plt.savefig(f'Output_Cloaking_top100_alltime/anonymised/cloaked/plots/informationloss/informationloss_tid/{methodfolder}/A_1_8_03_top100_ftdf_150kmh_noisefiltered_cloaked_ILvstlength_{method}.png', bbox_inches='tight', dpi=300)
 
     plt.show()
 
@@ -193,14 +211,30 @@ grouped_cm = t_pts.groupby(['method'])
 for key, group in grouped_cm:
     print(key)
 #%% top 2
-get_informationloss_plt(grouped_cm, 'sig2_increasingObfuscation', 'cloaking_top2b100', 'cloaking_top2b200', 'cloaking_top2b500')
+get_informationloss_plt(grouped_cm, 'increasingObfuscation', 'sig2_increasingObfuscation' , 'cloaking_top2b100', 'cloaking_top2b200', 'cloaking_top2b500')
 #%% median + stdv as max
-get_informationloss_plt(grouped_cm, 'sig2_increasingObfuscation', 'cloaking_top2b100', 'cloaking_top2b200', 'cloaking_top2b500', True)
-
+get_informationloss_plt(grouped_cm, 'increasingObfuscation', 'sig2_increasingObfuscation', 'cloaking_top2b100', 'cloaking_top2b200', 'cloaking_top2b500', True)
 #%% top 5
-get_informationloss_plt(grouped_cm, 'sig5_increasingObfuscation', 'cloaking_top5b100', 'cloaking_top5b200', 'cloaking_top5b500')
+get_informationloss_plt(grouped_cm, 'increasingObfuscation', 'sig5_increasingObfuscation', 'cloaking_top5b100', 'cloaking_top5b200', 'cloaking_top5b500')
 #%% median + stdv
-get_informationloss_plt(grouped_cm, 'sig5_increasingObfuscation', 'cloaking_top5b100', 'cloaking_top5b200', 'cloaking_top5b500', True)
+get_informationloss_plt(grouped_cm, 'increasingObfuscation', 'sig5_increasingObfuscation', 'cloaking_top5b100', 'cloaking_top5b200', 'cloaking_top5b500', True)
+
+
+#%% maintain obfuscation, increase significance
+#%% b100
+get_informationloss_plt(grouped_cm, 'increasingSignificance', 'b100_increasingSignificance', 'cloaking_top2b100', 'cloaking_top5b100')
+#%% b200
+get_informationloss_plt(grouped_cm, 'increasingSignificance', 'b200_increasingSignificance', 'cloaking_top2b200', 'cloaking_top5b200')
+#%% b500
+get_informationloss_plt(grouped_cm, 'increasingSignificance', 'b500_increasingSignificance', 'cloaking_top2b500', 'cloaking_top5b500')
+
+#%% "no outliers"
+#%% b100
+get_informationloss_plt(grouped_cm, 'increasingSignificance', 'b100_increasingSignificance', 'cloaking_top2b100', 'cloaking_top5b100', xmax_median=True)
+#b200
+get_informationloss_plt(grouped_cm, 'increasingSignificance', 'b200_increasingSignificance', 'cloaking_top2b200', 'cloaking_top5b200', xmax_median=True)
+#b500
+get_informationloss_plt(grouped_cm, 'increasingSignificance', 'b500_increasingSignificance', 'cloaking_top2b500', 'cloaking_top5b500', xmax_median=True)
 
 
 
@@ -210,6 +244,11 @@ get_informationloss_plt(grouped_cm, 'sig5_increasingObfuscation', 'cloaking_top5
 
 
 
+
+
+
+
+#%% boxplots
 
 
 
