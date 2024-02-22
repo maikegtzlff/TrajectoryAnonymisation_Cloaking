@@ -239,23 +239,13 @@ get_informationloss_plt(grouped_cm, 'increasingSignificance', 'b500_increasingSi
 
 
 
-
-
-
-
-
-
-
-
-
-#%% boxplots
-#%% classify trajectory length
-cloaking_top2b100['t_l_km_grouped'] = np.where(cloaking_top2b100['t_l_km'] < 10, '< 10km', 
-                                               np.where((cloaking_top2b100['t_l_km'] >= 10) & (cloaking_top2b100['t_l_km'] <= 100), '10 to 100km', 
-                                                        np.where((cloaking_top2b100['t_l_km'] > 100) & (cloaking_top2b100['t_l_km'] <= 200), '101 to 200km', 
-                                                                 np.where((cloaking_top2b100['t_l_km'] > 200) & (cloaking_top2b100['t_l_km'] <= 300), '201 to 300km', 
-                                                                          np.where((cloaking_top2b100['t_l_km'] > 300) & (cloaking_top2b100['t_l_km'] <= 400), '301 to 400km', 
-                                                                                   np.where((cloaking_top2b100['t_l_km'] > 400) & (cloaking_top2b100['t_l_km'] <= 500), '401 to 500km', 
+#%% prep data for boxplot - classify trajectory length
+t_pts['t_l_km_grouped'] = np.where(t_pts['t_l_km'] < 10, '< 10km', 
+                                               np.where((t_pts['t_l_km'] >= 10) & (t_pts['t_l_km'] <= 100), '10 to 100km', 
+                                                        np.where((t_pts['t_l_km'] > 100) & (t_pts['t_l_km'] <= 200), '101 to 200km', 
+                                                                 np.where((t_pts['t_l_km'] > 200) & (t_pts['t_l_km'] <= 300), '201 to 300km', 
+                                                                          np.where((t_pts['t_l_km'] > 300) & (t_pts['t_l_km'] <= 400), '301 to 400km', 
+                                                                                   np.where((t_pts['t_l_km'] > 400) & (t_pts['t_l_km'] <= 500), '401 to 500km', 
                                                                                             '> 500km'
                                                                                    )
                                                                           ) 
@@ -263,14 +253,26 @@ cloaking_top2b100['t_l_km_grouped'] = np.where(cloaking_top2b100['t_l_km'] < 10,
                                                         )
                                                )
 )
-
-cloaking_top2b100.head()
-
-
 #%%
-sns.boxplot(data=cloaking_top2b100, x='t_l_km_grouped', y='per_diff_n_tpts', color='C0',order=['< 10km', '10 to 100km', '101 to 200km', '201 to 300km', '301 to 400km', '401 to 500km', '> 500km' ])
+t_pts['cloakingdesc'] = np.where(t_pts['method'] == 'cloaking_top2b100', '2 most sensitive locations at 100m',
+                                 np.where(t_pts['method'] == 'cloaking_top2b200', '2 most sensitive locations at 200m',
+                                          np.where(t_pts['method'] == 'cloaking_top2b500', '2 most sensitive locations at 500m',
+                                                   np.where(t_pts['method'] == 'cloaking_top5b100', '5 most sensitive locations at 100m',
+                                                            np.where(t_pts['method'] == 'cloaking_top5b200', '5 most sensitive locations at 200m',
+                                                                     np.where(t_pts['method'] == 'cloaking_top5b500', '5 most sensitive locations at 500m',
+                                                                              999)
+                                                            )
+                                                   )
+                                          )
+                                 )
+)
 
-plt.title('information loss vs trajectory length - cloaking the two most significant locations at 100m')
+t_pts.head()
+                                
+#%% boxplot
+sns.set(style='darkgrid')
+
+ax = sns.boxplot(data=t_pts, x='t_l_km_grouped', y='per_diff_n_tpts', hue='cloakingdesc' , palette='Blues', order=['< 10km', '10 to 100km', '101 to 200km', '201 to 300km', '301 to 400km', '401 to 500km', '> 500km' ])
 # reservse y axis
 plt.gca().invert_yaxis()
 # axis labels and orienation
@@ -278,11 +280,18 @@ plt.ylabel('information loss (%)')
 plt.xlabel('trajectory length (km)')
 plt.xticks(rotation=90)
 
+ax.legend(title='Cloaking method')
+sns.move_legend(ax, 'upper left', bbox_to_anchor=(1, 1))
+
+plt.savefig('Output_Cloaking_top100_alltime/anonymised/cloaked/plots/informationloss/informationloss_tid/boxplots/A_1_8_03_top100_ftdf_150kmh_noisefiltered_cloaked_ILvstlength_boxplot.png', bbox_inches='tight', dpi=300)
+
+
+#%%
 
 
 
 
-# %%
+
 
 #%% evaluation metrics by user --> radius or gyration
 #%% 1. total number of trajectory points by user - raw
