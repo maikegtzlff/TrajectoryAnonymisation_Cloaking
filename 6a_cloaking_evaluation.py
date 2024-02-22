@@ -249,11 +249,36 @@ get_informationloss_plt(grouped_cm, 'increasingSignificance', 'b500_increasingSi
 
 
 #%% boxplots
+#%% classify trajectory length
+cloaking_top2b100['t_l_km_grouped'] = np.where(cloaking_top2b100['t_l_km'] < 10, '< 10km', 
+                                               np.where((cloaking_top2b100['t_l_km'] >= 10) & (cloaking_top2b100['t_l_km'] <= 100), '10 to 100km', 
+                                                        np.where((cloaking_top2b100['t_l_km'] > 100) & (cloaking_top2b100['t_l_km'] <= 200), '101 to 200km', 
+                                                                 np.where((cloaking_top2b100['t_l_km'] > 200) & (cloaking_top2b100['t_l_km'] <= 300), '201 to 300km', 
+                                                                          np.where((cloaking_top2b100['t_l_km'] > 300) & (cloaking_top2b100['t_l_km'] <= 400), '301 to 400km', 
+                                                                                   np.where((cloaking_top2b100['t_l_km'] > 400) & (cloaking_top2b100['t_l_km'] <= 500), '401 to 500km', 
+                                                                                            '> 500km'
+                                                                                   )
+                                                                          ) 
+                                                                 )
+                                                        )
+                                               )
+)
 
-
+cloaking_top2b100.head()
 
 
 #%%
+sns.boxplot(data=cloaking_top2b100, x='t_l_km_grouped', y='per_diff_n_tpts', color='C0',order=['< 10km', '10 to 100km', '101 to 200km', '201 to 300km', '301 to 400km', '401 to 500km', '> 500km' ])
+
+plt.title('information loss vs trajectory length - cloaking the two most significant locations at 100m')
+# reservse y axis
+plt.gca().invert_yaxis()
+# axis labels and orienation
+plt.ylabel('information loss (%)')
+plt.xlabel('trajectory length (km)')
+plt.xticks(rotation=90)
+
+
 
 
 
