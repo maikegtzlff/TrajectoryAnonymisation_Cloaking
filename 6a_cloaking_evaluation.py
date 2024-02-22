@@ -79,67 +79,6 @@ t_pts['cloakingdist'] = t_pts['method'].str.split('_top').str[1].str.split('b').
 t_pts['t_l_km'] = t_pts['t_l_m'] / 1000
 t_pts.loc[t_pts['t_l_km']>1].head()
 
-#%%
-grouped_cm = t_pts.groupby(['method']) 
-for key, group in grouped_cm:
-    print(key)
-
-    sns.regplot(data=group, x='t_l_km', y='per_diff_n_tpts',
-            # set transparency of dots
-            scatter_kws= {'color':'black', 'alpha':0.1}, 
-            line_kws={'color':'red'})
-    
-    # change y axis
-    plt.ylim(-105,5)
-    #plt.invert_yaxis()
-    ax = plt.gca()
-    ax.set_ylim(ax.get_ylim()[::-1])
-
-    method = str(group.method.unique()).replace("['", "").replace("']", "")
-    maskingmethod = str(group.method_general.unique()).replace("['", "").replace("']", "")
-    siglevel = str(group.siglevel.unique()).replace("['", "").replace("']", "")
-    cloakingdist = str(group.cloakingdist.unique()).replace("['", "").replace("']", "")
-    plt.title( f'{maskingmethod} the {siglevel} most sensitive locations, cloaking distance {cloakingdist}m')
-   
-    plt.xlabel('trajectory length (km)')
-    plt.ylabel('information loss (%)')
-
-    plt.savefig(f'Output_Cloaking_top100_alltime/anonymised/cloaked/plots/informationloss/informationloss_tid/A_1_8_03_top100_ftdf_150kmh_noisefiltered_cloaked_ILvstlength_{method}.png', bbox_inches='tight', dpi=300)
-    plt.show()
-
-#%% median plus standard deviation as maximum on x axis
-grouped_cm = t_pts.groupby(['method']) 
-for key, group in grouped_cm:
-    print(key)
-    print('median trajectory length', group.t_l_km.median())
-    print('sdtv trajectory length', group.t_l_km.std())
-
-    sns.regplot(data=group, x='t_l_km', y='per_diff_n_tpts',
-            # set transparency of dots
-            scatter_kws= {'color':'black', 'alpha':0.1}, 
-            line_kws={'color':'red'})
-    
-    # change axis
-    plt.ylim(-105,5)
-    plt.xlim(0, group.t_l_km.median() + group.t_l_km.std())
-    ax = plt.gca()
-    ax.set_ylim(ax.get_ylim()[::-1]) # invert yaxis
-
-    #si = str(key).replace('(', '').replace(',)', '').replace("'", "")
-    method = str(group.method.unique()).replace("['", "").replace("']", "")
-    maskingmethod = str(group.method_general.unique()).replace("['", "").replace("']", "")
-    siglevel = str(group.siglevel.unique()).replace("['", "").replace("']", "")
-    cloakingdist = str(group.cloakingdist.unique()).replace("['", "").replace("']", "")
-    plt.title( f'{maskingmethod} the {siglevel} most sensitive locations, cloaking distance {cloakingdist}m')
-   
-    plt.xlabel('trajectory length (km)')
-    plt.ylabel('information loss (%)')
-
-    plt.savefig(f'Output_Cloaking_top100_alltime/anonymised/cloaked/plots/informationloss/informationloss_tid/nooutliers/A_1_8_03_top100_ftdf_150kmh_noisefiltered_cloaked_ILvstlength_medianandstd_{method}.png', bbox_inches='tight', dpi=300)
-    plt.show()
-
-
-
 
 #%% function to plot different cloaking methods on one plot
 def get_informationloss_plt(t_pts_grouped, methodfolder, cmethod, key1, key2, key3 = None, xmax_median=False): 
