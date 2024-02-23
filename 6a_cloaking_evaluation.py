@@ -79,6 +79,63 @@ t_pts['cloakingdist'] = t_pts['method'].str.split('_top').str[1].str.split('b').
 t_pts['t_l_km'] = t_pts['t_l_m'] / 1000
 t_pts.loc[t_pts['t_l_km']>1].head()
 
+#%% testing scatterplot function regression lines by group with lmplot
+sns.lmplot(data=t_pts, x='t_l_km', y='per_diff_n_tpts', hue='cloakingdesc', palette='Blues')
+# change y axis
+plt.ylim(-105,5)    
+ax = plt.gca()
+ax.set_ylim(ax.get_ylim()[::-1]) # invert y axis
+
+plt.title('plttitle')
+plt.ylabel('information loss (%)')
+plt.xlabel('trajectory length (km)')
+
+
+
+
+#%% scatterplot regression line equation
+from scipy import stats
+#%%
+#create regplot
+p = sns.regplot(data=cloaking_top2b200, x='t_l_km', y='per_diff_n_tpts')
+plt.ylim(-105,5)    
+ax = plt.gca()
+ax.set_ylim(ax.get_ylim()[::-1]) # invert y axis
+
+#calculate slope and intercept of regression equation
+slope, intercept, r_value, p_value, std_err = stats.linregress(x=p.get_lines()[0].get_xdata(),
+                                                       y=p.get_lines()[0].get_ydata())
+# parameters x,y array like: two sets of measurements, same length
+# slope of the regression line
+# std_err standard error of the estimated slope (graident), under the assumption of residual normality
+
+print(f'y={intercept}+{slope}x')
+
+# add regression equation to plot
+plt.text(800, -95, 'y = ' + str(round(intercept,3)) + ' + ' + str(round(slope,3)) + 'x')
+# angle of slope
+print('angle of regression line', np.arctan(slope))
+
+#%%
+slope1, intercept1, r_value1, p_value1, std_err1 = stats.linregress(x=cloaking_top2b200.t_l_km.values,
+                                                       y=cloaking_top2b200.per_diff_n_tpts.values)
+print(slope1) # nan
+cloaking_top2b200.t_l_km.isnull().values.any()
+
+
+#here - equation for regression line to get angle of line
+
+
+
+
+
+
+
+
+
+# %%
+
+# %%
 
 #%% function to plot different cloaking methods on one plot
 def get_informationloss_plt(t_pts_grouped, methodfolder, cmethod, key1, key2, key3 = None, xmax_median=False): 
@@ -178,6 +235,15 @@ get_informationloss_plt(grouped_cm, 'increasingSignificance', 'b500_increasingSi
 
 
 
+
+
+
+
+
+
+
+
+
 #%% prep data for boxplot - classify trajectory length
 t_pts['t_l_km_grouped'] = np.where(t_pts['t_l_km'] < 10, '< 10km', 
                                                np.where((t_pts['t_l_km'] >= 10) & (t_pts['t_l_km'] <= 100), '10 to 100km', 
@@ -192,6 +258,10 @@ t_pts['t_l_km_grouped'] = np.where(t_pts['t_l_km'] < 10, '< 10km',
                                                         )
                                                )
 )
+#%% count number of trajectories in trajectory length sub group
+t_pts.groupby(['method','t_l_km_grouped'])['tid'].count().to_frame()
+# add counts to boxplot vis
+
 #%%
 t_pts['cloakingdesc'] = np.where(t_pts['method'] == 'cloaking_top2b100', '2 most sensitive locations at 100m',
                                  np.where(t_pts['method'] == 'cloaking_top2b200', '2 most sensitive locations at 200m',
