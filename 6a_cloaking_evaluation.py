@@ -259,8 +259,23 @@ t_pts['t_l_km_grouped'] = np.where(t_pts['t_l_km'] < 10, '< 10km',
                                                )
 )
 #%% count number of trajectories in trajectory length sub group
-t_pts.groupby(['method','t_l_km_grouped'])['tid'].count().to_frame()
+t_pts_c_tl = t_pts.groupby(['method','t_l_km_grouped'])['tid'].count().to_frame()
+t_pts_c_tl.reset_index(inplace=True)
+t_pts_c_tl
 # add counts to boxplot vis
+
+t_pts_c_tl.to_csv('Output_Cloaking_top100_alltime/anonymised/cloaked/plots/informationloss/informationloss_tid/boxplots/A_1_8_03_top100_ftdf_150kmh_noisefiltered_cloaked_count_tid_trajectorylength.csv', index=False) 
+
+
+
+
+
+
+
+
+
+
+
 
 #%%
 t_pts['cloakingdesc'] = np.where(t_pts['method'] == 'cloaking_top2b100', '2 most sensitive locations at 100m',
@@ -291,7 +306,323 @@ t_pts_weekdays = t_pts[t_pts['day'].isin([0,1,2,3,4])]
 t_pts_weekends = t_pts[t_pts['day'].isin([5,6])]
 print(len(t_pts_weekdays) + len(t_pts_weekends) == len(t_pts), 'expected True')   
 
+
+
+
+
+############
+#%%
+from datetime import date
+#%% add counts to boxplot
 #%% boxplot for weekdays
+def get_boxplot_informationloss(cloadk_df, output, plttitle = None):
+    
+    today=date.today()
+
+    sns.set(style='darkgrid')
+
+    ax = sns.boxplot(data=cloadk_df, x= 't_l_km_grouped_plt', y='per_diff_n_tpts', hue='cloakingdesc' , palette='Blues') #'t_l_km_grouped', y='per_diff_n_tpts', hue='cloakingdesc' , palette='Blues', order=['< 10km', '10 to 100km', '101 to 200km', '201 to 300km', '301 to 400km', '401 to 500km', '> 500km' ])
+    
+    # add count to plot
+    tid_count = cloadk_df.groupby(['method','t_l_km_grouped'])['tid'].median().values
+    n_tid = cloadk_df['method'].value_counts().values
+    n_tid_list = [str(x) for x in n_tid.tolist()]
+    n_tid_list_annotated = ["n: " + i for i in n_tid_list]
+    
+
+    # add count to plot
+    pos = range(len(n_tid_list_annotated))
+    for key,group in zip(pos,ax.get_xticklabels()):
+        ax.text(pos[key],
+            tid_count[key] + 0.03,
+            n_tid_list_annotated[key],
+            horizontalalignment='center',
+            size='x-small',
+            color='black',
+            weight='semibold')
+
+    # reservse y axis
+    plt.gca().invert_yaxis()
+    # axis labels and orienation
+    plt.ylabel('information loss (%)')
+    plt.xlabel('trajectory length (km)')
+    plt.xticks(rotation=90)
+
+    ax.legend(title='Cloaking method')
+    sns.move_legend(ax, 'upper left', bbox_to_anchor=(1, 1))
+
+    if plttitle != None:
+        plt.title(plttitle)
+
+    plt.savefig(f'Output_Cloaking_top100_alltime/anonymised/cloaked/plots/informationloss/informationloss_tid/boxplots/A_1_8_03_top100_ftdf_150kmh_noisefiltered_cloaked_{output}_ILvstlength_boxplot_{today}.png', bbox_inches='tight', dpi=300)
+
+#%%
+get_boxplot_informationloss(t_pts, 'alldays', 'cloaking trajectories on all days')
+#%%
+get_boxplot_informationloss(t_pts_weekdays, 'weekdays', 'cloaking weekday trajectories')
+#%%
+get_boxplot_informationloss(t_pts_weekends, 'weekends', 'cloaking weekend trajectories')
+
+###########
+#%% 
+tips = sns.load_dataset("tips")
+tips.dtypes #  category for sex, smoker, day, time
+#%%
+sns.set_style("whitegrid")
+
+g = sns.catplot(x="sex", y="total_bill",hue="smoker", col="time",data=tips, kind="box")#,size=4, aspect=.7)
+
+medians = tips.groupby(['time','sex','smoker'])['total_bill'].median()
+nobs =  tips.groupby(['time','sex','smoker']).apply(lambda x: 'n: {}'.format(len(x)))
+
+for ax in plt.gcf().axes:
+    ax_time = ax.get_title().partition(' = ')[-1]
+
+    for tick, label in enumerate(ax.get_xticklabels()):
+        ax_sex = label.get_text()
+
+        for j, ax_smoker in enumerate(ax.get_legend_handles_labels()[1]):
+            x_offset = (j - 0.5) * 2/5
+            med_val = medians[ax_time, ax_sex, ax_smoker]
+            num = nobs[ax_time, ax_sex, ax_smoker]
+
+            ax.text(tick + x_offset, med_val + 0.1, num,
+                    horizontalalignment='center', size='x-small', color='w', weight='semibold')
+plt.show()
+
+
+
+
+#%%
+tips.dtypes #  category for sex, smoker, day, time
+
+#%%
+sns.set_style("whitegrid")
+
+g = sns.catplot(x="sex", y="total_bill",hue="smoker", col="time",data=tips, kind="box")#,size=4, aspect=.7)
+
+medians = tips.groupby(['time','sex','smoker'])['total_bill'].median()
+nobs =  tips.groupby(['time','sex','smoker']).apply(lambda x: 'n: {}'.format(len(x)))
+
+for ax in plt.gcf().axes:
+    print('ax: ', ax)
+    ax_time = ax.get_title().partition(' = ')[-1]
+    print('ax_time: ', ax_time)
+    for tick, label in enumerate(ax.get_xticklabels()):
+        print('tick: ', tick)
+        print('label: ', label)
+        ax_sex = label.get_text()
+        print('ax_sex', ax_sex)
+
+        for j, ax_smoker in enumerate(ax.get_legend_handles_labels()[1]):
+            print('j: ', j)
+            print('ax_smoker: ', ax_smoker)
+            x_offset = (j - 0.5) * 2/5
+            med_val = medians[ax_time, ax_sex, ax_smoker]
+            print('med_val:', med_val)
+            num = nobs[ax_time, ax_sex, ax_smoker]
+            print('num: ', num)
+
+            ax.text(tick + x_offset, med_val + 0.1, num,
+                    horizontalalignment='center', size='x-small', color='w', weight='semibold')
+plt.show()
+
+
+
+
+
+
+
+
+#%%% here 2602
+t_pts['weekday']= np.where(t_pts['day'].isin([0,1,2,3,4]),'weekday', 'weekend') 
+t_pts['weekday_c'] = t_pts['weekday'].astype('category')
+t_pts['t_l_km_grouped_c'] = t_pts['t_l_km_grouped'].astype('category')
+t_pts['cloakingdesc_c'] = t_pts['cloakingdesc'].astype('category')
+t_pts['tid_c'] = t_pts['tid'].astype('category')
+print(t_pts.dtypes)
+t_pts.head()
+#%% remove whitespace 
+t_pts['t_l_km_grouped_c_'] = t_pts['t_l_km_grouped_c'].str.replace(" ", "").astype('category')
+t_pts['cloakingdesc_c_'] = t_pts['cloakingdesc_c'].str.replace(" ", "").astype('category')
+t_pts.dtypes
+#%%
+sns.set_style("whitegrid")
+g = sns.catplot(x="t_l_km_grouped_c_", y="per_diff_n_tpts",hue="cloakingdesc_c_", col="weekday_c",data=t_pts, kind="box")#,size=4, aspect=.7)
+
+medians = t_pts.groupby(['weekday_c','cloakingdesc_c_','t_l_km_grouped_c_'])['per_diff_n_tpts'].median()
+print('medians: ', medians)
+nobs =  t_pts.groupby(['weekday_c','cloakingdesc_c_','t_l_km_grouped_c_']).apply(lambda x: 'n: {}'.format(len(x)))
+print('nobs: ', nobs)
+
+for ax in plt.gcf().axes:
+    print('ax: ', ax)
+    ax_time = ax.get_title().partition(' = ')[-1]
+    print('ac_time: ', ax_time)
+    
+
+    for tick, label in enumerate(ax.get_xticklabels()):
+        ax_sex = label.get_text()
+        print('ax_sex: ', ax_sex)
+
+        for j, ax_smoker in enumerate(ax.get_legend_handles_labels()[1]):
+            print('j: ', j)
+            print('ax_smoker: ', ax_smoker)
+            x_offset = (j - 0.5) * 2/5
+            # Key Error for medians[...]
+            #med_val = medians[ax_time, ax_sex, ax_smoker]
+            med_val = medians[ax_time, ax_smoker, ax_sex]
+            print('med_val: ', med_val)
+            #num = nobs[ax_time, ax_sex, ax_smoker]
+            num = nobs[ax_time, ax_smoker, ax_sex]
+
+
+            ax.text(tick + x_offset, med_val + 0.1, num,
+                    horizontalalignment='center', size='x-small', color='black', weight='semibold')
+plt.show()
+
+###########
+# %%
+
+# %%
+
+#%%
+#t_pts.dtypes # x axis is string
+#print(np.isscalar(t_pts.t_l_km_grouped.values))
+#print(np.isscalar(t_pts.per_diff_n_tpts.values))
+# convert x-axis to scalar values (float, int)
+t_pts['t_l_km_grouped_plt'] = np.where(t_pts['t_l_km'] < 10, 9, 
+                                               np.where((t_pts['t_l_km'] >= 10) & (t_pts['t_l_km'] <= 100), 100, 
+                                                        np.where((t_pts['t_l_km'] > 100) & (t_pts['t_l_km'] <= 200), 200, 
+                                                                 np.where((t_pts['t_l_km'] > 200) & (t_pts['t_l_km'] <= 300), 300, 
+                                                                          np.where((t_pts['t_l_km'] > 300) & (t_pts['t_l_km'] <= 400), 400, 
+                                                                                   np.where((t_pts['t_l_km'] > 400) & (t_pts['t_l_km'] <= 500), 500, 
+                                                                                            1000
+                                                                                            
+                                                                                   )
+                                                                          ) 
+                                                                 )
+                                                        )
+                                               )
+)
+
+t_pts.dtypes
+
+#%%
+df = sns.load_dataset("iris")
+ax = sns.boxplot(y="species", x="sepal_length", data=df) 
+medians = df.groupby(['species'])['sepal_length'].median().values
+nobs = df['species'].value_counts().values
+nobs = [str(x) for x in nobs.tolist()]
+nobs = ["n: " + i for i in nobs] 
+pos = range(len(nobs))
+for tick,label in zip(pos,ax.get_yticklabels()):
+    ax.text(medians[tick],tick,nobs[tick],color='black', verticalalignment = "bottom")
+sns.despine()
+plt.show()
+
+
+
+#############
+#%% boxplot for weekdays
+def get_boxplot_informationloss(cloadk_df, output, plttitle = None):
+    
+    today=date.today()
+
+    sns.set(style='darkgrid')
+
+    ax = sns.boxplot(data=cloadk_df, x='t_l_km_grouped', y='per_diff_n_tpts', hue='cloakingdesc' , palette='Blues', order=['< 10km', '10 to 100km', '101 to 200km', '201 to 300km', '301 to 400km', '401 to 500km', '> 500km' ])
+    
+    # add count to plot
+    tid_count = cloadk_df.groupby(['method','t_l_km_grouped'])['tid'].count().values
+    n_tid = cloadk_df['method'].value_counts().values
+    n_tid_list = [str(x) for x in n_tid.tolist()]
+    n_tid_list_annotated = ["n: " + i for i in n_tid_list]
+    
+    # add count to plot
+    pos = range(len(n_tid_list_annotated))
+    for key,group in zip(pos,ax.get_xticklabels()):
+        ax.text(
+            tid_count[key],
+            pos[key],
+            n_tid_list_annotated[key],
+            horizontalalignment='center',
+            size='x-small',
+            color='black',
+            weight='semibold')
+
+    # reservse y axis
+    plt.gca().invert_yaxis()
+    # axis labels and orienation
+    plt.ylabel('information loss (%)')
+    plt.xlabel('trajectory length (km)')
+    plt.xticks(rotation=90)
+
+    ax.legend(title='Cloaking method')
+    sns.move_legend(ax, 'upper left', bbox_to_anchor=(1, 1))
+
+    if plttitle != None:
+        plt.title(plttitle)
+
+    plt.savefig(f'Output_Cloaking_top100_alltime/anonymised/cloaked/plots/informationloss/informationloss_tid/boxplots/A_1_8_03_top100_ftdf_150kmh_noisefiltered_cloaked_{output}_ILvstlength_boxplot_{today}.png', bbox_inches='tight', dpi=300)
+
+#%%
+get_boxplot_informationloss(t_pts, 'alldays', 'cloaking trajectories on all days')
+#%%
+get_boxplot_informationloss(t_pts_weekdays, 'weekdays', 'cloaking weekday trajectories')
+#%%
+get_b
+
+
+
+
+############
+#%% boxplot for weekdays
+def get_boxplot_informationloss(cloadk_df, output, plttitle = None):
+    
+    today=date.today()
+
+    sns.set(style='darkgrid')
+
+    ax = sns.boxplot(data=cloadk_df, x='t_l_km_grouped', y='per_diff_n_tpts', hue='cloakingdesc' , palette='Blues', order=['< 10km', '10 to 100km', '101 to 200km', '201 to 300km', '301 to 400km', '401 to 500km', '> 500km' ])
+    
+    # add count to plot
+    tid_count = cloadk_df.groupby(['method','t_l_km_grouped'])['tid'].count().values
+    n_tid = cloadk_df['method'].value_counts().values
+    n_tid_list = [str(x) for x in n_tid.tolist()]
+    n_tid_list_annotated = ["n: " + i for i in n_tid_list]
+    
+    # add count to plot
+    pos = range(len(n_tid_list_annotated))
+    for tick,label in zip(pos,ax.get_yticklabels()):
+        ax.text(tid_count[tick],tick,n_tid_list_annotated[tick],color='black', verticalalignment = "bottom")
+    sns.despine()
+
+    # reservse y axis
+    plt.gca().invert_yaxis()
+    # axis labels and orienation
+    plt.ylabel('information loss (%)')
+    plt.xlabel('trajectory length (km)')
+    plt.xticks(rotation=90)
+
+    ax.legend(title='Cloaking method')
+    sns.move_legend(ax, 'upper left', bbox_to_anchor=(1, 1))
+
+    if plttitle != None:
+        plt.title(plttitle)
+
+    plt.savefig(f'Output_Cloaking_top100_alltime/anonymised/cloaked/plots/informationloss/informationloss_tid/boxplots/A_1_8_03_top100_ftdf_150kmh_noisefiltered_cloaked_{output}_ILvstlength_boxplot_{today}.png', bbox_inches='tight', dpi=300)
+
+#%%
+get_boxplot_informationloss(t_pts, 'alldays', 'cloaking trajectories on all days')
+#%%
+get_boxplot_informationloss(t_pts_weekdays, 'weekdays', 'cloaking weekday trajectories')
+#%%
+get_boxplot_informationloss(t_pts_weekends, 'weekends', 'cloaking weekend trajectories')
+
+############
+
+#%% boxplot for weekdays backup
 def get_boxplot_informationloss(cloadk_df, output, plttitle = None):
     sns.set(style='darkgrid')
 
