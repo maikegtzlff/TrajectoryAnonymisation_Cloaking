@@ -19,10 +19,15 @@ os.chdir('/Users/maikegatzlaff/Library/CloudStorage/OneDrive-TheUniversityofAuck
 
 
 #%%# load data
+# cloaked trajectories
 cloaked = pd.read_csv('Output_Cloaking_top100_alltime/anonymised/cloaked/A_1_8_03_top100_ftdf_150kmh_noisefiltered_cloaked.csv')  
 cloaking_uo60s_df = pd.read_csv('Output_Cloaking_top100_alltime/anonymised/cloaked/A_1_8_03_top100_ftdf_150kmh_noisefiltered_cloaked_si_uo60s.csv')  
 cloaking_uo10s_df = pd.read_csv('Output_Cloaking_top100_alltime/anonymised/cloaked/A_1_8_03_top100_ftdf_150kmh_noisefiltered_cloaked_si_uo10s.csv')  
+# raw ranked trajectories with some characteristics
+# ('dataSample', 'method', 'u_radius_of_gyration_km','u_tpts', 'u_CenterOfMass', 'u_stationarity', 'u_regularity','u_median_traj_sampling_s', 'u_median_traj_length_km','traj_sampling_s', 'traj_length_km', 't_l_m')
 t_2193_sig_desc = pd.read_csv('Output_Cloaking_top100_alltime/stops/clustering/A_1_8_03_top100_ftdf_150kmh_noisefiltered_significantLocations_incrawcharacteristics.csv')  
+
+t_2193_sig_desc.method.unique()
 
 
 
@@ -98,8 +103,13 @@ plt.xlabel('trajectory length (km)')
 #%% scatterplot regression line equation
 from scipy import stats
 #%%
+cloaking_top5b100 = t_pts.loc[t_pts['method'] == 'cloaking_top5b100']
+cloaking_top5b200 = t_pts.loc[t_pts['method'] == 'cloaking_top5b200']
+cloaking_top5b500 = t_pts.loc[t_pts['method'] == 'cloaking_top5b500']
+#%%
 #create regplot
-p = sns.regplot(data=cloaking_top2b200, x='t_l_km', y='per_diff_n_tpts')
+p = sns.regplot(data=cloaking_top5b500, x='t_l_km', y='per_diff_n_tpts')
+
 plt.ylim(-105,5)    
 ax = plt.gca()
 ax.set_ylim(ax.get_ylim()[::-1]) # invert y axis
@@ -115,6 +125,7 @@ print(f'y={intercept}+{slope}x')
 
 # add regression equation to plot
 plt.text(800, -95, 'y = ' + str(round(intercept,3)) + ' + ' + str(round(slope,3)) + 'x')
+print('y = ' + str(round(intercept,3)) + ' + ' + str(round(slope,3)) + 'x')
 # angle of slope
 print('angle of regression line', np.arctan(slope))
 
@@ -382,13 +393,84 @@ plt.show(g)
 
 
 #%%
+test = t_pts.groupby(['weekday','cloakingdesc_c','t_l_km_grouped_c'])['method'].count().reset_index()
+test.to_csv('Output_Cloaking_top100_alltime/anonymised/cloaked/A_1_8_03_top100_ftdf_150kmh_noisefiltered_cloaked_weekends_weekday_count.csv', index=False)
+
+
+#%% JS divergence
 ###########
+# https://stats.stackexchange.com/questions/483871/what-is-the-correct-way-to-implement-jensen-shannon-distance
+# 23 jul 2021 by Shiva Parsa Rad
+import scipy
+from scipy.stats import entropy
+from numpy.linalg import norm
+import numpy as np
+
+def JSD(P, Q):
+    _P = P / norm(P, ord=1)
+    _Q = Q / norm(Q, ord=1)
+    _M = 0.5 * (_P + _Q)
+    return 0.5 * (entropy(_P, _M) + entropy(_Q, _M))
+
+#%% DURATION
+# based on stops
+# requires stop_id
+
+# raw data
+print('raw data:')
+print(t_2193_sig_desc.method.unique())
+print(t_2193_sig_desc.stop_segment_id_x.unique())
+
+# duration --> only interested in stops --> remove NAN stop_id from raw data
+# one saty point per  stop_id, as stay duration is the same for all staypoints of a stop
+# drop NAN 
+stops_raw = t_2193_sig_desc.dropna(subset='stop_segment_id_x') 
+print(len(t_2193_sig_desc)-len(stops_raw))
+print(len(stops_raw))
+stops_raw.head()
+#%%
+# dorp duplicate stop_ids
+stops_raw_id = stops_raw.drop_duplicates(subset=['stop_segment_id_x']) 
+print(len(stops_raw)-len(stops_raw_id))
+print(len(stops_raw_id))
+stops_raw_id.head()
+#%%only interested in stop_id and stop_duration, plus method
+stops_raw_id_r = stops_raw_id[['stop_segment_id_x', 'stop_duration_s']].copy()
+stops_raw_id_r.rename(columns={'stop_duration_s': 'raw_stop_duration_s'}, inplace=True) 
+
+stops_raw_id_r.head()
+#%% cloaked data
+print('cloaked data:')
+print(cloaked.method.unique())
+print(cloaked.stop_segment_id_x.unique())
+
+# example one methods
+cloaking_top2b100 = cloaked.loc[cloaked['method'] == 'cloaking_top2b100']
+cloaking_top2b100_nna = cloaking_top2b100.dropna(subset='stop_segment_id_x') 
+
+# one stay point per stop id and method?
+stops_cloaking_top2b100 = cloaking_top2b100_nna.drop_duplicates(subset=['stop_segment_id_x']) 
+print(len(cloaking_top2b100)-len(stops_cloaking_top2b100))
 
 
+#%% reduce comlums
+stops_cloaking_top2b100_r = stops_cloaking_top2b100[['stop_segment_id_x', 'stop_duration_s']].copy()
+stops_cloaking_top2b100_r.rename(columns={'stop_duration_s': 'ctop2b100_stop_duration_s'}, inplace=True) 
+stops_cloaking_top2b100_r.head()
 
+#%% join based on stop_id, keep all stops from raw data
+# stop_segment_id_x ? see 4c_HomeWorkLocationProxy and 4d_RankingClusters
+t_c_top2b100 = stops_raw_id_r.merge(stops_cloaking_top2b100_r, on='stop_segment_id_x', how='left')
+print(len(t_c_top2b100) == len(stops_raw_id))
 
+#%%
+t_c_top2b100.head()
+#%% replace nan with 0
+t_c_top2b100['ctop2b100_stop_duration_s'] = t_c_top2b100['ctop2b100_stop_duration_s'].fillna(0)
+t_c_top2b100.head()
 
-
+#%%
+JSD(t_c_top2b100.raw_stop_duration_s, t_c_top2b100.ctop2b100_stop_duration_s)
 
 
 
