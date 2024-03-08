@@ -397,8 +397,11 @@ test = t_pts.groupby(['weekday','cloakingdesc_c','t_l_km_grouped_c'])['method'].
 test.to_csv('Output_Cloaking_top100_alltime/anonymised/cloaked/A_1_8_03_top100_ftdf_150kmh_noisefiltered_cloaked_weekends_weekday_count.csv', index=False)
 
 
+
+
+
+#############
 #%% JS divergence
-###########
 # https://stats.stackexchange.com/questions/483871/what-is-the-correct-way-to-implement-jensen-shannon-distance
 # 23 jul 2021 by Shiva Parsa Rad
 import scipy
@@ -412,67 +415,50 @@ def JSD(P, Q):
     _M = 0.5 * (_P + _Q)
     return 0.5 * (entropy(_P, _M) + entropy(_Q, _M))
 
+
+
 #%% DURATION
-# based on stops
-# requires stop_id
 
-# raw data
-print('raw data:')
-print(t_2193_sig_desc.method.unique())
-print(t_2193_sig_desc.stop_segment_id_x.unique())
+def get_stop_duration_jsd(raw_df, cloaked_df):
+    # get stop duration per stop for raw trajectories
+    stops_raw = raw_df.dropna(subset='stop_segment_id_x') 
+    stops_raw_id = stops_raw.drop_duplicates(subset=['stop_segment_id_x']) 
+    # reduce df
+    stops_raw_id_r = stops_raw_id[['stop_segment_id_x', 'stop_duration_s']].copy()
+    stops_raw_id_r.rename(columns={'stop_duration_s': 'raw_stop_duration_s'}, inplace=True)
 
-# duration --> only interested in stops --> remove NAN stop_id from raw data
-# one saty point per  stop_id, as stay duration is the same for all staypoints of a stop
-# drop NAN 
-stops_raw = t_2193_sig_desc.dropna(subset='stop_segment_id_x') 
-print(len(t_2193_sig_desc)-len(stops_raw))
-print(len(stops_raw))
-stops_raw.head()
-#%%
-# dorp duplicate stop_ids
-stops_raw_id = stops_raw.drop_duplicates(subset=['stop_segment_id_x']) 
-print(len(stops_raw)-len(stops_raw_id))
-print(len(stops_raw_id))
-stops_raw_id.head()
-#%%only interested in stop_id and stop_duration, plus method
-stops_raw_id_r = stops_raw_id[['stop_segment_id_x', 'stop_duration_s']].copy()
-stops_raw_id_r.rename(columns={'stop_duration_s': 'raw_stop_duration_s'}, inplace=True) 
+    # get stop duration per stop after cloaking
+    grouped_c = cloaked_df.groupby(['method']) 
+    jsd_list = []
+    for key, group in grouped_c:
+        print(key) # method
+        #print(group) # df of each method
+        stops_cloaked = group.dropna(subset='stop_segment_id_x') 
+        # one stay point per stop id and method
+        stops_cloaked_id = stops_cloaked.drop_duplicates(subset=['stop_segment_id_x']) 
+        # reduce df
+        stops_cloaked_id_r = stops_cloaked_id[['method', 'stop_segment_id_x', 'stop_duration_s']].copy()
+        stops_cloaked_id_r.rename(columns={'stop_duration_s': 'cloaked_stop_duration_s'}, inplace=True)
 
-stops_raw_id_r.head()
-#%% cloaked data
-print('cloaked data:')
-print(cloaked.method.unique())
-print(cloaked.stop_segment_id_x.unique())
+        # join cloaked data to raw data based on stop_id, keep all stops from raw data
+        # stop_segment_id_x ? see 4c_HomeWorkLocationProxy and 4d_RankingClusters
+        duration = stops_raw_id_r.merge(stops_cloaked_id_r, on='stop_segment_id_x', how='left')
+        print(len(stops_raw_id_r) == len(duration), 'expected True')
 
-# example one methods
-cloaking_top2b100 = cloaked.loc[cloaked['method'] == 'cloaking_top2b100']
-cloaking_top2b100_nna = cloaking_top2b100.dropna(subset='stop_segment_id_x') 
+        # replace cloaked stops (nan) with 0
+        duration['cloaked_stop_duration_s'] = duration['cloaked_stop_duration_s'].fillna(0)
 
-# one stay point per stop id and method?
-stops_cloaking_top2b100 = cloaking_top2b100_nna.drop_duplicates(subset=['stop_segment_id_x']) 
-print(len(cloaking_top2b100)-len(stops_cloaking_top2b100))
+        # get JSD
+        jsd_duration = JSD(duration.raw_stop_duration_s, duration.cloaked_stop_duration_s)
+        # save JSD
+        jsd_duration_df = pd.DataFrame([[key, jsd_duration]],columns=['cloaking_method','JSD_duration'])
+        jsd_list.append(jsd_duration_df)
 
-
-#%% reduce comlums
-stops_cloaking_top2b100_r = stops_cloaking_top2b100[['stop_segment_id_x', 'stop_duration_s']].copy()
-stops_cloaking_top2b100_r.rename(columns={'stop_duration_s': 'ctop2b100_stop_duration_s'}, inplace=True) 
-stops_cloaking_top2b100_r.head()
-
-#%% join based on stop_id, keep all stops from raw data
-# stop_segment_id_x ? see 4c_HomeWorkLocationProxy and 4d_RankingClusters
-t_c_top2b100 = stops_raw_id_r.merge(stops_cloaking_top2b100_r, on='stop_segment_id_x', how='left')
-print(len(t_c_top2b100) == len(stops_raw_id))
+    jsd_df = pd.concat(jsd_list)  
+    return(jsd_df)
 
 #%%
-t_c_top2b100.head()
-#%% replace nan with 0
-t_c_top2b100['ctop2b100_stop_duration_s'] = t_c_top2b100['ctop2b100_stop_duration_s'].fillna(0)
-t_c_top2b100.head()
-
-#%%
-JSD(t_c_top2b100.raw_stop_duration_s, t_c_top2b100.ctop2b100_stop_duration_s)
-
-
+get_stop_duration_jsd(t_2193_sig_desc, cloaked)
 
 
 
