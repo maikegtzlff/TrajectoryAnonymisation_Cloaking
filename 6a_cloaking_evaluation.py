@@ -303,36 +303,14 @@ t_pts_c_tl
 
 t_pts_c_tl.to_csv(f'Output_Cloaking_top100_alltime/anonymised/cloaked/plots/informationloss/informationloss_tid/boxplots/A_1_8_03_top100_ftdf_150kmh_noisefiltered_cloaked_count_tid_trajectorylength_{today}.csv', index=False) 
 
-
-############
 #%%
-#%% ########### boxplot information loss vs trajectory length ###########
-ax = sns.boxplot(data=t_pts, y="t_l_km_grouped_c", x="per_diff_n_tpts", hue='cloakingdesc_c', palette='Blues', order=['< 10km', '10 to 100km', '101 to 200km', '201 to 300km', '301 to 400km', '401 to 500km', '> 500km' ]) 
-
-plt.gca().invert_xaxis()
-ax.legend(title='Cloaking method')
-sns.move_legend(ax, 'upper left', bbox_to_anchor=(1, 1))
-
-medians = t_pts.groupby(['cloakingdesc_c','t_l_km_grouped_c'])['per_diff_n_tpts'].median()
-nobs =  t_pts.groupby(['cloakingdesc_c','t_l_km_grouped_c']).apply(lambda x: 'n: {}'.format(len(x)))
-
-
-# add counts to boxplot
-
-
-
-            
-sns.despine()
-plt.show()
-###########
-
-
 #%% ########### boxplots by weekday/weekend ###########
 # get day of week 
 t_pts['date'] = t_pts['tid'].str.split('_').str[0].astype('int')
 t_pts['datetime'] = pd.to_datetime(t_pts['date'], format='%Y%m%d')
 t_pts['day'] = t_pts['datetime'].dt.dayofweek # 0 - 4 weekdays, 5 & 6 weekend 
 t_pts['weekday']= np.where(t_pts['day'].isin([0,1,2,3,4]),'weekday', 'weekend') 
+
 
 # make columns categorical
 t_pts['weekday'] = t_pts['weekday'].astype('category')
@@ -343,6 +321,55 @@ print(t_pts.dtypes)
 t_pts.head()
 
 #%%
+t_pts['method_order'] =  np.where(t_pts['method'] == 'cloaking_top2b100' , 1, 
+                                  np.where(t_pts['method'] == 'cloaking_top2b200', 2, 
+                                           np.where(t_pts['method'] == 'cloaking_top2b500', 3, 
+                                                    np.where(t_pts['method'] == 'cloaking_top5b100', 4,
+                                                             np.where(t_pts['method'] == 'cloaking_top5b200', 5,
+                                                                      np.where(t_pts['method'] == 'cloaking_top5b500', 6,
+                                                                               np.where(t_pts['method'] == 'cloaking_top10b100', 6,
+                                                                                        np.where(t_pts['method'] == 'cloaking_top10b200', 7,
+                                                                                                 np.where(t_pts['method'] == 'cloaking_top10b500', 8, 
+                                                                                                          999)
+                                                                                        )
+                                                                               )
+                                                                      )
+                                                             )
+                                                    )
+                                           )
+                                  )
+)
+t_pts['method_order'].unique()
+
+
+#%%
+#%% ########### boxplot information loss vs trajectory length ###########
+#ax = sns.boxplot(data=t_pts, y="t_l_km_grouped_c", x="per_diff_n_tpts", hue='cloakingdesc_c', palette='Blues', order=['< 10km', '10 to 100km', '101 to 200km', '201 to 300km', '301 to 400km', '401 to 500km', '> 500km' ]) 
+ax = sns.boxplot(data=t_pts, y='per_diff_n_tpts', x='t_l_km_grouped', hue='method_order', palette='Blues', order=['< 10km', '10 to 100km', '101 to 200km', '201 to 300km', '301 to 400km', '401 to 500km', '> 500km' ])
+
+plt.gca().invert_yaxis()
+ax.set(xlabel='raw trajectory length (km)', ylabel='nformation loss (%)', title='Cloaking trajectories on all days of the week')
+#ax.set_title('Cloaking trajectories on all days of the week')
+#ax.set_xlabels('raw trajectory length (km)', fontsize=15) 
+#ax.set_ylabels('information loss (%)', fontsize=15)
+#ax.set_xticklabels(rotation=90)
+handles, _ = ax.get_legend_handles_labels()
+ax.legend(handles, ['2 most sensitive locations at 100m', '2 most sensitive locations at 200m', '2 most sensitive locations at 500m', 
+                    '5 most sensitive locations at 100m', '5 most sensitive locations at 200m', '5 most sensitive locations at 500m', 
+                    '10 most sensitive locations at 100m', '10 most sensitive locations at 200m', '10 most sensitive locations at 500m'], 
+                    title = 'Cloaking method', loc='best')
+sns.move_legend(ax, 'upper left', bbox_to_anchor=(1, 1))
+plt.xticks(rotation=90)
+
+
+plt.show()
+###########
+
+
+
+#%% HERE 15 March 2024
+
+#%% weekday plots
 sns.set_style('darkgrid') #whitegrid
 g = sns.catplot(data=t_pts, x='t_l_km_grouped_c', y='per_diff_n_tpts',hue='cloakingdesc_c', col='weekday', kind='box', palette='Blues', order=['< 10km', '10 to 100km', '101 to 200km', '201 to 300km', '301 to 400km', '401 to 500km', '> 500km' ])
 
