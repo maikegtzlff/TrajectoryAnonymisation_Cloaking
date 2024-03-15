@@ -19,10 +19,12 @@ os.chdir('/Users/maikegatzlaff/Library/CloudStorage/OneDrive-TheUniversityofAuck
 
 
 #%%# load data
+todaydate=date.today()
+today = todaydate.strftime("%b-%d-%Y")
 # cloaked trajectories
-cloaked = pd.read_csv('Output_Cloaking_top100_alltime/anonymised/cloaked/A_1_8_03_top100_ftdf_150kmh_noisefiltered_cloaked.csv')  
-cloaking_uo60s_df = pd.read_csv('Output_Cloaking_top100_alltime/anonymised/cloaked/A_1_8_03_top100_ftdf_150kmh_noisefiltered_cloaked_si_uo60s.csv')  
-cloaking_uo10s_df = pd.read_csv('Output_Cloaking_top100_alltime/anonymised/cloaked/A_1_8_03_top100_ftdf_150kmh_noisefiltered_cloaked_si_uo10s.csv')  
+cloaked = pd.read_csv(f'Output_Cloaking_top100_alltime/anonymised/cloaked/A_1_8_03_top100_ftdf_150kmh_noisefiltered_cloaked_{today}.csv')  
+cloaking_uo60s_df = pd.read_csv(f'Output_Cloaking_top100_alltime/anonymised/cloaked/A_1_8_03_top100_ftdf_150kmh_noisefiltered_cloaked_si_uo60s_{today}.csv')  
+cloaking_uo10s_df = pd.read_csv(f'Output_Cloaking_top100_alltime/anonymised/cloaked/A_1_8_03_top100_ftdf_150kmh_noisefiltered_cloaked_si_uo10s_{today}.csv')  
 # raw ranked trajectories with some characteristics
 # ('dataSample', 'method', 'u_radius_of_gyration_km','u_tpts', 'u_CenterOfMass', 'u_stationarity', 'u_regularity','u_median_traj_sampling_s', 'u_median_traj_length_km','traj_sampling_s', 'traj_length_km', 't_l_m')
 t_2193_sig_desc = pd.read_csv('Output_Cloaking_top100_alltime/stops/clustering/A_1_8_03_top100_ftdf_150kmh_noisefiltered_significantLocations_incrawcharacteristics.csv')  
@@ -87,66 +89,77 @@ t_pts['t_l_km'] = t_pts['t_l_m'] / 1000
 t_pts.loc[t_pts['t_l_km']>1].head()
 
 #%% testing scatterplot function regression lines by group with lmplot
+#%%
+t_pts['cloakingdesc'] = np.where(t_pts['method'] == 'cloaking_top2b100', '2 most sensitive locations at 100m',
+                                 np.where(t_pts['method'] == 'cloaking_top2b200', '2 most sensitive locations at 200m',
+                                          np.where(t_pts['method'] == 'cloaking_top2b500', '2 most sensitive locations at 500m',
+                                                   np.where(t_pts['method'] == 'cloaking_top5b100', '5 most sensitive locations at 100m',
+                                                            np.where(t_pts['method'] == 'cloaking_top5b200', '5 most sensitive locations at 200m',
+                                                                     np.where(t_pts['method'] == 'cloaking_top5b500', '5 most sensitive locations at 500m',
+                                                                              np.where(t_pts['method'] == 'cloaking_top10b100', '10 most sensitive locations at 100m',
+                                                                                       np.where(t_pts['method'] == 'cloaking_top10b200', '10 most sensitive locations at 200m',
+                                                                                                np.where(t_pts['method'] == 'cloaking_top10b500', '10 most sensitive locations at 500m',
+                                                                                                         999)
+                                                            )
+                                                   )
+                                          )
+                                 )
+                                                   )
+                                          )
+                                 )
+)
+t_pts.cloakingdesc.unique()
+#%%
+
 sns.lmplot(data=t_pts, x='t_l_km', y='per_diff_n_tpts', hue='cloakingdesc', palette='Blues')
 # change y axis
 plt.ylim(-105,5)    
 ax = plt.gca()
 ax.set_ylim(ax.get_ylim()[::-1]) # invert y axis
 
-plt.title('plttitle')
+plt.title('information loss after cloaking vs. raw trajectory length')
 plt.ylabel('information loss (%)')
 plt.xlabel('trajectory length (km)')
-
-
 
 
 #%% scatterplot regression line equation
 from scipy import stats
 #%%
-cloaking_top5b100 = t_pts.loc[t_pts['method'] == 'cloaking_top5b100']
-cloaking_top5b200 = t_pts.loc[t_pts['method'] == 'cloaking_top5b200']
-cloaking_top5b500 = t_pts.loc[t_pts['method'] == 'cloaking_top5b500']
-#%%
-#create regplot
-p = sns.regplot(data=cloaking_top5b500, x='t_l_km', y='per_diff_n_tpts')
+grouped_c = t_pts.groupby(['cloakingdesc']) 
+for key, group in grouped_c:
+    print(key) # method
+    cmethod = group.method.unique()
 
-plt.ylim(-105,5)    
-ax = plt.gca()
-ax.set_ylim(ax.get_ylim()[::-1]) # invert y axis
+    #print(group) # df of each method
+    #create regplot
+    p = sns.regplot(data=group, x='t_l_km', y='per_diff_n_tpts', scatter_kws={'alpha':0.3})
+    plt.ylim(-105,5)    
+    ax = plt.gca()
+    ax.set_ylim(ax.get_ylim()[::-1]) # invert y axis
+    plt.title(f'Cloaking the {key}')
+    plt.ylabel('information loss (%)')
+    plt.xlabel('trajectory length (km)')
 
-#calculate slope and intercept of regression equation
-slope, intercept, r_value, p_value, std_err = stats.linregress(x=p.get_lines()[0].get_xdata(),
-                                                       y=p.get_lines()[0].get_ydata())
-# parameters x,y array like: two sets of measurements, same length
-# slope of the regression line
-# std_err standard error of the estimated slope (graident), under the assumption of residual normality
+    #calculate slope and intercept of regression equation
+    slope, intercept, r_value, p_value, std_err = stats.linregress(x=p.get_lines()[0].get_xdata(), y=p.get_lines()[0].get_ydata())
+    # parameters x,y array like: two sets of measurements, same length
+    # slope of the regression line
+    # std_err standard error of the estimated slope (graident), under the assumption of residual normality
 
-print(f'y={intercept}+{slope}x')
-
-# add regression equation to plot
-plt.text(800, -95, 'y = ' + str(round(intercept,3)) + ' + ' + str(round(slope,3)) + 'x')
-print('y = ' + str(round(intercept,3)) + ' + ' + str(round(slope,3)) + 'x')
-# angle of slope
-print('angle of regression line', np.arctan(slope))
-
-#%%
-slope1, intercept1, r_value1, p_value1, std_err1 = stats.linregress(x=cloaking_top2b200.t_l_km.values,
-                                                       y=cloaking_top2b200.per_diff_n_tpts.values)
-print(slope1) # nan
-cloaking_top2b200.t_l_km.isnull().values.any()
+    # add regression equation to plot
+    plt.text(800, -95, 'y = ' + str(round(intercept,3)) + ' + ' + str(round(slope,3)) + 'x')
+    print('y = ' + str(round(intercept,3)) + ' + ' + str(round(slope,3)) + 'x')
+    # angle of slope
+    print('angle of regression line', np.arctan(slope))
 
 
-#here - equation for regression line to get angle of line
+    plt.savefig(f'Output_Cloaking_top100_alltime/anonymised/cloaked/plots/informationloss/informationloss_tid/A_1_8_03_top100_ftdf_150kmh_noisefiltered_cloaked_{cmethod}_{today}.png', bbox_inches='tight', dpi=300)
+
+    plt.show()
 
 
 
 
-
-
-
-
-
-# %%
 
 # %%
 
@@ -187,7 +200,11 @@ def get_informationloss_plt(t_pts_grouped, methodfolder, cmethod, key1, key2, ke
     
     if key3 != None:
         cloaking_key3 = t_pts_grouped.get_group(key3)
-        label3 = str(cloaking_key3.cloakingdist.unique()).replace("['", "").replace("']", "") + 'm'
+        if methodfolder == 'increasingObfuscation':
+            label3 = str(cloaking_key3.cloakingdist.unique()).replace("['", "").replace("']", "") + 'm'
+        elif methodfolder == 'increasingSignificance':
+            label3 = str(cloaking_key3.siglevel.unique()).replace("['", "").replace("']", "")
+
 
         sns.regplot(data=cloaking_key3, x='t_l_km', y='per_diff_n_tpts',
             scatter_kws= {'color':'black', 'alpha':0.1}, 
@@ -219,6 +236,8 @@ def get_informationloss_plt(t_pts_grouped, methodfolder, cmethod, key1, key2, ke
 grouped_cm = t_pts.groupby(['method'])
 for key, group in grouped_cm:
     print(key)
+
+
 #%% top 2
 get_informationloss_plt(grouped_cm, 'increasingObfuscation', 'sig2_increasingObfuscation' , 'cloaking_top2b100', 'cloaking_top2b200', 'cloaking_top2b500')
 #%% median + stdv as max
@@ -228,22 +247,27 @@ get_informationloss_plt(grouped_cm, 'increasingObfuscation', 'sig5_increasingObf
 #%% median + stdv
 get_informationloss_plt(grouped_cm, 'increasingObfuscation', 'sig5_increasingObfuscation', 'cloaking_top5b100', 'cloaking_top5b200', 'cloaking_top5b500', True)
 
+#%% top 10
+get_informationloss_plt(grouped_cm, 'increasingObfuscation', 'sig10_increasingObfuscation', 'cloaking_top10b100', 'cloaking_top10b200', 'cloaking_top10b500')
+#%% median + stdv
+get_informationloss_plt(grouped_cm, 'increasingObfuscation', 'sig10_increasingObfuscation', 'cloaking_top10b100', 'cloaking_top10b200', 'cloaking_top10b500', True)
+
 
 #%% maintain obfuscation, increase significance
 #%% b100
-get_informationloss_plt(grouped_cm, 'increasingSignificance', 'b100_increasingSignificance', 'cloaking_top2b100', 'cloaking_top5b100')
+get_informationloss_plt(grouped_cm, 'increasingSignificance', 'b100_increasingSignificance', 'cloaking_top2b100', 'cloaking_top5b100', 'cloaking_top10b100')
 #%% b200
-get_informationloss_plt(grouped_cm, 'increasingSignificance', 'b200_increasingSignificance', 'cloaking_top2b200', 'cloaking_top5b200')
+get_informationloss_plt(grouped_cm, 'increasingSignificance', 'b200_increasingSignificance', 'cloaking_top2b200', 'cloaking_top5b200', 'cloaking_top10b200')
 #%% b500
-get_informationloss_plt(grouped_cm, 'increasingSignificance', 'b500_increasingSignificance', 'cloaking_top2b500', 'cloaking_top5b500')
+get_informationloss_plt(grouped_cm, 'increasingSignificance', 'b500_increasingSignificance', 'cloaking_top2b500', 'cloaking_top5b500', 'cloaking_top10b500')
 
 #%% "no outliers"
 #%% b100
-get_informationloss_plt(grouped_cm, 'increasingSignificance', 'b100_increasingSignificance', 'cloaking_top2b100', 'cloaking_top5b100', xmax_median=True)
+get_informationloss_plt(grouped_cm, 'increasingSignificance', 'b100_increasingSignificance', 'cloaking_top2b100', 'cloaking_top5b100', 'cloaking_top10b100',xmax_median=True)
 #b200
-get_informationloss_plt(grouped_cm, 'increasingSignificance', 'b200_increasingSignificance', 'cloaking_top2b200', 'cloaking_top5b200', xmax_median=True)
+get_informationloss_plt(grouped_cm, 'increasingSignificance', 'b200_increasingSignificance', 'cloaking_top2b200', 'cloaking_top5b200', 'cloaking_top10b200', xmax_median=True)
 #b500
-get_informationloss_plt(grouped_cm, 'increasingSignificance', 'b500_increasingSignificance', 'cloaking_top2b500', 'cloaking_top5b500', xmax_median=True)
+get_informationloss_plt(grouped_cm, 'increasingSignificance', 'b500_increasingSignificance', 'cloaking_top2b500', 'cloaking_top5b500', 'cloaking_top10b500', xmax_median=True)
 
 
 
@@ -277,42 +301,7 @@ t_pts_c_tl.reset_index(inplace=True)
 t_pts_c_tl
 # add counts to boxplot vis
 
-t_pts_c_tl.to_csv('Output_Cloaking_top100_alltime/anonymised/cloaked/plots/informationloss/informationloss_tid/boxplots/A_1_8_03_top100_ftdf_150kmh_noisefiltered_cloaked_count_tid_trajectorylength.csv', index=False) 
-
-
-
-
-
-
-
-
-
-
-
-
-#%%
-t_pts['cloakingdesc'] = np.where(t_pts['method'] == 'cloaking_top2b100', '2 most sensitive locations at 100m',
-                                 np.where(t_pts['method'] == 'cloaking_top2b200', '2 most sensitive locations at 200m',
-                                          np.where(t_pts['method'] == 'cloaking_top2b500', '2 most sensitive locations at 500m',
-                                                   np.where(t_pts['method'] == 'cloaking_top5b100', '5 most sensitive locations at 100m',
-                                                            np.where(t_pts['method'] == 'cloaking_top5b200', '5 most sensitive locations at 200m',
-                                                                     np.where(t_pts['method'] == 'cloaking_top5b500', '5 most sensitive locations at 500m',
-                                                                              999)
-                                                            )
-                                                   )
-                                          )
-                                 )
-)
-
-t_pts.head()
-                                
-
-
-
-
-
-
-
+t_pts_c_tl.to_csv(f'Output_Cloaking_top100_alltime/anonymised/cloaked/plots/informationloss/informationloss_tid/boxplots/A_1_8_03_top100_ftdf_150kmh_noisefiltered_cloaked_count_tid_trajectorylength_{today}.csv', index=False) 
 
 
 ############
@@ -386,7 +375,6 @@ for ax in plt.gcf().axes:
                     rotation=90)
             
 # save plot          
-today=date.today()
 plt.savefig(f'Output_Cloaking_top100_alltime/anonymised/cloaked/plots/informationloss/informationloss_tid/boxplots/A_1_8_03_top100_ftdf_150kmh_noisefiltered_cloaked_weekdayweekend_ILvstlength_boxplot_{today}.png', bbox_inches='tight', dpi=300)
 
 plt.show(g)
@@ -394,7 +382,9 @@ plt.show(g)
 
 #%%
 test = t_pts.groupby(['weekday','cloakingdesc_c','t_l_km_grouped_c'])['method'].count().reset_index()
-test.to_csv('Output_Cloaking_top100_alltime/anonymised/cloaked/A_1_8_03_top100_ftdf_150kmh_noisefiltered_cloaked_weekends_weekday_count.csv', index=False)
+
+#%%
+test.to_csv(f'Output_Cloaking_top100_alltime/anonymised/cloaked/A_1_8_03_top100_ftdf_150kmh_noisefiltered_cloaked_weekends_weekday_count_{today}.csv', index=False)
 
 
 
