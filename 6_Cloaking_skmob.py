@@ -356,25 +356,6 @@ r =  get_desc_t(t_2193_sig, 'raw trajectories',False)
 r
 
 
-#%% cloaking not taking sampling interval into account
-sigl = [2, 5]
-cdist = [100, 200, 500]
-cloaked_list = []
-
-for i in sigl:
-    for x in cdist:
-        print('significance level:', i)
-        print('cloaking distance: ', x)
-
-        cloaked_samplingrate = get_cloaking(i, c_2193_u, x, t_2193_sig, f'cloaking_top{i}b{x}')
-        cloaked_list.append(cloaked_samplingrate)
-        #cloaked_list.append(cloaked_samplingrate[1])
-
-for i in range(len(cloaked_list)):
-    print(cloaked_list[i].method.unique())
-
-
-
 #%% load some data
 user_metrics = pd.read_csv('Output_Cloaking_top100_alltime/metrics/byuid/A_1_8_03_top100_ftdf_150kmh_noisefiltered_rog_npts_mc_stat_reg_si_tl.csv')
 user_metrics
@@ -419,11 +400,29 @@ print('len after join: ', len(t_2193_sig_desc))
 print(len(t_2193_sig_usermetrics) == len(t_2193_sig_desc))
 t_2193_sig_desc.head()
 #%% save to cvs
-t_2193_sig_desc.to_csv('Output_Cloaking_top100_alltime/stops/clustering/A_1_8_03_top100_ftdf_150kmh_noisefiltered_significantLocations_incrawcharacteristics.csv', index=False)  
+from datetime import date
+todaydate=date.today()
+today = todaydate.strftime("%b-%d-%Y")
+t_2193_sig_desc.to_csv(f'Output_Cloaking_top100_alltime/stops/clustering/A_1_8_03_top100_ftdf_150kmh_noisefiltered_significantLocations_incrawcharacteristics_{today}.csv', index=False)  
 
 
 
+#%% cloaking not taking sampling interval into account
+sigl = [2, 5, 10]
+cdist = [100, 200, 500]
+cloaked_list = []
 
+for i in sigl:
+    for x in cdist:
+        print('significance level:', i)
+        print('cloaking distance: ', x)
+
+        cloaked_samplingrate = get_cloaking(i, c_2193_u, x, t_2193_sig_desc, f'cloaking_top{i}b{x}')
+        cloaked_list.append(cloaked_samplingrate)
+        #cloaked_list.append(cloaked_samplingrate[1])
+
+for i in range(len(cloaked_list)):
+    print(cloaked_list[i].method.unique())
 #%% cloak trajectories by sampling rate/ trajectory length
 #%% classify sampling rate
 t_2193_sig_desc['tid_sampling_uo60s'] = np.where(t_2193_sig_desc['traj_sampling_s'] < 60, 'u60', 'o60')
@@ -462,14 +461,12 @@ def get_cloaking_parameters(t_df, c_df, cmethod, sensitivity, buffer, samplingra
 
 
 #%% cloak sampling intervals u/o 60 seconds by sensitivity level and cloaking distance
-def get_cloaking_multiplescenarios(sig_rank_1, sig_rank_2, 
-                                   cdist_1, cdist_2, cdist_3, 
+def get_cloaking_multiplescenarios(sigl, cdist,
                                    raw_t, 
                                    centroid_t,
                                    si_column):
 
-    sigl = [sig_rank_1, sig_rank_2]
-    cdist = [cdist_1, cdist_2, cdist_3]
+
     cloaked_list = []
 
     for i in sigl:
@@ -483,11 +480,11 @@ def get_cloaking_multiplescenarios(sig_rank_1, sig_rank_2,
     return(cloaked_list)
 
 #%%
-cloaking_uo60s = get_cloaking_multiplescenarios(2, 5, 100, 200, 500, t_2193_sig_desc, c_2193_u, 'tid_sampling_uo60s')          
+cloaking_uo60s = get_cloaking_multiplescenarios([2, 5, 10], [100, 200, 500], t_2193_sig_desc, c_2193_u, 'tid_sampling_uo60s')          
 for i in range(len(cloaking_uo60s)):
     print(cloaking_uo60s[i].method.unique())
 #%%
-cloaking_uo10s = get_cloaking_multiplescenarios(2, 5, 100, 200, 500, t_2193_sig_desc, c_2193_u, 'tid_sampling_uo10s')          
+cloaking_uo10s = get_cloaking_multiplescenarios([2, 5, 10], [100, 200, 500], t_2193_sig_desc, c_2193_u, 'tid_sampling_uo10s')          
 for i in range(len(cloaking_uo10s)):
     print(cloaking_uo10s[i].method.unique())
 
@@ -503,7 +500,9 @@ cloaking_uo60s_df = pd.concat(cloaking_uo60s)
 cloaking_uo10s_df = pd.concat(cloaking_uo10s)  
 
 # save to csv
-cloaked.to_csv('Output_Cloaking_top100_alltime/anonymised/cloaked/A_1_8_03_top100_ftdf_150kmh_noisefiltered_cloaked.csv', index=False)  
-cloaking_uo60s_df.to_csv('Output_Cloaking_top100_alltime/anonymised/cloaked/A_1_8_03_top100_ftdf_150kmh_noisefiltered_cloaked_si_uo60s.csv', index=False)  
-cloaking_uo10s_df.to_csv('Output_Cloaking_top100_alltime/anonymised/cloaked/A_1_8_03_top100_ftdf_150kmh_noisefiltered_cloaked_si_uo10s.csv', index=False)  
+cloaked.to_csv(f'Output_Cloaking_top100_alltime/anonymised/cloaked/A_1_8_03_top100_ftdf_150kmh_noisefiltered_cloaked_{today}.csv', index=False)  
+cloaking_uo60s_df.to_csv(f'Output_Cloaking_top100_alltime/anonymised/cloaked/A_1_8_03_top100_ftdf_150kmh_noisefiltered_cloaked_si_uo60s_{today}.csv', index=False)  
+cloaking_uo10s_df.to_csv(f'Output_Cloaking_top100_alltime/anonymised/cloaked/A_1_8_03_top100_ftdf_150kmh_noisefiltered_cloaked_si_uo10s_{today}.csv', index=False)  
 
+#%%
+cloaked.groupby(['method'])['nzl'].count()
