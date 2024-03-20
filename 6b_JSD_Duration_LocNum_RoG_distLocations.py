@@ -374,8 +374,51 @@ jsd_df.to_csv(f'Output_Cloaking_top100_alltime/metrics/DistLoc_byuid/A_1_8_03_to
 
 
 
-
 #%% G-rank
 # visting frequency of top 100 locations sorting in descending order with respect to ALL individuals
 # descending: from most visited to least visited
 
+# find top 100 locations in data sample
+all_top100_raw = clusters_raw_nnc_r.sort_values(by=['n_visits'], ascending=False).head(100)
+all_top100_raw.reset_index(drop=True, inplace=True)
+all_top100_raw.reset_index(drop=False, names=['loc_rank_all_users'],inplace=True)
+
+all_top100_raw
+
+#%% option a - same 100 locations, visitation frequency reduced to 0 for cloaked clusters
+grouped_c = cloaked.groupby(['method'])
+l_optionA_grank = []
+JSD_grank_A_dict = {'cloaking_method':[], 'JSD_grank_a':[]}
+for key, group in grouped_c:
+    cloaked_ndc = group.drop_duplicates(subset=['cluster_id']) 
+    clusters_cloaked = cloaked_ndc.dropna(subset='cluster_id') 
+    clusters_cloaked_nnc = clusters_cloaked.loc[clusters_cloaked['cluster'] != -1]
+
+    clusters_cloaked_nnc_r = clusters_cloaked_nnc[['method', 'uid', 'cluster_id', 'n_visits', 'visit_rank']].copy()
+    clusters_cloaked_nnc_r.rename(columns={'n_visits': 'n_visits_cloaked', 'visit_rank':'visit_rank_cloaked'}, inplace=True)
+
+    # find top 100 locations
+    sametop100 = all_top100_raw.merge(clusters_cloaked_nnc_r, on=['uid', 'cluster_id'], how = 'left')
+    print(len(all_top100_raw)==len(sametop100), 'expected True')
+    # fillna
+    sametop100['method'] = sametop100['method'].fillna(key)
+    sametop100['n_visits_cloaked'] = np.where(sametop100['n_visits_cloaked'].isna(), 0, sametop100['n_visits'])
+    l_optionA_grank.append(sametop100)
+    # get JSD
+    JSD_grank_A = JSD(sametop100.n_visits, sametop100.n_visits_cloaked)
+    JSD_grank_A_dict['cloaking_method'].append(key)
+    JSD_grank_A_dict['JSD_grank_a'].append(JSD_grank_A)
+
+
+#%%
+optionA_grank = pd.concat(l_optionA_grank)
+JSD_grank_A_df = pd.DataFrame.from_dict(JSD_grank_A_dict)
+JSD_grank_A_df
+
+#%%
+jsd_df = jsd_df.merge(JSD_grank_A_df, on='cloaking_method')
+jsd_df
+#%%
+jsd_df.to_csv(f'Output_Cloaking_top100_alltime/metrics/DistLoc_byuid/A_1_8_03_top100_ftdf_150kmh_nf_distloc_jsd_metrics{today}.csv', index=False) 
+
+#%% option b - top 100 locations
