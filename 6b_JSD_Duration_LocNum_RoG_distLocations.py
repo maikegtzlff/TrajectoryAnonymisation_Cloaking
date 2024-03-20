@@ -324,16 +324,16 @@ for key, group in grouped_c:
     clusters_cloaked_nnc_r.rename(columns={'n_visits': 'n_visits_cloaked', 'visit_rank':'visit_rank_cloaked'}, inplace=True)
 
     # option A: the "same" top 10 locations
-    #sametop10 = top10_by_uid.merge(clusters_cloaked_nnc_r, on=['uid', 'cluster_id'], how = 'left')
-    #print(len(top10_by_uid)==len(sametop10), 'expected True')
+    sametop10 = top10_by_uid.merge(clusters_cloaked_nnc_r, on=['uid', 'cluster_id'], how = 'left')
+    print(len(top10_by_uid)==len(sametop10), 'expected True')
     # fillna
-    #sametop10['method'] = sametop10['method'].fillna(key)
-    #sametop10['n_visits_cloaked'] = np.where(sametop10['n_visits_cloaked'].isna(), 0, sametop10['n_visits_raw'])
-    #l_optionA.append(sametop10)
+    sametop10['method'] = sametop10['method'].fillna(key)
+    sametop10['n_visits_cloaked'] = np.where(sametop10['n_visits_cloaked'].isna(), 0, sametop10['n_visits_raw'])
+    l_optionA.append(sametop10)
     # get JSD
-    #JSD_irank_A = JSD(sametop10.n_visits_raw, sametop10.n_visits_cloaked)
-    #JSD_irank_A_dict['cloaking_method'].append(key)
-    #JSD_irank_A_dict['JSD_irank_a'].append(JSD_irank_A)
+    JSD_irank_A = JSD(sametop10.n_visits_raw, sametop10.n_visits_cloaked)
+    JSD_irank_A_dict['cloaking_method'].append(key)
+    JSD_irank_A_dict['JSD_irank_a'].append(JSD_irank_A)
 
     # option B: new top 10 locations after cloaking, comparing visiting freuqency according to rank
     # get new top 10
