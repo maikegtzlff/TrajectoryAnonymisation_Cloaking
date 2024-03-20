@@ -286,4 +286,96 @@ jsd_df
 jsd_df.to_csv(f'Output_Cloaking_top100_alltime/metrics/DistLoc_byuid/A_1_8_03_top100_ftdf_150kmh_nf_distloc_jsd_metrics{today}.csv', index=False) 
 
 
+
+######################
 #%%
+#%% i-rank
+# visiting frequency of top 10 locations sorting in descending order with respect to an indiviudal
+# descending: from most visited to least visited
+
+# only interested in one point representing the distinct location -> drop duplicates, noisy clusters and nans
+t_2193_sig_desc_ndc = t_2193_sig_desc.drop_duplicates(subset=['cluster_id']) 
+clusters_raw = t_2193_sig_desc_ndc.dropna(subset='cluster_id') 
+clusters_raw_nnc = clusters_raw.loc[clusters_raw['cluster'] != -1]
+#%%
+clusters_raw_nnc_r = clusters_raw_nnc[['uid', 'cluster_id', 'n_visits', 'visit_rank']].copy()
+
+#%% visiting frequency - n_visits
+top10_by_uid = clusters_raw_nnc_r.loc[clusters_raw_nnc_r['visit_rank'] <= 10].copy()
+top10_by_uid = top10_by_uid.sort_values(by=['uid','n_visits'], ascending=False)
+top10_by_uid.rename(columns={'n_visits': 'n_visits_raw', 'visit_rank':'visit_rank_raw'}, inplace=True)
+
+top10_by_uid
+#%% visiting frequency after cloaking
+# only interested in one point representing the distinct location -> drop duplicates, noisy clusters and nans
+grouped_c = cloaked.groupby(['method'])
+l_optionA = []
+l_optionB = []
+JSD_irank_A_dict = {'cloaking_method':[], 'JSD_irank_a':[]}
+JSD_irank_B_dict = {'cloaking_method':[], 'JSD_irank_b':[]}
+
+
+for key, group in grouped_c:
+    cloaked_ndc = group.drop_duplicates(subset=['cluster_id']) 
+    clusters_cloaked = cloaked_ndc.dropna(subset='cluster_id') 
+    clusters_cloaked_nnc = clusters_cloaked.loc[clusters_cloaked['cluster'] != -1]
+
+    clusters_cloaked_nnc_r = clusters_cloaked_nnc[['method', 'uid', 'cluster_id', 'n_visits', 'visit_rank']].copy()
+    clusters_cloaked_nnc_r.rename(columns={'n_visits': 'n_visits_cloaked', 'visit_rank':'visit_rank_cloaked'}, inplace=True)
+
+    # option A: the "same" top 10 locations
+    #sametop10 = top10_by_uid.merge(clusters_cloaked_nnc_r, on=['uid', 'cluster_id'], how = 'left')
+    #print(len(top10_by_uid)==len(sametop10), 'expected True')
+    # fillna
+    #sametop10['method'] = sametop10['method'].fillna(key)
+    #sametop10['n_visits_cloaked'] = np.where(sametop10['n_visits_cloaked'].isna(), 0, sametop10['n_visits_raw'])
+    #l_optionA.append(sametop10)
+    # get JSD
+    #JSD_irank_A = JSD(sametop10.n_visits_raw, sametop10.n_visits_cloaked)
+    #JSD_irank_A_dict['cloaking_method'].append(key)
+    #JSD_irank_A_dict['JSD_irank_a'].append(JSD_irank_A)
+
+    # option B: new top 10 locations after cloaking, comparing visiting freuqency according to rank
+    # get new top 10
+    newtop10_by_uid = clusters_cloaked_nnc_r.copy()
+    newtop10_by_uid['new_rank_visits'] = newtop10_by_uid.groupby('uid')['n_visits_cloaked'].rank(method="dense", ascending=False)
+    newtop10_by_uid = newtop10_by_uid.loc[newtop10_by_uid['new_rank_visits'] <= 10].copy()
+    newtop10_by_uid = newtop10_by_uid.sort_values(by=['uid','n_visits_cloaked'], ascending=False)
+
+    grouped_uid = newtop10_by_uid.groupby(['uid'])
+    for u, group_d in grouped_uid:
+        print(u)
+        top10_by_uid_key = top10_by_uid.loc[top10_by_uid['uid'] == u].copy()
+        # add to old top 10 based on uid and rank
+        rawclaoked_top10 = group_d.merge(top10_by_uid_key, left_on=['uid', 'new_rank_visits'], right_on=['uid', 'visit_rank_raw'], how='left')
+        # comparing n_visits_raw to n_visits_cloaked
+        l_optionB.append(rawclaoked_top10)
+    optionB_df = pd.concat(l_optionB)
+    # get JSD
+    JSD_irank_B= JSD(optionB_df.n_visits_raw, optionB_df.n_visits_cloaked)
+    JSD_irank_B_dict['cloaking_method'].append(key)
+    JSD_irank_B_dict['JSD_irank_b'].append(JSD_irank_B)
+
+
+JSD_irank_B_df = pd.DataFrame.from_dict(JSD_irank_B_dict)
+ 
+optionA_df = pd.concat(l_optionA)
+JSD_irank_A_df = pd.DataFrame.from_dict(JSD_irank_A_dict)
+
+#%% join both iranks
+JSD_irank_df = JSD_irank_A_df.merge(JSD_irank_B_df)
+JSD_irank_df
+
+#%%
+jsd_df = jsd_df.merge(JSD_irank_df, on='cloaking_method')
+jsd_df
+#%%
+jsd_df.to_csv(f'Output_Cloaking_top100_alltime/metrics/DistLoc_byuid/A_1_8_03_top100_ftdf_150kmh_nf_distloc_jsd_metrics{today}.csv', index=False) 
+
+
+
+
+#%% G-rank
+# visting frequency of top 100 locations sorting in descending order with respect to ALL individuals
+# descending: from most visited to least visited
+
