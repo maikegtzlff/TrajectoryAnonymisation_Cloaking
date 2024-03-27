@@ -7,7 +7,10 @@ import pandas as pd
 import geopandas as gpd
 import folium
 import numpy as np
-from datetime import datetime, timedelta
+from datetime import date, datetime, timedelta
+todaydate=date.today()
+today = todaydate.strftime("%b-%d-%Y")
+
 
 # set wd
 #os.chdir('H:/DataProcessing/MovementAnonymisation/')
@@ -133,28 +136,37 @@ for i in range(len(stop_segments)):
 
 # concat
 stopsegments_id_gdf = pd.concat(stopsegments_list)
+
 # drop unwanted columns
 stopsegments_id_gdf.drop(columns = ['startstr', 'endstr', 'startend'], inplace=True)
-# calculate time spent at stop
-stopsegments_id_gdf['stop_duration'] = t_stop_segments['stop_end'] - t_stop_segments['stop_start']
+
+#calculate time spent at stop
+stopsegments_id_gdf['stop_duration'] = stopsegments_id_gdf['stop_end'] - stopsegments_id_gdf['stop_start']
 stopsegments_id_gdf['stop_duration_sec'] = stopsegments_id_gdf['stop_duration'] / np.timedelta64(1,'s')
 stopsegments_id_gdf.head()
 
-#%% save to csv
-todaydate=date.today()
-today = todaydate.strftime("%b-%d-%Y")
+#%%
+print('min stop duration: ',stopsegments_id_gdf.stop_duration.min())
+print('max stop duration: ',stopsegments_id_gdf.stop_duration.max()) # 23h 58 minutes
 
-t_2193_sig_desc.to_csv(f'Output_Cloaking_top100_alltime/stops/A_1_8_03_top100_ftdf_150kmh_noisefiltered_stopsegments_{today}.csv', index=False) 
-
-
+#%% median stop duration
+# one point representing a stop
+stops_id_gdf = stopsegments_id_gdf.drop_duplicates(subset='stop_id')
+stops_id_gdf.stop_duration.median() # 00:23:14
 
 #%%
 print(len(stop_segments)) # trajectory collection with 56,091 trajectories
 print(stopsegments_id_gdf.stop_id.nunique())
 print('number of stop locations is the same as number of unique stop ids: ', len(stop_segments) == stopsegments_id_gdf.stop_id.nunique())
 
+#%% save to csv
+stopsegments_id_gdf.to_csv(f'Output_Cloaking_top100_alltime/stops/A_1_8_03_top100_ftdf_150kmh_noisefiltered_stopsegments_{today}.csv', index=False) 
+
+
+
+
 #%% plot stop segments for one user
-stopsegments_id_gdf_u = stopsegments_id_gdf.loc[stopsegments_id_gdf['uid'] == '6de38e429e314e246d7914531e45f7e32864a863'] 
+stopsegments_id_gdf_u = stopsegments_id_gdf.loc[stopsegments_id_gdf['uid'] == '6de38e429e314e246d7914531e45f7e32864a863'].copy()
 
 # TypeError: Object of type Timestamp is not JSON serializable
 stopsegments_id_gdf_u['datetime_akl_tz'] = stopsegments_id_gdf_u['datetime_akl_tz'].astype(str)
@@ -164,7 +176,7 @@ stopsegments_id_gdf_u['stop_start'] = stopsegments_id_gdf_u['stop_start'].astype
 stopsegments_id_gdf_u['stop_end'] = stopsegments_id_gdf_u['stop_end'].astype(str)
 stopsegments_id_gdf_u['stop_duration'] = stopsegments_id_gdf_u['stop_duration'].astype(str)
 
-stopsegments_id_gdf_u.explore('stop_id', cmap='Blues')
+stopsegments_id_gdf_u.explore('stop_id', cmap='Blues', legend=False)
 
             
 
@@ -174,7 +186,5 @@ stopsegments_id_gdf_u.explore('stop_id', cmap='Blues')
 
 
 # %%
-
-
 
 
