@@ -159,6 +159,11 @@ print(len(stop_segments)) # trajectory collection with 56,091 trajectories
 print(stopsegments_id_gdf.stop_id.nunique())
 print('number of stop locations is the same as number of unique stop ids: ', len(stop_segments) == stopsegments_id_gdf.stop_id.nunique())
 
+#%% add lat lng to stops
+stopsegments_id_gdf['lat'] = stopsegments_id_gdf['geometry'].y
+stopsegments_id_gdf['lng'] = stopsegments_id_gdf['geometry'].x
+stopsegments_id_gdf.head()
+
 #%% save to csv
 stopsegments_id_gdf.to_csv(f'Output_Cloaking_top100_alltime/stops/A_1_8_03_top100_ftdf_150kmh_noisefiltered_stopsegments_{today}.csv', index=False) 
 
@@ -185,6 +190,27 @@ stopsegments_id_gdf_u.explore('stop_id', cmap='Blues', legend=False)
 
 
 
-# %%
+# %% histogram of stop duration
+import matplotlib
+import matplotlib.pyplot as plt
+import matplotlib.ticker as ticker
+import seaborn as sns
+plt.style.use('ggplot')
 
+#%%
+print(len(stops_id_gdf))
+print(stops_id_gdf.stop_id.nunique())
+stops_id_gdf['stop_duration_min'] = stops_id_gdf['stop_duration_sec']/60
 
+fig, ax = plt.subplots()
+#sns.histplot(data=stops_id_gdf, x='stop_duration_sec',binwidth = 3600) # hourly bins
+#sns.histplot(data=stops_id_gdf, x='stop_duration_sec',binwidth = 1800) # half hourly bins
+#sns.histplot(data=stops_id_gdf, x='stop_duration_sec',binwidth = 300) # 5 min bins
+sns.histplot(data=stops_id_gdf, x='stop_duration_min',binwidth = 30) # half hourly bins
+ax.set(xlabel='stop duration (min)')
+
+ax.text(0.2, 0.98, f'median: {round(stops_id_gdf.stop_duration_min.median(),1)}min', ha="left", va="top", transform=ax.transAxes, color = 'black')
+plt.axvline(x=stops_id_gdf.stop_duration_min.median(), color='black', linestyle='--')
+# add thousands seperator
+ax.get_yaxis().set_major_formatter(
+matplotlib.ticker.FuncFormatter(lambda x, p: format(int(x), ',')))
