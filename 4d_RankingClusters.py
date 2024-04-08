@@ -2,10 +2,16 @@
 import pandas as pd
 import numpy as np
 # set wd
-os.chdir('H:/DataProcessing/MovementAnonymisation/')
+#os.chdir('H:/DataProcessing/MovementAnonymisation/')
+os.chdir('/Users/maikegatzlaff/Library/CloudStorage/OneDrive-TheUniversityofAuckland/DataProcessing/MovementAnonymisation/Cloaking_top100_alltime/')
+
+from datetime import date, datetime, timedelta
+todaydate=date.today()
+today = todaydate.strftime("%b-%d-%Y")
 
 #%%# load data
-stop_segments_clustered_workhome_nn_df = pd.read_csv('Output_Cloaking_top100_alltime/stops/clustering/A_1_8_03_top100_ftdf_150kmh_noisefiltered_stop_segments_clustered_centroids_u100k_workhome_nn.csv')
+stop_segments_clustered_workhome_nn_df = pd.read_csv('Output_Cloaking_top100_alltime/stops/clustering/A_1_8_03_top100_ftdf_150kmh_noisefiltered_stop_segments_clustered_centroids_u100k_workhome_nn_Apr-08-2024.csv')
+
 
 #%% add datetime from unix timestamp
 stop_segments_clustered_workhome_nn_df['datetime_gmt'] = pd.to_datetime(stop_segments_clustered_workhome_nn_df['unix_timestamp'], unit='s') 
@@ -26,13 +32,15 @@ print(stop_segments_clustered_workhome_nn_df.tid.nunique())
 # we are looking at locations as stop, i.e., not the number of stay segments building a cluster, but the unique stop_segment_ids in a cluster
 # as we are interested in the frequency of visits to a location
 # one point represents a stop
-print(len(stop_segments_clustered_workhome_nn_df) == stop_segments_clustered_workhome_nn_df.stop_segment_id_x.nunique(), 'expetced True')
+print(len(stop_segments_clustered_workhome_nn_df) == stop_segments_clustered_workhome_nn_df.stop_id.nunique(), 'expected True')
 
 # ranking: total time spent at cluster*0.5 + frequency of stops to cluster*0.5
 
 # get total time spent at cluster - cluster id is user based
-totaltime_cluster = stop_segments_clustered_workhome_nn_df.groupby(['cluster_id'])['stop_duration_s'].sum().to_frame().reset_index() 
-totaltime_cluster.rename(columns={'stop_duration_s': 'sum_time_cluster_s'}, inplace=True)
+#%%double check that there is only one unique stop_id per cluster - otherwise stop duration calculation is off
+print(stop_segments_clustered_workhome_nn_df.stop_id.nunique() == len(stop_segments_clustered_workhome_nn_df), 'expected True')
+totaltime_cluster = stop_segments_clustered_workhome_nn_df.groupby(['cluster_id'])['stop_duration_sec'].sum().to_frame().reset_index() 
+totaltime_cluster.rename(columns={'stop_duration_sec': 'sum_time_cluster_s'}, inplace=True)
 totaltime_cluster
 #%% rank clusters by total time spent by user
 # add uid
@@ -41,8 +49,9 @@ totaltime_cluster['time_rank'] = totaltime_cluster.groupby(['uid'])['sum_time_cl
 totaltime_cluster
 
 #%% get number of weekly visits to cluster - cluster id is user based
-totalvisits_cluster = stop_segments_clustered_workhome_nn_df.groupby(['cluster_id'])['stop_duration_s'].count().to_frame().reset_index() 
-totalvisits_cluster.rename(columns={'stop_duration_s': 'n_visits'}, inplace=True)
+### hos is this weekly? ###
+totalvisits_cluster = stop_segments_clustered_workhome_nn_df.groupby(['cluster_id'])['stop_duration_sec'].count().to_frame().reset_index() 
+totalvisits_cluster.rename(columns={'stop_duration_sec': 'n_visits'}, inplace=True)
 totalvisits_cluster
 
 #%% rank by number of visits to cluster (per user)
@@ -54,10 +63,10 @@ totalvisits_cluster
 #%% join info on time spent at cluster and number of visits
 clusters_ranked = totaltime_cluster.merge(totalvisits_cluster, on=['cluster_id', 'uid'])
 print(len(clusters_ranked)== len(totaltime_cluster)==len(totalvisits_cluster), 'expected True')
-print('min time spent at a cluster', clusters_ranked.sum_time_cluster_s.min()) # 6785
-print('max time spent at a cluster', clusters_ranked.sum_time_cluster_s.max()) # 230893777
-print('min number of visits to a cluster', clusters_ranked.sum_time_cluster_s.min()) #6785
-print('max number of visits to a cluster', clusters_ranked.sum_time_cluster_s.max()) #230893777
+print('min time spent at a cluster', clusters_ranked.sum_time_cluster_s.min()) # 6785 vs 720
+print('max time spent at a cluster', clusters_ranked.sum_time_cluster_s.max()) # 230,893,777 vs 1,767,190,753
+print('min number of visits to a cluster', clusters_ranked.n_visits.min()) # vs 4
+print('max number of visits to a cluster', clusters_ranked.n_visits.max()) # vs 67994
 clusters_ranked
 
 #%% weighted combined rank
@@ -70,16 +79,124 @@ clusters_ranked['sig_top10'] = clusters_ranked['sig_rank'] <= 10
 
 clusters_ranked
 
+#%% minimum of two hours a week?
+# Following Ahas’s et al. (2010a; b) definition of significant aka anchor locations, an individual has to spend in such location minimum two hours within a week
+# get weekly time spent at cluster
+clusters_weekly_time = stop_segments_clustered_workhome_nn_df.groupby(['cluster_id','Year_WeekNr'])['stop_duration_sec'].sum().to_frame().reset_index() 
+# median time spent at cluster during a week (in seconds)
+clusters_weekly_time_median = clusters_weekly_time.groupby(['cluster_id'])['stop_duration_sec'].median().to_frame().reset_index()
+clusters_weekly_time_median.rename(columns={'stop_duration_sec':'stop_duration_sec_weekly_median'}, inplace=True)
+# at least two hours?
+clusters_weekly_time_median['Aha2010_min2hw'] = clusters_weekly_time_median['stop_duration_sec_weekly_median'] >= 7200
+clusters_weekly_time_median
+
+#%% merge to ranked clusters
+clusters_ranked_sigaha = clusters_ranked.merge(clusters_weekly_time_median, on='cluster_id')
+
+# look at 5 most significant locations
+top5 = clusters_ranked_sigaha.loc[clusters_ranked_sigaha['sig_top5'] == True]
+print(top5['cluster_id'].nunique())
+print(len(top5))
+aha = top5.groupby(['Aha2010_min2hw'])['cluster_id'].count().to_frame().reset_index() 
+aha
+# out of 88 significant locations up to rank 5, 25 do not have an average weekly stay of 2 hours
+aha['Aha2010_min2hw'][0] # False
+aha['cluster_id'][0] # 25
+aha['Aha2010_min2hw'][1] # True
+aha['cluster_id'][1] # 63
+
+# 88 = 100% = len(top5)
+# 1 = 100/88 = (100/len(top5))
+# 25 = (100/88) * 25 = (100/len(top5)) * aha['cluster_id'][0]
+
+print(round((100/len(top5)) * aha['cluster_id'][0],0), 'percent of the most five significant locations have median weekly stays of under 2 hours ')
+
+#%% look at sig 4 and 2
+# look at 5 most significant locations
+
+top2 = clusters_ranked_sigaha.loc[clusters_ranked_sigaha['sig_rank'] <= 2]
+print(top2['cluster_id'].nunique())
+print(len(top2))
+aha = top2.groupby(['Aha2010_min2hw'])['cluster_id'].count().to_frame().reset_index() 
+aha
+# out of 88 significant locations up to rank 5, 25 do not have an average weekly stay of 2 hours
+aha['Aha2010_min2hw'][0] # False
+aha['cluster_id'][0] # 25
+aha['Aha2010_min2hw'][1] # True
+aha['cluster_id'][1] # 63
+
+
+print(round((100/len(top2)) * aha['cluster_id'][0],0), 'percent of the most five significant locations have median weekly stays of under 2 hours ')
+
+
+
+
+
+#%% The time spent in the four initial SPs (home and SPs 1, 2, and 3) accounts on average for 90% of people’s total time spent in places where people stop.” (Sila-Nowicka et al., 2023)
+# get total time spent at all clusters
+u_time_clusters = clusters_ranked_sigaha.groupby(['uid'])['sum_time_cluster_s'].sum().to_frame().reset_index()
+#%% get time spent at the top 5 sigificant locations
+top5 = clusters_ranked_sigaha.loc[clusters_ranked_sigaha['sig_top5'] == True]
+
+top5_u_time_clusters = top5.groupby(['uid'])['sum_time_cluster_s'].sum().to_frame().reset_index()
+top5_u_time_clusters.rename(columns={'sum_time_cluster_s':'t5_sum_time_cluster_s'}, inplace=True)
+top5_u_time_clusters
+#%% get time spent at the top 4 sigificant locations
+top4 = clusters_ranked_sigaha.loc[clusters_ranked_sigaha['sig_rank'] <= 4]
+top4_u_time_clusters = top4.groupby(['uid'])['sum_time_cluster_s'].sum().to_frame().reset_index()
+top4_u_time_clusters.rename(columns={'sum_time_cluster_s':'t4_sum_time_cluster_s'}, inplace=True)
+top4_u_time_clusters
+
+#%% get time spent at the top 2 sigificant locations
+top2 = clusters_ranked_sigaha.loc[clusters_ranked_sigaha['sig_rank'] <= 2]
+top2_u_time_clusters = top2.groupby(['uid'])['sum_time_cluster_s'].sum().to_frame().reset_index()
+top2_u_time_clusters.rename(columns={'sum_time_cluster_s':'t2_sum_time_cluster_s'}, inplace=True)
+top2_u_time_clusters
+
+#%% merge
+u_time_clusters_t5 = u_time_clusters.merge(top5_u_time_clusters, on = 'uid')
+u_time_clusters_t5['per_time_t5'] = round((100/u_time_clusters_t5['sum_time_cluster_s']) * u_time_clusters_t5['t5_sum_time_cluster_s'],2)
+print(round(u_time_clusters_t5['per_time_t5'].median(),2), 'percent of time spent at stops is spent at the five most sensitive locations')
+
+u_time_clusters_t5_t4 = u_time_clusters_t5.merge(top4_u_time_clusters, on = 'uid')
+u_time_clusters_t5_t4['per_time_t4'] = round((100/u_time_clusters_t5_t4['sum_time_cluster_s']) * u_time_clusters_t5_t4['t4_sum_time_cluster_s'],2)
+print(round(u_time_clusters_t5_t4['per_time_t4'].median(),2), 'percent of time spent at stops is spent at the four most sensitive locations')
+
+u_time_clusters_t5_t4_t2 = u_time_clusters_t5_t4.merge(top2_u_time_clusters, on = 'uid')
+u_time_clusters_t5_t4_t2['per_time_t2'] = round((100/u_time_clusters_t5_t4_t2['sum_time_cluster_s']) * u_time_clusters_t5_t4_t2['t2_sum_time_cluster_s'],2)
+print(round(u_time_clusters_t5_t4_t2['per_time_t2'].median(),2), 'percent of time spent at stops is spent at the two most sensitive locations')
+
+
+
+
+
+#%% merge home work proxy info
+
+#clusters_ranked # 4755 rows
+workhomeproxy = stop_segments_clustered_workhome_nn_df.drop_duplicates(subset='cluster_id')
+workhomeproxy_cluster = workhomeproxy[['cluster_id', 'proxy']].copy()
+
+clusters_ranked_proxies = clusters_ranked.merge(workhomeproxy_cluster, on='cluster_id')
+print(len(clusters_ranked_proxies)==len(clusters_ranked), 'expected True')
+clusters_ranked_proxies
+
 #%% save to csv
-clusters_ranked.to_csv('Output_Cloaking_top100_alltime/stops/clustering/A_1_8_03_top100_ftdf_150kmh_noisefiltered_stop_segments_clustered_centroids_u100k_workhome_nn_ranked.csv', index=False)  
+clusters_ranked_proxies.to_csv(f'Output_Cloaking_top100_alltime/stops/clustering/A_1_8_03_top100_ftdf_150kmh_noisefiltered_stop_segments_clustered_centroids_u100k_workhome_nn_ranked_{today}.csv', index=False)  
+
+
+
+
+
+
 
 #%% add ranking info to all clustered points (i.e., stop segments)
 # load clustered stops
-stop_segments_clustered = pd.read_csv('Output_Cloaking_top100_alltime/stops/clustering/A_1_8_03_top100_ftdf_150kmh_noisefiltered_stop_segments_clustered_centroids_u100k.csv')
+#stop_segments_clustered = pd.read_csv('Output_Cloaking_top100_alltime/stops/clustering/A_1_8_03_top100_ftdf_150kmh_noisefiltered_stop_segments_clustered_centroids_u100k.csv')
+stop_segments_clustered = pd.read_csv('Output_Cloaking_top100_alltime/stops/clustering/A_1_8_03_top100_ftdf_150kmh_noisefiltered_stop_segments_clustered_centroids_u100k_Mar-28-2024.csv')
 stop_segments_clustered.head()
 #%%
 print(len(stop_segments_clustered))
-stop_segments_clustered_ranked = stop_segments_clustered.merge(clusters_ranked, on=['cluster_id', 'uid'], how='outer')
+stop_segments_clustered_ranked = stop_segments_clustered.merge(clusters_ranked_proxies, on=['cluster_id', 'uid'], how='left')
 print(len(stop_segments_clustered_ranked))
 print(len(stop_segments_clustered) == len(stop_segments_clustered_ranked), 'expected True')
 print(stop_segments_clustered_ranked.sig_rank.unique()) # nan for noisy clusters
@@ -87,14 +204,16 @@ stop_segments_clustered_ranked
 
 
 #%% save to csv
-stop_segments_clustered_ranked.to_csv('Output_Cloaking_top100_alltime/stops/clustering/A_1_8_03_top100_ftdf_150kmh_noisefiltered_stop_segments_clustered_centroids_u100k_workhome_nn_stops_ranked.csv', index=False)  
+stop_segments_clustered_ranked.to_csv(f'Output_Cloaking_top100_alltime/stops/clustering/A_1_8_03_top100_ftdf_150kmh_noisefiltered_stop_segments_clustered_centroids_u100k_workhome_nn_stops_ranked_{today}.csv', index=False)  
 
 
 
 
 
-#%%
-stop_segments_clustered_ranked = pd.read_csv('Output_Cloaking_top100_alltime/stops/clustering/A_1_8_03_top100_ftdf_150kmh_noisefiltered_stop_segments_clustered_centroids_u100k_workhome_nn_stops_ranked.csv')  
+
+
+
+
 
 #%% add trajectory points that are not stop - based on point_id
 # load preprocessed trajectory points
@@ -116,5 +235,6 @@ ftdf_df_u_sigloc
 
 
 #%% save to csv
-ftdf_df_u_sigloc.to_csv('Output_Cloaking_top100_alltime/stops/clustering/A_1_8_03_top100_ftdf_150kmh_noisefiltered_significantLocations.csv', index=False)  
+ftdf_df_u_sigloc.to_csv(f'Output_Cloaking_top100_alltime/stops/clustering/A_1_8_03_top100_ftdf_150kmh_noisefiltered_significantLocations_{today}.csv', index=False)  
+
 
