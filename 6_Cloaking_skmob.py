@@ -15,7 +15,7 @@ from skmob.measures.individual import radius_of_gyration
 os.chdir('/Users/maikegatzlaff/Library/CloudStorage/OneDrive-TheUniversityofAuckland/DataProcessing/MovementAnonymisation/Cloaking_top100_alltime/')
 
 #%%# load data
-t = pd.read_csv('Output_Cloaking_top100_alltime/stops/clustering/A_1_8_03_top100_ftdf_150kmh_noisefiltered_significantLocations.csv')
+t = pd.read_csv('Output_Cloaking_top100_alltime/stops/clustering/A_1_8_03_top100_ftdf_150kmh_noisefiltered_significantLocations_Apr-08-2024.csv')
 
 #%%
 print(len(t))
@@ -408,7 +408,7 @@ t_2193_sig_desc.to_csv(f'Output_Cloaking_top100_alltime/stops/clustering/A_1_8_0
 
 
 #%% cloaking not taking sampling interval into account
-sigl = [2, 5, 10]
+sigl = [2, 4, 5, 10]
 cdist = [100, 200, 500]
 cloaked_list = []
 
@@ -480,11 +480,11 @@ def get_cloaking_multiplescenarios(sigl, cdist,
     return(cloaked_list)
 
 #%%
-cloaking_uo60s = get_cloaking_multiplescenarios([2, 5, 10], [100, 200, 500], t_2193_sig_desc, c_2193_u, 'tid_sampling_uo60s')          
+cloaking_uo60s = get_cloaking_multiplescenarios([2, 4, 5, 10], [100, 200, 500], t_2193_sig_desc, c_2193_u, 'tid_sampling_uo60s')          
 for i in range(len(cloaking_uo60s)):
     print(cloaking_uo60s[i].method.unique())
 #%%
-cloaking_uo10s = get_cloaking_multiplescenarios([2, 5, 10], [100, 200, 500], t_2193_sig_desc, c_2193_u, 'tid_sampling_uo10s')          
+cloaking_uo10s = get_cloaking_multiplescenarios([2, 4, 5, 10], [100, 200, 500], t_2193_sig_desc, c_2193_u, 'tid_sampling_uo10s')          
 for i in range(len(cloaking_uo10s)):
     print(cloaking_uo10s[i].method.unique())
 
@@ -506,3 +506,5 @@ cloaking_uo10s_df.to_csv(f'Output_Cloaking_top100_alltime/anonymised/cloaked/A_1
 
 #%%
 cloaked.groupby(['method'])['nzl'].count()
+
+#%%
