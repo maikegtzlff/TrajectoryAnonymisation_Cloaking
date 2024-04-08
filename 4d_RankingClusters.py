@@ -205,10 +205,8 @@ stop_segments_clustered_ranked
 
 #%% save to csv
 stop_segments_clustered_ranked.to_csv(f'Output_Cloaking_top100_alltime/stops/clustering/A_1_8_03_top100_ftdf_150kmh_noisefiltered_stop_segments_clustered_centroids_u100k_workhome_nn_stops_ranked_{today}.csv', index=False)  
-
-
-
-
+#%%
+print(f'Output_Cloaking_top100_alltime/stops/clustering/A_1_8_03_top100_ftdf_150kmh_noisefiltered_stop_segments_clustered_centroids_u100k_workhome_nn_stops_ranked_{today}.csv')
 
 
 
@@ -221,11 +219,12 @@ ftdf_df = pd.read_csv('Output_Cloaking_top100_alltime/A_1_8_03_top100_alltime_ac
 print(len(ftdf_df))
 #%% check users
 print(ftdf_df.uid.nunique())
+#%%
 # only keep users for whom stops have been detected and ranked
 ftdf_df_u = ftdf_df[ftdf_df['uid'].isin(stop_segments_clustered_ranked.uid.unique())]
 print(ftdf_df_u.uid.nunique())
 print(ftdf_df_u.uid.nunique() == stop_segments_clustered_ranked.uid.nunique())
-
+print(len(ftdf_df_u))
 #%% add ranking info to preprocessed data
 ftdf_df_u_sigloc = ftdf_df_u.merge(stop_segments_clustered_ranked, how='left')
 print(len(ftdf_df_u_sigloc) == len(ftdf_df_u), 'expected True')
@@ -236,5 +235,4 @@ ftdf_df_u_sigloc
 
 #%% save to csv
 ftdf_df_u_sigloc.to_csv(f'Output_Cloaking_top100_alltime/stops/clustering/A_1_8_03_top100_ftdf_150kmh_noisefiltered_significantLocations_{today}.csv', index=False)  
-
-
+print(f'Output_Cloaking_top100_alltime/stops/clustering/A_1_8_03_top100_ftdf_150kmh_noisefiltered_significantLocations_{today}.csv')
