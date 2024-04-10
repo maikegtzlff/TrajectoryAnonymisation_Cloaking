@@ -45,7 +45,12 @@ u_duration_clusters.rename(columns={'stop_duration_sec': 'sum_time_uid_sec'}, in
 u_duration_clusters
 
 
-#%%
+
+###############
+
+
+
+#%% get ratio of time spent at cluster
 totaltime_cluster = stop_segments_clustered_workhome_nn_df.groupby(['uid', 'cluster_id'])['stop_duration_sec'].sum().to_frame().reset_index() 
 totaltime_cluster.rename(columns={'stop_duration_sec': 'sum_time_cluster_sec'}, inplace=True)
 totaltime_cluster
@@ -85,20 +90,134 @@ print(clusters_ratio['w_average'].max())
 # rank by uid
 clusters_ratio['rank'] = clusters_ratio.groupby(['uid'])['w_average'].rank('dense', ascending=False)
 clusters_ratio
-#%%
-
-
-
-
-
 
 #%% compare to ranking based on weekly time/weekly visits
+############################
+#%% compare to ranking based on weekly time/weekly visits
+# get median frequency to clusters
+totalvisits_weekly_u = stop_segments_clustered_workhome_nn_df.groupby(['uid', 'Year_WeekNr'])['stop_duration_sec'].count().to_frame().reset_index() 
+totalvisits_weekly_u.rename(columns={'stop_duration_sec': 'n_visits_total_weekly_u'}, inplace=True)
+totalvisits_weekly_u
 
+# get median weekly value per user
+totalvisits_weekly_u_median = totalvisits_weekly_u.groupby(['uid'])['n_visits_total_weekly_u'].median().to_frame().reset_index()
+totalvisits_weekly_u_median.rename(columns={'n_visits_total_weekly_u':'median_n_visits_total_weekly_u'}, inplace=True)
+totalvisits_weekly_u_median
+
+#%% to cluster
+totalvisits_cluster_weekly = stop_segments_clustered_workhome_nn_df.groupby(['uid', 'cluster_id', 'Year_WeekNr'])['stop_duration_sec'].count().to_frame().reset_index() 
+totalvisits_cluster_weekly.rename(columns={'stop_duration_sec': 'n_visits_total_weekly_cluster'}, inplace=True)
+totalvisits_cluster_weekly
+
+# get median weekly visits to cluster
+totalvisits_cluster_weekly_median = totalvisits_cluster_weekly.groupby(['uid', 'cluster_id'])['n_visits_total_weekly_cluster'].median().to_frame().reset_index()
+totalvisits_cluster_weekly_median.rename(columns={'n_visits_total_weekly_cluster':'median_n_visits_total_weekly_cluster'}, inplace=True)
+totalvisits_cluster_weekly_median
+#%%
+# get ratio of frequencies
+FreqVisitToLoc_weekly = totalvisits_cluster_weekly_median.merge(totalvisits_weekly_u_median, on= 'uid')
+FreqVisitToLoc_weekly['ratio_freq_cluster_weekly'] = FreqVisitToLoc_weekly['median_n_visits_total_weekly_cluster']/FreqVisitToLoc_weekly['median_n_visits_total_weekly_u']
+print(FreqVisitToLoc_weekly['ratio_freq_cluster_weekly'].min())
+print(FreqVisitToLoc_weekly['ratio_freq_cluster_weekly'].max()) # over 1
+print(FreqVisitToLoc_weekly['ratio_freq_cluster_weekly'].median())
+
+FreqVisitToLoc_weekly
+
+#%% look at cluster with ratio of over 1
+FreqVisitToLoc_weekly.loc[FreqVisitToLoc_weekly['ratio_freq_cluster_weekly']>1]
+
+
+
+#%% get median weekly time spent at clusters
+# total time spent at all clusters during a week by a user
+totaltime_cluster_weekly_u = stop_segments_clustered_workhome_nn_df.groupby(['uid', 'Year_WeekNr'])['stop_duration_sec'].sum().to_frame().reset_index() 
+totaltime_cluster_weekly_u.rename(columns={'stop_duration_sec': 'sum_time_cluster_sec_weekly_u'}, inplace=True)
+totaltime_cluster_weekly_u
+# get median weekly value per user
+totaltime_cluster_weekly_u_median = totaltime_cluster_weekly_u.groupby(['uid'])['sum_time_cluster_sec_weekly_u'].median().to_frame().reset_index()
+totaltime_cluster_weekly_u_median.rename(columns={'sum_time_cluster_sec_weekly_u':'median_sum_time_cluster_sec_weekly_u'}, inplace=True)
+totaltime_cluster_weekly_u_median
+
+
+# total time spent at cluster during a week
+totaltime_cluster_weekly = stop_segments_clustered_workhome_nn_df.groupby(['uid', 'cluster_id', 'Year_WeekNr'])['stop_duration_sec'].sum().to_frame().reset_index() 
+totaltime_cluster_weekly.rename(columns={'stop_duration_sec': 'sum_time_cluster_sec_weekly'}, inplace=True)
+totaltime_cluster_weekly
+
+# get median weekly value per user and cluster
+totaltime_cluster_weekly_median = totaltime_cluster_weekly.groupby(['uid', 'cluster_id'])['sum_time_cluster_sec_weekly'].median().to_frame().reset_index()
+totaltime_cluster_weekly_median.rename(columns={'sum_time_cluster_sec_weekly':'median_sum_time_cluster_sec_weekly'}, inplace=True)
+totaltime_cluster_weekly_median
+
+# get median weekly visits
+totaltime_cluster_weekly_median_ratio = totaltime_cluster_weekly_median.merge(totaltime_cluster_weekly_u_median, on='uid')
+
+# get ratio
+totaltime_cluster_weekly_median_ratio['ratio_weekly_time_cluster'] = totaltime_cluster_weekly_median_ratio['median_sum_time_cluster_sec_weekly']/ totaltime_cluster_weekly_median_ratio['median_sum_time_cluster_sec_weekly_u']
+print(totaltime_cluster_weekly_median_ratio['ratio_weekly_time_cluster'].min())
+print(totaltime_cluster_weekly_median_ratio['ratio_weekly_time_cluster'].max())
+print(totaltime_cluster_weekly_median_ratio['ratio_weekly_time_cluster'].median())
+
+# max ratio is over 1
+totaltime_cluster_weekly_median_ratio
+
+#%%
+totaltime_cluster_weekly_median_ratio.loc[totaltime_cluster_weekly_median_ratio['ratio_weekly_time_cluster']>1]
+# one cluster has a ration over 1
+# because we are working with median values?
+# 2f045c7257c6dde74701e7cca8cbb6aba710c39b_68 same cluster as with frequency
+
+#%% join duration and frequency ratios
+clusters_ratio_weekly = FreqVisitToLoc_weekly.merge(totaltime_cluster_weekly_median_ratio, on =['uid', 'cluster_id'])
+clusters_ratio_weekly
+
+# calculate weighted averag
+clusters_ratio_weekly['w_average_weekly'] = (clusters_ratio_weekly['ratio_weekly_time_cluster']*0.5 + clusters_ratio_weekly['ratio_freq_cluster_weekly']*0.5)
+print(clusters_ratio_weekly['w_average_weekly'].min())
+print(clusters_ratio_weekly['w_average_weekly'].max()) # over 1
+print('cluster with weighted average above 1',(clusters_ratio_weekly.loc[clusters_ratio_weekly['w_average_weekly']>1])['cluster_id'].unique())
+print('user with weighted average above 1',(clusters_ratio_weekly.loc[clusters_ratio_weekly['w_average_weekly']>1])['uid'].unique())
+
+# rank by uid
+clusters_ratio_weekly['rank'] = clusters_ratio_weekly.groupby(['uid'])['w_average_weekly'].rank('dense', ascending=False)
+clusters_ratio_weekly
+
+#%% look at user with  weighted average values over 1
+clusters_ratio_weekly.loc[clusters_ratio_weekly['uid'] == '2f045c7257c6dde74701e7cca8cbb6aba710c39b'].sort_values('w_average_weekly', ascending=False)
+
+
+
+
+
+###############
+#%% compare ranks based on weekly median to ranks based on total weighted averages
+# reduce df
+clusters_ratio_r = clusters_ratio[['uid', 'cluster_id', 'rank']].copy()
+clusters_ratio_r.rename(columns={'rank': 'rank_total'}, inplace=True)
+
+clusters_ratio_weekly_r = clusters_ratio_weekly[['uid', 'cluster_id', 'rank']].copy()
+clusters_ratio_weekly_r.rename(columns={'rank': 'rank_weekly_median'}, inplace=True)
+
+# merge df
+ranks = clusters_ratio_r.merge(clusters_ratio_weekly_r, on = ['uid', 'cluster_id']) # different ranking results - 6 vs 28, 92 vs 58
+ranks
+
+#%%
+fig, ax = plt.subplots()
+sns.regplot(ax=ax,
+    data=ranks, x="rank_total", y="rank_weekly_median",
+    ci=99, marker="x", color=".3", line_kws=dict(color="r")
+)
+ax.set_xlim(0,11)
+ax.set_ylim(0,11)
+
+###############
 
 
 
 
 #%% minimum of two hours a week?
+
 # Following Ahas’s et al. (2010a; b) definition of significant aka anchor locations, an individual has to spend in such location minimum two hours within a week
 # get weekly time spent at cluster
 clusters_weekly_time = stop_segments_clustered_workhome_nn_df.groupby(['cluster_id','Year_WeekNr'])['stop_duration_sec'].sum().to_frame().reset_index() 
