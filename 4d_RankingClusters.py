@@ -1,3 +1,4 @@
+
 #%%
 import pandas as pd
 import numpy as np
@@ -39,45 +40,63 @@ print(len(stop_segments_clustered_workhome_nn_df) == stop_segments_clustered_wor
 # get total time spent at cluster - cluster id is user based
 #%%double check that there is only one unique stop_id per cluster - otherwise stop duration calculation is off
 print(stop_segments_clustered_workhome_nn_df.stop_id.nunique() == len(stop_segments_clustered_workhome_nn_df), 'expected True')
-totaltime_cluster = stop_segments_clustered_workhome_nn_df.groupby(['cluster_id'])['stop_duration_sec'].sum().to_frame().reset_index() 
-totaltime_cluster.rename(columns={'stop_duration_sec': 'sum_time_cluster_s'}, inplace=True)
-totaltime_cluster
-#%% rank clusters by total time spent by user
-# add uid
-totaltime_cluster['uid'] = totaltime_cluster['cluster_id'].str.split('_').str[0]
-totaltime_cluster['time_rank'] = totaltime_cluster.groupby(['uid'])['sum_time_cluster_s'].rank('dense', ascending=False)
-totaltime_cluster
+u_duration_clusters = stop_segments_clustered_workhome_nn_df.groupby(['uid'])['stop_duration_sec'].sum().to_frame().reset_index() 
+u_duration_clusters.rename(columns={'stop_duration_sec': 'sum_time_uid_sec'}, inplace=True)
+u_duration_clusters
 
-#%% get number of weekly visits to cluster - cluster id is user based
-### hos is this weekly? ###
-totalvisits_cluster = stop_segments_clustered_workhome_nn_df.groupby(['cluster_id'])['stop_duration_sec'].count().to_frame().reset_index() 
-totalvisits_cluster.rename(columns={'stop_duration_sec': 'n_visits'}, inplace=True)
+
+#%%
+totaltime_cluster = stop_segments_clustered_workhome_nn_df.groupby(['uid', 'cluster_id'])['stop_duration_sec'].sum().to_frame().reset_index() 
+totaltime_cluster.rename(columns={'stop_duration_sec': 'sum_time_cluster_sec'}, inplace=True)
+totaltime_cluster
+# join total duration by user to duration at cluster
+TimeSpentAtLoc = totaltime_cluster.merge(u_duration_clusters, on= 'uid')
+TimeSpentAtLoc['ratio_duration_cluster'] = TimeSpentAtLoc['sum_time_cluster_sec']/TimeSpentAtLoc['sum_time_uid_sec']
+TimeSpentAtLoc
+# weighted average TimeSpentAtLoc['ratio_duration_cluster']
+
+
+
+#%% get frequency of visits ratio
+totalvisits_u = stop_segments_clustered_workhome_nn_df.groupby(['uid'])['stop_duration_sec'].count().to_frame().reset_index() 
+totalvisits_u.rename(columns={'stop_duration_sec': 'n_visits_total_u'}, inplace=True)
+totalvisits_u
+
+# to cluster
+totalvisits_cluster = stop_segments_clustered_workhome_nn_df.groupby(['uid', 'cluster_id'])['stop_duration_sec'].count().to_frame().reset_index() 
+totalvisits_cluster.rename(columns={'stop_duration_sec': 'n_visits_total_cluster'}, inplace=True)
 totalvisits_cluster
 
-#%% rank by number of visits to cluster (per user)
-totalvisits_cluster['uid'] = totalvisits_cluster['cluster_id'].str.split('_').str[0]
-totalvisits_cluster['visit_rank'] = totalvisits_cluster.groupby(['uid'])['n_visits'].rank('dense', ascending=False)
-totalvisits_cluster
+# get ratio of frequencies
+FreqVisitToLoc = totalvisits_cluster.merge(totalvisits_u, on= 'uid')
+FreqVisitToLoc['ratio_freq_cluster'] = FreqVisitToLoc['n_visits_total_cluster']/FreqVisitToLoc['n_visits_total_u']
+FreqVisitToLoc
+#%% add visitation frequency to 
+clusters_ratio = TimeSpentAtLoc.merge(FreqVisitToLoc, on=['uid', 'cluster_id'])
+clusters_ratio
 
 
-#%% join info on time spent at cluster and number of visits
-clusters_ranked = totaltime_cluster.merge(totalvisits_cluster, on=['cluster_id', 'uid'])
-print(len(clusters_ranked)== len(totaltime_cluster)==len(totalvisits_cluster), 'expected True')
-print('min time spent at a cluster', clusters_ranked.sum_time_cluster_s.min()) # 6785 vs 720
-print('max time spent at a cluster', clusters_ranked.sum_time_cluster_s.max()) # 230,893,777 vs 1,767,190,753
-print('min number of visits to a cluster', clusters_ranked.n_visits.min()) # vs 4
-print('max number of visits to a cluster', clusters_ranked.n_visits.max()) # vs 67994
-clusters_ranked
+#%% rank based on weighted average of ratios
+# calculate weighted averag
+clusters_ratio['w_average'] = (clusters_ratio['ratio_duration_cluster']*0.5 + clusters_ratio['ratio_freq_cluster']*0.5)
+print(clusters_ratio['w_average'].min())
+print(clusters_ratio['w_average'].max())
 
-#%% weighted combined rank
-clusters_ranked['sig_rank'] = (clusters_ranked['time_rank']* 0.5 + clusters_ranked['visit_rank'] * 0.5)
-clusters_ranked
+# rank by uid
+clusters_ratio['rank'] = clusters_ratio.groupby(['uid'])['w_average'].rank('dense', ascending=False)
+clusters_ratio
+#%%
 
-#%% annotate top 5 clusters, top 10 clusters etc
-clusters_ranked['sig_top5'] = clusters_ranked['sig_rank'] <= 5
-clusters_ranked['sig_top10'] = clusters_ranked['sig_rank'] <= 10
 
-clusters_ranked
+
+
+
+
+#%% compare to ranking based on weekly time/weekly visits
+
+
+
+
 
 #%% minimum of two hours a week?
 # Following Ahas’s et al. (2010a; b) definition of significant aka anchor locations, an individual has to spend in such location minimum two hours within a week
@@ -210,12 +229,12 @@ mediantime_cluster_days_ranked_median = mediantime_cluster_days_ranked.groupby([
 mediantime_cluster_days_ranked_median['median_daily_time_cluster_min'] = mediantime_cluster_days_ranked_median['median_daily_time_cluster_s']/60
 mediantime_cluster_days_ranked_median.head(40)
 
+#%%
+mediantime_cluster_days_ranked_median.to_csv(f'Output_Cloaking_top100_alltime/stops/clustering/A_1_8_03_top100_ftdf_150kmh_noisefiltered_stop_segments_clustered_centroids_u100k_workhome_nn_ranked_median_daily_duratino_weekendweekday{today}.csv', index=False)  
 
 
 
 #%% merge home work proxy info
-
-
 clusters_ranked_proxies = clusters_ranked.merge(workhomeproxy_cluster, on='cluster_id')
 print(len(clusters_ranked_proxies)==len(clusters_ranked), 'expected True')
 clusters_ranked_proxies
