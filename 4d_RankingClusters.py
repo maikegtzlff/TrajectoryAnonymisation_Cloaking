@@ -240,60 +240,37 @@ def get_avgweeklystay_aha(df, rank):
     return(aha)
 
 #%%
-for i in [5,4,2]:
+for i in [10, 5,4,2, 1]:
     get_avgweeklystay_aha(clusters_ranked_sigaha, i)
 
 
-
-
-
-
-
-
 #%% The time spent in the four initial SPs (home and SPs 1, 2, and 3) accounts on average for 90% of people’s total time spent in places where people stop.” (Sila-Nowicka et al., 2023)
-# get total time spent at all clusters
-u_time_clusters = clusters_ranked_sigaha.groupby(['uid'])['sum_time_cluster_s'].sum().to_frame().reset_index()
-#%% get time spent at the top 5 sigificant locations
-top5 = clusters_ranked_sigaha.loc[clusters_ranked_sigaha['sig_top5'] == True]
+def get_timeratio_sigloc(df, ranks):
+    u_time_clusters = df.groupby(['uid'])['sum_time_cluster_sec'].sum().to_frame().reset_index()
+    u_time_clusters.rename(columns={'sum_time_cluster_sec':'u_sum_time_cluster_sec'}, inplace=True)
 
-top5_u_time_clusters = top5.groupby(['uid'])['sum_time_cluster_s'].sum().to_frame().reset_index()
-top5_u_time_clusters.rename(columns={'sum_time_cluster_s':'t5_sum_time_cluster_s'}, inplace=True)
-top5_u_time_clusters
-#%% get time spent at the top 4 sigificant locations
-top4 = clusters_ranked_sigaha.loc[clusters_ranked_sigaha['sig_rank'] <= 4]
-top4_u_time_clusters = top4.groupby(['uid'])['sum_time_cluster_s'].sum().to_frame().reset_index()
-top4_u_time_clusters.rename(columns={'sum_time_cluster_s':'t4_sum_time_cluster_s'}, inplace=True)
-top4_u_time_clusters
+    # get time spent at the top x sigificant locations
+    l_time_cluster_r = []
+    for i in ranks:
+        top_r = clusters_ranked_sigaha.loc[clusters_ranked_sigaha['rank'] <= i]
+        top_r_u_time_clusters = top_r.groupby(['uid'])['sum_time_cluster_sec'].sum().to_frame().reset_index()
+        top_r_u_time_clusters.rename(columns={'sum_time_cluster_sec':'r_sum_time_cluster_sec'}, inplace=True)
+        top_r_u_time_clusters['upto_sigloc_rank'] = i
+        l_time_cluster_r.append(top_r_u_time_clusters)
+    time_cluster_r = pd.concat(l_time_cluster_r)
 
-#%% get time spent at the top 2 sigificant locations
-top2 = clusters_ranked_sigaha.loc[clusters_ranked_sigaha['sig_rank'] <= 2]
-top2_u_time_clusters = top2.groupby(['uid'])['sum_time_cluster_s'].sum().to_frame().reset_index()
-top2_u_time_clusters.rename(columns={'sum_time_cluster_s':'t2_sum_time_cluster_s'}, inplace=True)
-top2_u_time_clusters
+    u_time_clusters_r = u_time_clusters.merge(time_cluster_r, on = 'uid')
+    u_time_clusters_r['per_time'] = (100/u_time_clusters_r['u_sum_time_cluster_sec']) * u_time_clusters_r['r_sum_time_cluster_sec']
+    
+    u_time_clusters_r_pertime = u_time_clusters_r.groupby(['upto_sigloc_rank'])['per_time'].median().to_frame().reset_index()
+    #print(round(u_time_clusters_t5['per_time_t5'].median(),2), 'percent of time spent at stops is spent at the five most sensitive locations')
 
-#%% merge
-u_time_clusters_t5 = u_time_clusters.merge(top5_u_time_clusters, on = 'uid')
-u_time_clusters_t5['per_time_t5'] = round((100/u_time_clusters_t5['sum_time_cluster_s']) * u_time_clusters_t5['t5_sum_time_cluster_s'],2)
-print(round(u_time_clusters_t5['per_time_t5'].median(),2), 'percent of time spent at stops is spent at the five most sensitive locations')
 
-u_time_clusters_t5_t4 = u_time_clusters_t5.merge(top4_u_time_clusters, on = 'uid')
-u_time_clusters_t5_t4['per_time_t4'] = round((100/u_time_clusters_t5_t4['sum_time_cluster_s']) * u_time_clusters_t5_t4['t4_sum_time_cluster_s'],2)
-print(round(u_time_clusters_t5_t4['per_time_t4'].median(),2), 'percent of time spent at stops is spent at the four most sensitive locations')
+    return(u_time_clusters_r_pertime)
 
-u_time_clusters_t5_t4_t2 = u_time_clusters_t5_t4.merge(top2_u_time_clusters, on = 'uid')
-u_time_clusters_t5_t4_t2['per_time_t2'] = round((100/u_time_clusters_t5_t4_t2['sum_time_cluster_s']) * u_time_clusters_t5_t4_t2['t2_sum_time_cluster_s'],2)
-print(round(u_time_clusters_t5_t4_t2['per_time_t2'].median(),2), 'percent of time spent at stops is spent at the two most sensitive locations')
+#%% percent of time spent at stops is spent at the x most sensitive locations
+get_timeratio_sigloc(clusters_ranked_sigaha, [10, 5,4,2])
 
-#%%
-#%% get time spent at the top 2 sigificant locations
-top10 = clusters_ranked_sigaha.loc[clusters_ranked_sigaha['sig_rank'] <= 10]
-top10_u_time_clusters = top10.groupby(['uid'])['sum_time_cluster_s'].sum().to_frame().reset_index()
-top10_u_time_clusters.rename(columns={'sum_time_cluster_s':'t10_sum_time_cluster_s'}, inplace=True)
-top10_u_time_clusters
-#%% merge 
-u_time_clusters_t5_t4_t2_t10 = u_time_clusters_t5_t4_t2.merge(top10_u_time_clusters, on = 'uid')
-u_time_clusters_t5_t4_t2_t10['per_time_t2'] = round((100/u_time_clusters_t5_t4_t2_t10['sum_time_cluster_s']) * u_time_clusters_t5_t4_t2_t10['t10_sum_time_cluster_s'],2)
-print(round(u_time_clusters_t5_t4_t2_t10['per_time_t2'].median(),2), 'percent of time spent at stops is spent at the 10 most sensitive locations')
 
 
 #%% get time spent at ranked clusters on weekdays vs weekends
