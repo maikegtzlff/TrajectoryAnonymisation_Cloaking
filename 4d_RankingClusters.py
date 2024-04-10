@@ -229,42 +229,22 @@ clusters_weekly_time_median['Aha2010_min2hw'] = clusters_weekly_time_median['sto
 clusters_weekly_time_median
 
 #%% merge to ranked clusters
-clusters_ranked_sigaha = clusters_ranked.merge(clusters_weekly_time_median, on='cluster_id')
+clusters_ranked_sigaha = clusters_ratio.merge(clusters_weekly_time_median, on='cluster_id')
 
-# look at 5 most significant locations
-top5 = clusters_ranked_sigaha.loc[clusters_ranked_sigaha['sig_top5'] == True]
-print(top5['cluster_id'].nunique())
-print(len(top5))
-aha = top5.groupby(['Aha2010_min2hw'])['cluster_id'].count().to_frame().reset_index() 
-aha
-# out of 88 significant locations up to rank 5, 25 do not have an average weekly stay of 2 hours
-aha['Aha2010_min2hw'][0] # False
-aha['cluster_id'][0] # 25
-aha['Aha2010_min2hw'][1] # True
-aha['cluster_id'][1] # 63
+#%%
+def get_avgweeklystay_aha(df, rank):
+    top_r = df.loc[df['rank'] <= rank]
+    aha = top_r.groupby(['Aha2010_min2hw'])['cluster_id'].count().to_frame().reset_index() 
+    
+    print(round((100/len(top_r)) * aha['cluster_id'][0],0), f'percent of the most {rank} significant locations have median weekly stays of under 2 hours ')
+    return(aha)
 
-# 88 = 100% = len(top5)
-# 1 = 100/88 = (100/len(top5))
-# 25 = (100/88) * 25 = (100/len(top5)) * aha['cluster_id'][0]
-
-print(round((100/len(top5)) * aha['cluster_id'][0],0), 'percent of the most five significant locations have median weekly stays of under 2 hours ')
-
-#%% look at sig 4 and 2
-# look at 5 most significant locations
-
-top2 = clusters_ranked_sigaha.loc[clusters_ranked_sigaha['sig_rank'] <= 2]
-print(top2['cluster_id'].nunique())
-print(len(top2))
-aha = top2.groupby(['Aha2010_min2hw'])['cluster_id'].count().to_frame().reset_index() 
-aha
-# out of 88 significant locations up to rank 5, 25 do not have an average weekly stay of 2 hours
-aha['Aha2010_min2hw'][0] # False
-aha['cluster_id'][0] # 25
-aha['Aha2010_min2hw'][1] # True
-aha['cluster_id'][1] # 63
+#%%
+for i in [5,4,2]:
+    get_avgweeklystay_aha(clusters_ranked_sigaha, i)
 
 
-print(round((100/len(top2)) * aha['cluster_id'][0],0), 'percent of the most five significant locations have median weekly stays of under 2 hours ')
+
 
 
 
