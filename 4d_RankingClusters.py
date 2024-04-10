@@ -203,6 +203,8 @@ ranks = clusters_ratio_r.merge(clusters_ratio_weekly_r, on = ['uid', 'cluster_id
 ranks
 
 #%%
+import matplotlib.pyplot as plt
+import seaborn as sns
 fig, ax = plt.subplots()
 sns.regplot(ax=ax,
     data=ranks, x="rank_total", y="rank_weekly_median",
@@ -308,11 +310,20 @@ def get_siglocdurations_weekdays(df_clusters, df_clusterranking, maxrank):
     return(mediantime_cluster_days_ranked_median.head(maxrank*2))
 
 #%%
-trank = 10
-mediantime_cluster_days_ranked_t10 = get_siglocdurations_weekdays(stop_segments_clustered_workhome_nn_df, clusters_ranked_sigaha, trank)
-mediantime_cluster_days_ranked_t10
+trank = 20
+mediantime_cluster_days_ranked = get_siglocdurations_weekdays(stop_segments_clustered_workhome_nn_df, clusters_ranked_sigaha, trank)
+mediantime_cluster_days_ranked
+
 #%%
-mediantime_cluster_days_ranked_t10.to_csv(f'Output_Cloaking_top100_alltime/stops/clustering/A_1_8_03_top100_ftdf_150kmh_noisefiltered_stop_segments_clustered_centroids_u100k_workhome_nn_ranked_median_daily_duratino_weekendweekday{today}_{trank}.csv', index=False)  
+weekdays = mediantime_cluster_days_ranked.loc[mediantime_cluster_days_ranked['WeekendWeekday'] == 'weekday']
+weekdays[['rank', 'median_daily_time_cluster_min']]
+#%%
+weekends = mediantime_cluster_days_ranked.loc[mediantime_cluster_days_ranked['WeekendWeekday'] == 'weekend']
+weekends[['rank', 'median_daily_time_cluster_min']]
+
+
+#%%
+mediantime_cluster_days_ranked.to_csv(f'Output_Cloaking_top100_alltime/stops/clustering/A_1_8_03_top100_ftdf_150kmh_noisefiltered_stop_segments_clustered_centroids_u100k_workhome_nn_ranked_median_daily_duratino_weekendweekday{today}_{trank}.csv', index=False)  
 
 
 
@@ -321,9 +332,21 @@ mediantime_cluster_days_ranked_t10.to_csv(f'Output_Cloaking_top100_alltime/stops
 
 
 #%% merge home work proxy info
-clusters_ranked_proxies = clusters_ranked.merge(workhomeproxy_cluster, on='cluster_id')
-print(len(clusters_ranked_proxies)==len(clusters_ranked), 'expected True')
+clusters_ranked = clusters_ranked_sigaha[['cluster_id', 'rank']].copy()
+clusters_ranked.rename(columns={'rank': 'cluster_rank'}, inplace=True)
+
+clusters_ranked_proxies = stop_segments_clustered_workhome_nn_df.merge(clusters_ranked, on='cluster_id')
+print(len(stop_segments_clustered_workhome_nn_df) == len(clusters_ranked_proxies), 'expected True')
 clusters_ranked_proxies
+
+#%% look at ranking of home clusters
+rankinghome = clusters_ranked_proxies[clusters_ranked_proxies.proxy.isin(['WorkHome', 'home'])]
+print(rankinghome.cluster_rank.unique()) # home/workhome ranked up to rank 9...
+print(rankinghome.cluster_rank.median())
+
+print(len(rankinghome.loc[rankinghome['cluster_rank']>1]), 'home proxies out of', len(rankinghome), 'are not ranked as sig loc 1')
+(len(rankinghome.loc[rankinghome['cluster_rank']>1]) / len(rankinghome) ) * 100 # 2.72%
+
 
 #%% save to csv
 clusters_ranked_proxies.to_csv(f'Output_Cloaking_top100_alltime/stops/clustering/A_1_8_03_top100_ftdf_150kmh_noisefiltered_stop_segments_clustered_centroids_u100k_workhome_nn_ranked_{today}.csv', index=False)  
@@ -338,19 +361,25 @@ clusters_ranked_proxies.to_csv(f'Output_Cloaking_top100_alltime/stops/clustering
 # load clustered stops
 #stop_segments_clustered = pd.read_csv('Output_Cloaking_top100_alltime/stops/clustering/A_1_8_03_top100_ftdf_150kmh_noisefiltered_stop_segments_clustered_centroids_u100k.csv')
 stop_segments_clustered = pd.read_csv('Output_Cloaking_top100_alltime/stops/clustering/A_1_8_03_top100_ftdf_150kmh_noisefiltered_stop_segments_clustered_centroids_u100k_Mar-28-2024.csv')
+# check for noisy clusters! noisy clusters would be labeled -1
+print(stop_segments_clustered.cluster.unique())
 stop_segments_clustered.head()
+
 #%%
-print(len(stop_segments_clustered))
-stop_segments_clustered_ranked = stop_segments_clustered.merge(clusters_ranked_proxies, on=['cluster_id', 'uid'], how='left')
-print(len(stop_segments_clustered_ranked))
+clusters_ranked_proxies_r = clusters_ranked_proxies[['cluster_id', 'proxy', 'cluster_rank']].copy()
+# only need one cluster_id representing a cluster
+clusters_ranked_proxies_r.drop_duplicates(subset='cluster_id', inplace=True)
+# merge
+stop_segments_clustered_ranked = stop_segments_clustered.merge(clusters_ranked_proxies_r, on=['cluster_id'], how='left')
 print(len(stop_segments_clustered) == len(stop_segments_clustered_ranked), 'expected True')
-print(stop_segments_clustered_ranked.sig_rank.unique()) # nan for noisy clusters
+stop_segments_clustered_ranked.cluster_rank.isna().unique() # nan (True) for noisy clusters
 stop_segments_clustered_ranked
+#%% look at ranks of noisy clusters
+stop_segments_clustered_ranked[stop_segments_clustered_ranked['cluster_rank'].isnull()]
 
 
 #%% save to csv
 stop_segments_clustered_ranked.to_csv(f'Output_Cloaking_top100_alltime/stops/clustering/A_1_8_03_top100_ftdf_150kmh_noisefiltered_stop_segments_clustered_centroids_u100k_workhome_nn_stops_ranked_{today}.csv', index=False)  
-#%%
 print(f'Output_Cloaking_top100_alltime/stops/clustering/A_1_8_03_top100_ftdf_150kmh_noisefiltered_stop_segments_clustered_centroids_u100k_workhome_nn_stops_ranked_{today}.csv')
 
 
@@ -362,7 +391,7 @@ print(f'Output_Cloaking_top100_alltime/stops/clustering/A_1_8_03_top100_ftdf_150
 # load preprocessed trajectory points
 ftdf_df = pd.read_csv('Output_Cloaking_top100_alltime/A_1_8_03_top100_alltime_activeusers_ftdf_150kmh_noisefiltered.csv')
 print(len(ftdf_df))
-#%% check users
+#check users
 print(ftdf_df.uid.nunique())
 #%%
 # only keep users for whom stops have been detected and ranked
@@ -370,13 +399,29 @@ ftdf_df_u = ftdf_df[ftdf_df['uid'].isin(stop_segments_clustered_ranked.uid.uniqu
 print(ftdf_df_u.uid.nunique())
 print(ftdf_df_u.uid.nunique() == stop_segments_clustered_ranked.uid.nunique())
 print(len(ftdf_df_u))
+
+#%% add point id to ranked stop segments
+print(ftdf_df_u.point_id[0]) # point_id = unix_timestamp + '_' + uid
+ftdf_df_u.head()
+#%%
+stop_segments_clustered_ranked['point_id'] = stop_segments_clustered_ranked['unix_timestamp'].astype(str)+ '_' + stop_segments_clustered_ranked['uid']
+stop_segments_clustered_ranked
+#%%
+print(ftdf_df_u.columns)
+print(stop_segments_clustered_ranked.columns)
 #%% add ranking info to preprocessed data
-ftdf_df_u_sigloc = ftdf_df_u.merge(stop_segments_clustered_ranked, how='left')
+#ftdf_df_u_sigloc = ftdf_df_u.merge(stop_segments_clustered_ranked, on='point_id', how='left')
+ftdf_df_u_sigloc = ftdf_df_u.merge(stop_segments_clustered_ranked, on=['point_id', 'uid', 'lat', 'lng','unix_timestamp', 'datetime_gmt', 'datetime_gmt_tz', 'datetime_akl_tz', 'date', 'tid', 'Year_WeekNr', 'geometry' ], how='left')
+
 print(len(ftdf_df_u_sigloc) == len(ftdf_df_u), 'expected True')
 print(ftdf_df_u_sigloc.uid.nunique()) # only have stops for 22
 ftdf_df_u_sigloc
 
-
+#%% clean up df
+ftdf_df_u_sigloc['uid'].equals(ftdf_df_u_sigloc['hashed_id_2'])  # Returns True
+ftdf_df_u_sigloc.drop(columns=['hashed_id_2', 'na'], inplace= True)
+ftdf_df_u_sigloc.rename(columns={'proxy':'proxy_workhomee'}, inplace=True)
+ftdf_df_u_sigloc.head()
 
 #%% save to csv
 ftdf_df_u_sigloc.to_csv(f'Output_Cloaking_top100_alltime/stops/clustering/A_1_8_03_top100_ftdf_150kmh_noisefiltered_significantLocations_{today}.csv', index=False)  
