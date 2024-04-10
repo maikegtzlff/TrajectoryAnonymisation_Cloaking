@@ -274,39 +274,49 @@ get_timeratio_sigloc(clusters_ranked_sigaha, [10, 5,4,2])
 
 
 #%% get time spent at ranked clusters on weekdays vs weekends
-# sum of all stops within cluster == on all weekdays/ all weekends != on any weekday
-totaltime_cluster_days = stop_segments_clustered_workhome_nn_df.groupby(['cluster_id', 'date','WeekendWeekday'])['stop_duration_sec'].sum().to_frame().reset_index() 
-totaltime_cluster_days.rename(columns={'stop_duration_sec': 'sum_time_cluster_s'}, inplace=True)
-totaltime_cluster_days
+def get_siglocdurations_weekdays(df_clusters, df_clusterranking, maxrank):
+    # sum of all stops within cluster == on all weekdays/ all weekends != on any weekday
+    totaltime_cluster_days = df_clusters.groupby(['cluster_id', 'date','WeekendWeekday'])['stop_duration_sec'].sum().to_frame().reset_index() 
+    totaltime_cluster_days.rename(columns={'stop_duration_sec': 'sum_time_cluster_sec'}, inplace=True)
+    totaltime_cluster_days
 
-# median by weekday/weekend
-mediantime_cluster_days = totaltime_cluster_days.groupby(['cluster_id','WeekendWeekday'])['sum_time_cluster_s'].median().to_frame().reset_index() 
-mediantime_cluster_days.rename(columns={'sum_time_cluster_s': 'median_daily_time_cluster_s'}, inplace=True)
-mediantime_cluster_days
+    # median by weekday/weekend
+    mediantime_cluster_days = totaltime_cluster_days.groupby(['cluster_id','WeekendWeekday'])['sum_time_cluster_sec'].median().to_frame().reset_index() 
+    mediantime_cluster_days.rename(columns={'sum_time_cluster_sec': 'median_daily_time_cluster_s'}, inplace=True)
+    mediantime_cluster_days
 
-# add ranking 
-clusters_ranked_sigaha_r = clusters_ranked_sigaha[['cluster_id', 'sig_rank', 'Aha2010_min2hw']].copy()
-clusters_ranked_sigaha_r
-# add  home/work info
-#clusters_ranked # 4755 rows
-workhomeproxy = stop_segments_clustered_workhome_nn_df.drop_duplicates(subset='cluster_id')
-workhomeproxy_cluster = workhomeproxy[['cluster_id', 'proxy']].copy()
-workhomeproxy_cluster
+    # add ranking 
+    clusters_ranked_sigaha_r = df_clusterranking[['cluster_id', 'rank', 'Aha2010_min2hw']].copy()
+    clusters_ranked_sigaha_r
+    # add  home/work info
+    #clusters_ranked # 4755 rows
+    workhomeproxy = df_clusters.drop_duplicates(subset='cluster_id')
+    workhomeproxy_cluster = workhomeproxy[['cluster_id', 'proxy']].copy()
+    workhomeproxy_cluster
 
-clusters_ranked_sigaha_workhome = clusters_ranked_sigaha_r.merge(workhomeproxy_cluster, on='cluster_id')
-clusters_ranked_sigaha_workhome
+    clusters_ranked_sigaha_workhome = clusters_ranked_sigaha_r.merge(workhomeproxy_cluster, on='cluster_id')
+    clusters_ranked_sigaha_workhome
 
-# get average time spent at cluster based on ranking
-mediantime_cluster_days_ranked = mediantime_cluster_days.merge(clusters_ranked_sigaha_workhome, on='cluster_id')
-print(len(mediantime_cluster_days) == len(mediantime_cluster_days_ranked), 'expected True')
-mediantime_cluster_days_ranked
+    # get average time spent at cluster based on ranking
+    mediantime_cluster_days_ranked = mediantime_cluster_days.merge(clusters_ranked_sigaha_workhome, on='cluster_id')
+    print(len(mediantime_cluster_days) == len(mediantime_cluster_days_ranked), 'expected True')
+    mediantime_cluster_days_ranked
 
-mediantime_cluster_days_ranked_median = mediantime_cluster_days_ranked.groupby(['sig_rank', 'WeekendWeekday'])['median_daily_time_cluster_s'].median().to_frame().reset_index()
-mediantime_cluster_days_ranked_median['median_daily_time_cluster_min'] = mediantime_cluster_days_ranked_median['median_daily_time_cluster_s']/60
-mediantime_cluster_days_ranked_median.head(40)
+    mediantime_cluster_days_ranked_median = mediantime_cluster_days_ranked.groupby(['rank', 'WeekendWeekday'])['median_daily_time_cluster_s'].median().to_frame().reset_index()
+    mediantime_cluster_days_ranked_median['median_daily_time_cluster_min'] = mediantime_cluster_days_ranked_median['median_daily_time_cluster_s']/60
+    
+    return(mediantime_cluster_days_ranked_median.head(maxrank*2))
 
 #%%
-mediantime_cluster_days_ranked_median.to_csv(f'Output_Cloaking_top100_alltime/stops/clustering/A_1_8_03_top100_ftdf_150kmh_noisefiltered_stop_segments_clustered_centroids_u100k_workhome_nn_ranked_median_daily_duratino_weekendweekday{today}.csv', index=False)  
+trank = 10
+mediantime_cluster_days_ranked_t10 = get_siglocdurations_weekdays(stop_segments_clustered_workhome_nn_df, clusters_ranked_sigaha, trank)
+mediantime_cluster_days_ranked_t10
+#%%
+mediantime_cluster_days_ranked_t10.to_csv(f'Output_Cloaking_top100_alltime/stops/clustering/A_1_8_03_top100_ftdf_150kmh_noisefiltered_stop_segments_clustered_centroids_u100k_workhome_nn_ranked_median_daily_duratino_weekendweekday{today}_{trank}.csv', index=False)  
+
+
+
+
 
 
 
