@@ -21,22 +21,34 @@ os.chdir('/Users/maikegatzlaff/Library/CloudStorage/OneDrive-TheUniversityofAuck
 #%%# load data
 todaydate=date.today()
 today = todaydate.strftime("%b-%d-%Y")
+#%%
 # cloaked trajectories
-cloaked = pd.read_csv(f'Output_Cloaking_top100_alltime/anonymised/cloaked/A_1_8_03_top100_ftdf_150kmh_noisefiltered_cloaked_{today}.csv')  
-cloaking_uo60s_df = pd.read_csv(f'Output_Cloaking_top100_alltime/anonymised/cloaked/A_1_8_03_top100_ftdf_150kmh_noisefiltered_cloaked_si_uo60s_{today}.csv')  
-cloaking_uo10s_df = pd.read_csv(f'Output_Cloaking_top100_alltime/anonymised/cloaked/A_1_8_03_top100_ftdf_150kmh_noisefiltered_cloaked_si_uo10s_{today}.csv')  
+#cloaked = pd.read_csv('Output_Cloaking_top100_alltime/anonymised/cloaked/A_1_8_03_top100_ftdf_150kmh_noisefiltered_cloaked_Apr-10-2024.csv')  
+# zip could be faster
+#cloaked = pd.read_csv('Output_Cloaking_top100_alltime/anonymised/cloaked/A_1_8_03_top100_ftdf_150kmh_noisefiltered_cloaked_Apr-11-2024.zip')  
+
+#%%
+#cloaking_uo60s_df = pd.read_csv('Output_Cloaking_top100_alltime/anonymised/cloaked/A_1_8_03_top100_ftdf_150kmh_noisefiltered_cloaked_si_uo60s_Apr-10-2024.csv')  
+# zip
+# cloaking_uo60s_df = pd.read_csv('Output_Cloaking_top100_alltime/anonymised/cloaked/A_1_8_03_top100_ftdf_150kmh_noisefiltered_cloaked_si_uo60s_Apr-10-2024.zip')  
+
+#%%
+#cloaking_uo10s_df = pd.read_csv('Output_Cloaking_top100_alltime/anonymised/cloaked/A_1_8_03_top100_ftdf_150kmh_noisefiltered_cloaked_si_uo10s_Apr-10-2024.csv')  
+# zip
+# cloaking_uo10s_df = pd.read_csv('Output_Cloaking_top100_alltime/anonymised/cloaked/A_1_8_03_top100_ftdf_150kmh_noisefiltered_cloaked_si_uo10s_Apr-10-2024.zip')  
+
 # raw ranked trajectories with some characteristics
 # ('dataSample', 'method', 'u_radius_of_gyration_km','u_tpts', 'u_CenterOfMass', 'u_stationarity', 'u_regularity','u_median_traj_sampling_s', 'u_median_traj_length_km','traj_sampling_s', 'traj_length_km', 't_l_m')
-t_2193_sig_desc = pd.read_csv('Output_Cloaking_top100_alltime/stops/clustering/A_1_8_03_top100_ftdf_150kmh_noisefiltered_significantLocations_incrawcharacteristics.csv')  
-
+#%%
+#t_2193_sig_desc = pd.read_csv('Output_Cloaking_top100_alltime/stops/clustering/A_1_8_03_top100_ftdf_150kmh_noisefiltered_significantLocations_incrawcharacteristics.csv')  
 t_2193_sig_desc.method.unique()
 
 
 
 #%% evaluation metrics by trajectory id --> trajectory length
-
 print(cloaked.method.unique())
 cloaked.head()
+
 #%% calculate information loss: percentage of points lost after cloaking
 # by tid and cloaking method
 
@@ -73,6 +85,76 @@ t_pts['diff_n_tpts'] = t_pts['n_tpts_a_cloaking'] - t_pts['n_tpts_raw']
 # 4. get percentage of number of points lost by tid after cloaking
 t_pts['per_diff_n_tpts'] = (100/t_pts['n_tpts_raw']) * t_pts['diff_n_tpts']
 t_pts.head()
+
+#%% min, median, max information loss by cloaking method
+t_pts_minmaxmed = t_pts.groupby('method').agg(
+                            median_infoloss=('per_diff_n_tpts', 'median'), 
+                            max_infoloss=('per_diff_n_tpts', 'min'),
+                            min_infoloss=('per_diff_n_tpts', 'max'),
+                            std_infoloss=('per_diff_n_tpts', 'std')
+                            ).round(2).sort_values(['median_infoloss'], ascending=False).reset_index()
+t_pts_minmaxmed
+#%%
+t_pts_minmaxmed.to_csv(f'Output_Cloaking_top100_alltime/anonymised/cloaked/plots/informationloss/informationloss_tid/A_1_8_03_top100_ftdf_150kmh_noisefiltered_cloaked_count_tid_infoloss_{today}.csv', index=False) 
+
+#%% #%% min, median, max by weekday/weekend
+t_pts_minmaxmed_w = t_pts.groupby(['method', 'weekday']).agg(
+                            median_infoloss=('per_diff_n_tpts', 'median'), 
+                            max_infoloss=('per_diff_n_tpts', 'min'),
+                            min_infoloss=('per_diff_n_tpts', 'max'),
+                            std_infoloss=('per_diff_n_tpts', 'std')
+                            ).round(2).sort_values(['median_infoloss'], ascending=False).reset_index()
+t_pts_minmaxmed_w
+#%%
+t_pts_minmaxmed_w.to_csv(f'Output_Cloaking_top100_alltime/anonymised/cloaked/plots/informationloss/informationloss_tid/A_1_8_03_top100_ftdf_150kmh_noisefiltered_cloaked_count_tid_infoloss_dayofweek{today}.csv', index=False) 
+
+#%% min, median, max by trajectory length
+#t_l_km_grouped
+#%% #%% min, median, max by weekday/weekend
+t_pts_minmaxmed_tl = t_pts.groupby(['method', 't_l_km_grouped']).agg(
+                            median_infoloss=('per_diff_n_tpts', 'median'), 
+                            max_infoloss=('per_diff_n_tpts', 'min'),
+                            min_infoloss=('per_diff_n_tpts', 'max'),
+                            std_infoloss=('per_diff_n_tpts', 'std')
+                            ).round(2).reset_index()
+t_pts_minmaxmed_tl
+#%%
+t_pts_minmaxmed_tl.to_csv(f'Output_Cloaking_top100_alltime/anonymised/cloaked/plots/informationloss/informationloss_tid/A_1_8_03_top100_ftdf_150kmh_noisefiltered_cloaked_count_tid_infoloss_trajlength{today}.csv', index=False) 
+
+
+
+
+
+#%%
+#%% #%% min, median, max by weekday/weekend
+t_pts_minmaxmed_w_tl = t_pts.groupby(['method', 'weekday', 't_l_km_grouped']).agg(
+                            median_infoloss=('per_diff_n_tpts', 'median'), 
+                            max_infoloss=('per_diff_n_tpts', 'min'),
+                            min_infoloss=('per_diff_n_tpts', 'max'),
+                            std_infoloss=('per_diff_n_tpts', 'std')
+                            ).round(2).reset_index()
+t_pts_minmaxmed_w_tl
+#%%
+t_pts_minmaxmed_w_tl.to_csv(f'Output_Cloaking_top100_alltime/anonymised/cloaked/plots/informationloss/informationloss_tid/A_1_8_03_top100_ftdf_150kmh_noisefiltered_cloaked_count_tid_infoloss_dayofweek_trajlength{today}.csv', index=False) 
+
+#%%
+t_pts_minmaxmed_wd_tl = t_pts_minmaxmed_w_tl.loc[t_pts_minmaxmed_w_tl['weekday']=='weekday']
+t_pts_minmaxmed_wd_tl
+#%%
+t_pts_minmaxmed_wd_tl.to_csv(f'Output_Cloaking_top100_alltime/anonymised/cloaked/plots/informationloss/informationloss_tid/A_1_8_03_top100_ftdf_150kmh_noisefiltered_cloaked_count_tid_infoloss_weekday_trajlength{today}.csv', index=False) 
+
+#%%
+t_pts_minmaxmed_we_tl = t_pts_minmaxmed_w_tl.loc[t_pts_minmaxmed_w_tl['weekday']=='weekend']
+t_pts_minmaxmed_we_tl
+#%%
+t_pts_minmaxmed_we_tl.to_csv(f'Output_Cloaking_top100_alltime/anonymised/cloaked/plots/informationloss/informationloss_tid/A_1_8_03_top100_ftdf_150kmh_noisefiltered_cloaked_count_tid_infoloss_weekend_trajlength{today}.csv', index=False) 
+
+
+
+
+
+
+
 #%%
 t_pts.method.unique()
 #%% 5. plot information loss (a lot of tid) by cloaking method
@@ -90,24 +172,38 @@ t_pts.loc[t_pts['t_l_km']>1].head()
 
 #%% testing scatterplot function regression lines by group with lmplot
 #%%
-t_pts['cloakingdesc'] = np.where(t_pts['method'] == 'cloaking_top2b100', '2 most sensitive locations at 100m',
+t_pts['cloakingdesc'] = np.where( # top 2
+                                t_pts['method'] == 'cloaking_top2b100', '2 most sensitive locations at 100m',
                                  np.where(t_pts['method'] == 'cloaking_top2b200', '2 most sensitive locations at 200m',
                                           np.where(t_pts['method'] == 'cloaking_top2b500', '2 most sensitive locations at 500m',
+                                                   # top 5
                                                    np.where(t_pts['method'] == 'cloaking_top5b100', '5 most sensitive locations at 100m',
                                                             np.where(t_pts['method'] == 'cloaking_top5b200', '5 most sensitive locations at 200m',
                                                                      np.where(t_pts['method'] == 'cloaking_top5b500', '5 most sensitive locations at 500m',
+                                                                              # top 10
                                                                               np.where(t_pts['method'] == 'cloaking_top10b100', '10 most sensitive locations at 100m',
                                                                                        np.where(t_pts['method'] == 'cloaking_top10b200', '10 most sensitive locations at 200m',
                                                                                                 np.where(t_pts['method'] == 'cloaking_top10b500', '10 most sensitive locations at 500m',
-                                                                                                         999)
+                                                                                                         # top 4
+                                                                                                        np.where(t_pts['method'] == 'cloaking_top4b500', '4 most sensitive locations at 500m',
+                                                                                                                 np.where(t_pts['method'] == 'cloaking_top4b100', '4 most sensitive locations at 100m',
+                                                                                                                          np.where(t_pts['method'] == 'cloaking_top4b200', '4 most sensitive locations at 200m',
+                                                                                                                                   np.where(t_pts['method'] == 'cloaking_top4b500', '4 most sensitive locations at 500m',
+                                                                                                                                            999
+                                                                                                                                            )
+                                                                                                                          )
+                                                                                                                 )
+                                                                                                        )
+                                                                                                )
+                                                                                       )
+                                                                              )
+                                                                     )
                                                             )
                                                    )
                                           )
                                  )
-                                                   )
-                                          )
-                                 )
 )
+
 t_pts.cloakingdesc.unique()
 #%%
 
@@ -124,6 +220,8 @@ plt.xlabel('trajectory length (km)')
 
 #%% scatterplot regression line equation
 from scipy import stats
+plt.style.use('ggplot')
+
 #%%
 grouped_c = t_pts.groupby(['cloakingdesc']) 
 for key, group in grouped_c:
@@ -132,7 +230,7 @@ for key, group in grouped_c:
 
     #print(group) # df of each method
     #create regplot
-    p = sns.regplot(data=group, x='t_l_km', y='per_diff_n_tpts', scatter_kws={'alpha':0.3})
+    p = sns.regplot(data=group, x='t_l_km', y='per_diff_n_tpts', scatter_kws={'alpha':0.3, 'color':'blue'}, line_kws={"color": "black"})
     plt.ylim(-105,5)    
     ax = plt.gca()
     ax.set_ylim(ax.get_ylim()[::-1]) # invert y axis
@@ -164,7 +262,7 @@ for key, group in grouped_c:
 # %%
 
 #%% function to plot different cloaking methods on one plot
-def get_informationloss_plt(t_pts_grouped, methodfolder, cmethod, key1, key2, key3 = None, xmax_median=False): 
+def get_informationloss_plt(t_pts_grouped, methodfolder, cmethod, key1, key2, key3 = None, key4= None, xmax_median=False): 
 
     cloaking_key1 = t_pts_grouped.get_group(key1)
     cloaking_key2 = t_pts_grouped.get_group(key2)
@@ -213,6 +311,21 @@ def get_informationloss_plt(t_pts_grouped, methodfolder, cmethod, key1, key2, ke
 
     ax.legend(title=legendtitle)
 
+    if key4 != None:
+        cloaking_key4 = t_pts_grouped.get_group(key4)
+        if methodfolder == 'increasingObfuscation':
+            label4 = str(cloaking_key4.cloakingdist.unique()).replace("['", "").replace("']", "") + 'm'
+        elif methodfolder == 'increasingSignificance':
+            label4 = str(cloaking_key4.siglevel.unique()).replace("['", "").replace("']", "")
+
+
+        sns.regplot(data=cloaking_key4, x='t_l_km', y='per_diff_n_tpts',
+            scatter_kws= {'color':'green', 'alpha':0.1}, 
+            line_kws={'color':'green'},
+            ax=ax, label= label4)
+
+    ax.legend(title=legendtitle)
+
     # change y axis
     plt.ylim(-105,5)    
     ax = plt.gca()
@@ -225,9 +338,9 @@ def get_informationloss_plt(t_pts_grouped, methodfolder, cmethod, key1, key2, ke
     # change x axis and save
     if xmax_median == True:
         plt.xlim(0, cloaking_key1.t_l_km.median() + cloaking_key1.t_l_km.std())
-        plt.savefig(f'Output_Cloaking_top100_alltime/anonymised/cloaked/plots/informationloss/informationloss_tid/{methodfolder}/nooutliers/A_1_8_03_top100_ftdf_150kmh_noisefiltered_cloaked_ILvstlength_medianplusstdv{method}.png', bbox_inches='tight', dpi=300)
+        plt.savefig(f'Output_Cloaking_top100_alltime/anonymised/cloaked/plots/informationloss/informationloss_tid/{methodfolder}/nooutliers/A_1_8_03_top100_ftdf_150kmh_noisefiltered_cloaked_ILvstlength_medianplusstdv{method}_{today}.png', bbox_inches='tight', dpi=300)
     else:
-        plt.savefig(f'Output_Cloaking_top100_alltime/anonymised/cloaked/plots/informationloss/informationloss_tid/{methodfolder}/A_1_8_03_top100_ftdf_150kmh_noisefiltered_cloaked_ILvstlength_{method}.png', bbox_inches='tight', dpi=300)
+        plt.savefig(f'Output_Cloaking_top100_alltime/anonymised/cloaked/plots/informationloss/informationloss_tid/{methodfolder}/A_1_8_03_top100_ftdf_150kmh_noisefiltered_cloaked_ILvstlength_{method}_{today}.png', bbox_inches='tight', dpi=300)
 
     plt.show()
 
@@ -241,46 +354,45 @@ for key, group in grouped_cm:
 #%% top 2
 get_informationloss_plt(grouped_cm, 'increasingObfuscation', 'sig2_increasingObfuscation' , 'cloaking_top2b100', 'cloaking_top2b200', 'cloaking_top2b500')
 #%% median + stdv as max
-get_informationloss_plt(grouped_cm, 'increasingObfuscation', 'sig2_increasingObfuscation', 'cloaking_top2b100', 'cloaking_top2b200', 'cloaking_top2b500', True)
+get_informationloss_plt(grouped_cm, 'increasingObfuscation', 'sig2_increasingObfuscation', 'cloaking_top2b100', 'cloaking_top2b200', 'cloaking_top2b500',xmax_median=True)
 #%% top 5
 get_informationloss_plt(grouped_cm, 'increasingObfuscation', 'sig5_increasingObfuscation', 'cloaking_top5b100', 'cloaking_top5b200', 'cloaking_top5b500')
 #%% median + stdv
-get_informationloss_plt(grouped_cm, 'increasingObfuscation', 'sig5_increasingObfuscation', 'cloaking_top5b100', 'cloaking_top5b200', 'cloaking_top5b500', True)
+get_informationloss_plt(grouped_cm, 'increasingObfuscation', 'sig5_increasingObfuscation', 'cloaking_top5b100', 'cloaking_top5b200', 'cloaking_top5b500', xmax_median=True)
 
 #%% top 10
 get_informationloss_plt(grouped_cm, 'increasingObfuscation', 'sig10_increasingObfuscation', 'cloaking_top10b100', 'cloaking_top10b200', 'cloaking_top10b500')
 #%% median + stdv
-get_informationloss_plt(grouped_cm, 'increasingObfuscation', 'sig10_increasingObfuscation', 'cloaking_top10b100', 'cloaking_top10b200', 'cloaking_top10b500', True)
+get_informationloss_plt(grouped_cm, 'increasingObfuscation', 'sig10_increasingObfuscation', 'cloaking_top10b100', 'cloaking_top10b200', 'cloaking_top10b500', xmax_median=True)
+
+
+#%% top 4
+get_informationloss_plt(grouped_cm, 'increasingObfuscation', 'sig4_increasingObfuscation', 'cloaking_top4b100', 'cloaking_top4b200', 'cloaking_top4b500')
+#%% median + stdv
+get_informationloss_plt(grouped_cm, 'increasingObfuscation', 'sig4_increasingObfuscation', 'cloaking_top4b100', 'cloaking_top4b200', 'cloaking_top4b500', xmax_median=True)
+
 
 
 #%% maintain obfuscation, increase significance
 #%% b100
-get_informationloss_plt(grouped_cm, 'increasingSignificance', 'b100_increasingSignificance', 'cloaking_top2b100', 'cloaking_top5b100', 'cloaking_top10b100')
+get_informationloss_plt(grouped_cm, 'increasingSignificance', 'b100_increasingSignificance', 'cloaking_top2b100', 'cloaking_top4b100','cloaking_top5b100', 'cloaking_top10b100')
 #%% b200
-get_informationloss_plt(grouped_cm, 'increasingSignificance', 'b200_increasingSignificance', 'cloaking_top2b200', 'cloaking_top5b200', 'cloaking_top10b200')
+get_informationloss_plt(grouped_cm, 'increasingSignificance', 'b200_increasingSignificance', 'cloaking_top2b200', 'cloaking_top4b200', 'cloaking_top5b200', 'cloaking_top10b200')
 #%% b500
-get_informationloss_plt(grouped_cm, 'increasingSignificance', 'b500_increasingSignificance', 'cloaking_top2b500', 'cloaking_top5b500', 'cloaking_top10b500')
+get_informationloss_plt(grouped_cm, 'increasingSignificance', 'b500_increasingSignificance', 'cloaking_top2b500', 'cloaking_top4b500','cloaking_top5b500', 'cloaking_top10b500')
 
 #%% "no outliers"
 #%% b100
-get_informationloss_plt(grouped_cm, 'increasingSignificance', 'b100_increasingSignificance', 'cloaking_top2b100', 'cloaking_top5b100', 'cloaking_top10b100',xmax_median=True)
+get_informationloss_plt(grouped_cm, 'increasingSignificance', 'b100_increasingSignificance', 'cloaking_top2b100', 'cloaking_top4b100', 'cloaking_top5b100', 'cloaking_top10b100',xmax_median=True)
 #b200
-get_informationloss_plt(grouped_cm, 'increasingSignificance', 'b200_increasingSignificance', 'cloaking_top2b200', 'cloaking_top5b200', 'cloaking_top10b200', xmax_median=True)
+get_informationloss_plt(grouped_cm, 'increasingSignificance', 'b200_increasingSignificance', 'cloaking_top2b200', 'cloaking_top4b200', 'cloaking_top5b200', 'cloaking_top10b200', xmax_median=True)
 #b500
-get_informationloss_plt(grouped_cm, 'increasingSignificance', 'b500_increasingSignificance', 'cloaking_top2b500', 'cloaking_top5b500', 'cloaking_top10b500', xmax_median=True)
-
-
-
-
-
-
-
-
-
-
+get_informationloss_plt(grouped_cm, 'increasingSignificance', 'b500_increasingSignificance', 'cloaking_top2b500', 'cloaking_top4b500', 'cloaking_top5b500', 'cloaking_top10b500', xmax_median=True)
 
 
 ##################
+# %%
+
 #%% prep data for boxplot - classify trajectory length
 t_pts['t_l_km_grouped'] = np.where(t_pts['t_l_km'] < 10, '< 10km', 
                                                np.where((t_pts['t_l_km'] >= 10) & (t_pts['t_l_km'] <= 100), '10 to 100km', 
@@ -295,13 +407,6 @@ t_pts['t_l_km_grouped'] = np.where(t_pts['t_l_km'] < 10, '< 10km',
                                                         )
                                                )
 )
-#%% count number of trajectories in trajectory length sub group
-t_pts_c_tl = t_pts.groupby(['method','t_l_km_grouped'])['tid'].count().to_frame()
-t_pts_c_tl.reset_index(inplace=True)
-t_pts_c_tl
-# add counts to boxplot vis
-
-t_pts_c_tl.to_csv(f'Output_Cloaking_top100_alltime/anonymised/cloaked/plots/informationloss/informationloss_tid/boxplots/A_1_8_03_top100_ftdf_150kmh_noisefiltered_cloaked_count_tid_trajectorylength_{today}.csv', index=False) 
 
 #%%
 #%% ########### boxplots by weekday/weekend ###########
@@ -321,16 +426,26 @@ print(t_pts.dtypes)
 t_pts.head()
 
 #%%
-t_pts['method_order'] =  np.where(t_pts['method'] == 'cloaking_top2b100' , 1, 
+t_pts['method_order'] =  np.where( # top 2
+                                t_pts['method'] == 'cloaking_top2b100' , 1, 
                                   np.where(t_pts['method'] == 'cloaking_top2b200', 2, 
                                            np.where(t_pts['method'] == 'cloaking_top2b500', 3, 
-                                                    np.where(t_pts['method'] == 'cloaking_top5b100', 4,
-                                                             np.where(t_pts['method'] == 'cloaking_top5b200', 5,
-                                                                      np.where(t_pts['method'] == 'cloaking_top5b500', 6,
-                                                                               np.where(t_pts['method'] == 'cloaking_top10b100', 6,
-                                                                                        np.where(t_pts['method'] == 'cloaking_top10b200', 7,
-                                                                                                 np.where(t_pts['method'] == 'cloaking_top10b500', 8, 
-                                                                                                          999)
+                                                    # top 4
+                                                    np.where(t_pts['method'] == 'cloaking_top4b100', 4,
+                                                             np.where(t_pts['method'] == 'cloaking_top4b200', 5,
+                                                                      np.where(t_pts['method'] == 'cloaking_top4b500', 6,
+                                                                               # top 5
+                                                                               np.where(t_pts['method'] == 'cloaking_top5b100', 7,
+                                                                                        np.where(t_pts['method'] == 'cloaking_top5b200', 8,
+                                                                                                 np.where(t_pts['method'] == 'cloaking_top5b500', 9,
+                                                                                                          # top 10
+                                                                                                          np.where(t_pts['method'] == 'cloaking_top10b100', 10,
+                                                                                                                   np.where(t_pts['method'] == 'cloaking_top10b200', 11,
+                                                                                                                            np.where(t_pts['method'] == 'cloaking_top10b500', 12, 
+                                                                                                                                     999)
+                                                                                                                   )
+                                                                                                          )
+                                                                                                 )
                                                                                         )
                                                                                )
                                                                       )
@@ -339,39 +454,45 @@ t_pts['method_order'] =  np.where(t_pts['method'] == 'cloaking_top2b100' , 1,
                                            )
                                   )
 )
+
 t_pts['method_order'].unique()
 
 
 #%%
 #%% ########### boxplot information loss vs trajectory length ###########
 #ax = sns.boxplot(data=t_pts, y="t_l_km_grouped_c", x="per_diff_n_tpts", hue='cloakingdesc_c', palette='Blues', order=['< 10km', '10 to 100km', '101 to 200km', '201 to 300km', '301 to 400km', '401 to 500km', '> 500km' ]) 
-ax = sns.boxplot(data=t_pts, y='per_diff_n_tpts', x='t_l_km_grouped', hue='method_order', palette='Blues', order=['< 10km', '10 to 100km', '101 to 200km', '201 to 300km', '301 to 400km', '401 to 500km', '> 500km' ])
+ax = sns.boxplot(data=t_pts, y='per_diff_n_tpts', x='t_l_km_grouped', hue='method_order', palette='Paired', order=['< 10km', '10 to 100km', '101 to 200km', '201 to 300km', '301 to 400km', '401 to 500km', '> 500km' ])
 
 plt.gca().invert_yaxis()
-ax.set(xlabel='raw trajectory length (km)', ylabel='nformation loss (%)', title='Cloaking trajectories on all days of the week')
+ax.set(xlabel='raw trajectory length (km)', ylabel='information loss (%)', title='Cloaking trajectories on all days of the week')
 #ax.set_title('Cloaking trajectories on all days of the week')
 #ax.set_xlabels('raw trajectory length (km)', fontsize=15) 
 #ax.set_ylabels('information loss (%)', fontsize=15)
 #ax.set_xticklabels(rotation=90)
 handles, _ = ax.get_legend_handles_labels()
 ax.legend(handles, ['2 most sensitive locations at 100m', '2 most sensitive locations at 200m', '2 most sensitive locations at 500m', 
+                    '4 most sensitive locations at 100m', '4 most sensitive locations at 200m', '4 most sensitive locations at 500m', 
                     '5 most sensitive locations at 100m', '5 most sensitive locations at 200m', '5 most sensitive locations at 500m', 
                     '10 most sensitive locations at 100m', '10 most sensitive locations at 200m', '10 most sensitive locations at 500m'], 
                     title = 'Cloaking method', loc='best')
 sns.move_legend(ax, 'upper left', bbox_to_anchor=(1, 1))
 plt.xticks(rotation=90)
 
-
+plt.savefig(f'Output_Cloaking_top100_alltime/anonymised/cloaked/plots/informationloss/informationloss_tid/boxplots/A_1_8_03_top100_ftdf_150kmh_noisefiltered_cloaked_ILvstlength_boxplot_{today}.png', bbox_inches='tight', dpi=300)
 plt.show()
+
+#%% number of observations per group
+t_pts_count = t_pts.groupby(['t_l_km_grouped','method'])['tid'].count().to_frame().reset_index()
+t_pts_count.to_csv(f'Output_Cloaking_top100_alltime/anonymised/cloaked/plots/informationloss/informationloss_tid/boxplots/A_1_8_03_top100_ftdf_150kmh_noisefiltered_cloaked_count_tid_trajectorylength_{today}.csv', index=False) 
+
 ###########
 
 
 
-#%% HERE 15 March 2024
-
 #%% weekday plots
 sns.set_style('darkgrid') #whitegrid
-g = sns.catplot(data=t_pts, x='t_l_km_grouped_c', y='per_diff_n_tpts',hue='cloakingdesc_c', col='weekday', kind='box', palette='Blues', order=['< 10km', '10 to 100km', '101 to 200km', '201 to 300km', '301 to 400km', '401 to 500km', '> 500km' ])
+#g = sns.catplot(data=t_pts, x='t_l_km_grouped_c', y='per_diff_n_tpts',hue='cloakingdesc_c', col='weekday', kind='box', palette='Blues', order=['< 10km', '10 to 100km', '101 to 200km', '201 to 300km', '301 to 400km', '401 to 500km', '> 500km' ])
+g = sns.catplot(data=t_pts, x='t_l_km_grouped_c', y='per_diff_n_tpts',hue='method_order', col='weekday', kind='box', palette='Paired', order=['< 10km', '10 to 100km', '101 to 200km', '201 to 300km', '301 to 400km', '401 to 500km', '> 500km' ])
 
 # reservse y axis
 plt.gca().invert_yaxis()
@@ -383,23 +504,23 @@ g._legend.set_title('Cloaking method')
 
 #sns.move_legend(ax, 'upper left', bbox_to_anchor=(1, 1))
 
-medians = t_pts.groupby(['weekday','cloakingdesc_c','t_l_km_grouped_c'])['per_diff_n_tpts'].median()
-nobs =  t_pts.groupby(['weekday','cloakingdesc_c','t_l_km_grouped_c']).apply(lambda x: 'n: {}'.format(len(x)))
+#medians = t_pts.groupby(['weekday','cloakingdesc_c','t_l_km_grouped_c'])['per_diff_n_tpts'].median()
+#nobs =  t_pts.groupby(['weekday','cloakingdesc_c','t_l_km_grouped_c']).apply(lambda x: 'n: {}'.format(len(x)))
 
-for ax in plt.gcf().axes:
-    ax_day = ax.get_title().partition(' = ')[-1]    
+#for ax in plt.gcf().axes:
+   # ax_day = ax.get_title().partition(' = ')[-1]    
 
-    for tick, label in enumerate(ax.get_xticklabels()):
-        ax_trajlength = label.get_text()
+    #for tick, label in enumerate(ax.get_xticklabels()):
+       # ax_trajlength = label.get_text()
 
-        for j, ax_cloaking in enumerate(ax.get_legend_handles_labels()[1]):
-            x_offset = (j - 0.5) * 2/5
-            med_val = medians[ax_day, ax_cloaking, ax_trajlength]
-            num = nobs[ax_day, ax_cloaking, ax_trajlength]
+        #for j, ax_cloaking in enumerate(ax.get_legend_handles_labels()[1]):
+        #    x_offset = (j - 0.5) * 2/5
+            #med_val = medians[ax_day, ax_cloaking, ax_trajlength]
+            #num = nobs[ax_day, ax_cloaking, ax_trajlength]
 
-            ax.text(tick + x_offset, med_val + 0.1, num,
-                    horizontalalignment='center', size='x-small', color='black', weight='semibold', 
-                    rotation=90)
+            #ax.text(tick + x_offset, med_val + 0.1, num,
+             #       horizontalalignment='center', size='x-small', color='black', weight='semibold', 
+               #     rotation=90)
             
 # save plot          
 plt.savefig(f'Output_Cloaking_top100_alltime/anonymised/cloaked/plots/informationloss/informationloss_tid/boxplots/A_1_8_03_top100_ftdf_150kmh_noisefiltered_cloaked_weekdayweekend_ILvstlength_boxplot_{today}.png', bbox_inches='tight', dpi=300)
@@ -407,11 +528,13 @@ plt.savefig(f'Output_Cloaking_top100_alltime/anonymised/cloaked/plots/informatio
 plt.show(g)
 
 
-#%%
-test = t_pts.groupby(['weekday','cloakingdesc_c','t_l_km_grouped_c'])['method'].count().reset_index()
 
+#%% number of observations per group
+
+t_pts_weekday_count = t_pts.groupby(['weekday','cloakingdesc_c','t_l_km_grouped_c'])['method'].count().reset_index()
+t_pts_weekday_count
 #%%
-test.to_csv(f'Output_Cloaking_top100_alltime/anonymised/cloaked/A_1_8_03_top100_ftdf_150kmh_noisefiltered_cloaked_weekends_weekday_count_{today}.csv', index=False)
+t_pts_weekday_count.to_csv(f'Output_Cloaking_top100_alltime/anonymised/cloaked/plots/informationloss/informationloss_tid/boxplots/A_1_8_03_top100_ftdf_150kmh_noisefiltered_cloaked_weekends_weekday_count_{today}.csv', index=False)
 
 
 
@@ -438,11 +561,11 @@ def JSD(P, Q):
 
 def get_stop_duration_jsd(raw_df, cloaked_df):
     # get stop duration per stop for raw trajectories
-    stops_raw = raw_df.dropna(subset='stop_segment_id_x') 
-    stops_raw_id = stops_raw.drop_duplicates(subset=['stop_segment_id_x']) 
+    stops_raw = raw_df.dropna(subset='stop_id') 
+    stops_raw_id = stops_raw.drop_duplicates(subset=['stop_id']) 
     # reduce df
-    stops_raw_id_r = stops_raw_id[['stop_segment_id_x', 'stop_duration_s']].copy()
-    stops_raw_id_r.rename(columns={'stop_duration_s': 'raw_stop_duration_s'}, inplace=True)
+    stops_raw_id_r = stops_raw_id[['stop_id', 'stop_duration_sec']].copy()
+    stops_raw_id_r.rename(columns={'stop_duration_sec': 'raw_stop_duration_sec'}, inplace=True)
 
     # get stop duration per stop after cloaking
     grouped_c = cloaked_df.groupby(['method']) 
@@ -450,23 +573,23 @@ def get_stop_duration_jsd(raw_df, cloaked_df):
     for key, group in grouped_c:
         print(key) # method
         #print(group) # df of each method
-        stops_cloaked = group.dropna(subset='stop_segment_id_x') 
+        stops_cloaked = group.dropna(subset='stop_id') 
         # one stay point per stop id and method
-        stops_cloaked_id = stops_cloaked.drop_duplicates(subset=['stop_segment_id_x']) 
+        stops_cloaked_id = stops_cloaked.drop_duplicates(subset=['stop_id']) 
         # reduce df
-        stops_cloaked_id_r = stops_cloaked_id[['method', 'stop_segment_id_x', 'stop_duration_s']].copy()
-        stops_cloaked_id_r.rename(columns={'stop_duration_s': 'cloaked_stop_duration_s'}, inplace=True)
+        stops_cloaked_id_r = stops_cloaked_id[['method', 'stop_id', 'stop_duration_sec']].copy()
+        stops_cloaked_id_r.rename(columns={'stop_duration_sec': 'cloaked_stop_duration_sec'}, inplace=True)
 
         # join cloaked data to raw data based on stop_id, keep all stops from raw data
-        # stop_segment_id_x ? see 4c_HomeWorkLocationProxy and 4d_RankingClusters
-        duration = stops_raw_id_r.merge(stops_cloaked_id_r, on='stop_segment_id_x', how='left')
+        # stop_id ? see 4c_HomeWorkLocationProxy and 4d_RankingClusters
+        duration = stops_raw_id_r.merge(stops_cloaked_id_r, on='stop_id', how='left')
         print(len(stops_raw_id_r) == len(duration), 'expected True')
 
         # replace cloaked stops (nan) with 0
-        duration['cloaked_stop_duration_s'] = duration['cloaked_stop_duration_s'].fillna(0)
+        duration['cloaked_stop_duration_sec'] = duration['cloaked_stop_duration_sec'].fillna(0)
 
         # get JSD
-        jsd_duration = JSD(duration.raw_stop_duration_s, duration.cloaked_stop_duration_s)
+        jsd_duration = JSD(duration.raw_stop_duration_sec, duration.cloaked_stop_duration_sec)
         # save JSD
         jsd_duration_df = pd.DataFrame([[key, jsd_duration]],columns=['cloaking_method','JSD_duration'])
         jsd_list.append(jsd_duration_df)

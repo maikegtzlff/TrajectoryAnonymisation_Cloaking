@@ -15,8 +15,7 @@ from skmob.measures.individual import radius_of_gyration
 os.chdir('/Users/maikegatzlaff/Library/CloudStorage/OneDrive-TheUniversityofAuckland/DataProcessing/MovementAnonymisation/Cloaking_top100_alltime/')
 
 #%%# load data
-t = pd.read_csv('Output_Cloaking_top100_alltime/stops/clustering/A_1_8_03_top100_ftdf_150kmh_noisefiltered_significantLocations_Apr-08-2024.csv')
-
+t = pd.read_csv('Output_Cloaking_top100_alltime/stops/clustering/A_1_8_03_top100_ftdf_150kmh_noisefiltered_significantLocations_Apr-10-2024.csv')
 #%%
 print(len(t))
 t.head()
@@ -88,9 +87,9 @@ def get_cloaking(top_rank, centroids_gdf, buffer_dist, t_gdf, cmethod):
     '''
 
     # subset centroid data by rank
-    top_c = centroids_gdf.loc[centroids_gdf['sig_rank'] <= top_rank]
+    top_c = centroids_gdf.loc[centroids_gdf['cluster_rank'] <= top_rank]
     print(top_c.crs)
-    print('ranks included: ', top_c.sig_rank.unique())
+    print('ranks included: ', top_c.cluster_rank.unique())
     top_c.set_index(['uid','cluster_id'], inplace=True) # to keep cluster id and uid while buffering
     #top_c.head()
 
@@ -182,15 +181,15 @@ def get_cloaking_r(c_gdf, t_gdf, rank_high=2, buffer_dist_high = 500, buffer_dis
     centroids = c_gdf.loc[c_gdf['centroids_d'] == False]
 
     # subset centroid data by rank
-    top_c = centroids.loc[centroids['sig_rank'] <= rank_high]
+    top_c = centroids.loc[centroids['cluster_rank'] <= rank_high]
     print(top_c.crs)
-    print('ranks included: ', top_c.sig_rank.unique())
+    print('ranks included: ', top_c.cluster_rank.unique())
     top_c.set_index(['uid','cluster_id'], inplace=True) # to keep cluster id and uid while buffering
     #top_c.head()
 
-    medium_c = centroids.loc[centroids['sig_rank'] > rank_high]
+    medium_c = centroids.loc[centroids['cluster_rank'] > rank_high]
     print(medium_c.crs)
-    print('ranks included: ', medium_c.sig_rank.unique())
+    print('ranks included: ', medium_c.cluster_rank.unique())
     medium_c.set_index(['uid','cluster_id'], inplace=True) # to keep cluster id and uid while buffering
     #top_c.head()
 
@@ -499,12 +498,35 @@ cloaked = pd.concat(cloaked_list)
 cloaking_uo60s_df = pd.concat(cloaking_uo60s)  
 cloaking_uo10s_df = pd.concat(cloaking_uo10s)  
 
-# save to csv
+#%% save to csv
 cloaked.to_csv(f'Output_Cloaking_top100_alltime/anonymised/cloaked/A_1_8_03_top100_ftdf_150kmh_noisefiltered_cloaked_{today}.csv', index=False)  
+#%%
 cloaking_uo60s_df.to_csv(f'Output_Cloaking_top100_alltime/anonymised/cloaked/A_1_8_03_top100_ftdf_150kmh_noisefiltered_cloaked_si_uo60s_{today}.csv', index=False)  
+#%%
 cloaking_uo10s_df.to_csv(f'Output_Cloaking_top100_alltime/anonymised/cloaked/A_1_8_03_top100_ftdf_150kmh_noisefiltered_cloaked_si_uo10s_{today}.csv', index=False)  
 
 #%%
 cloaked.groupby(['method'])['nzl'].count()
 
 #%%
+print(f'Output_Cloaking_top100_alltime/anonymised/cloaked/A_1_8_03_top100_ftdf_150kmh_noisefiltered_cloaked_{today}.csv')
+print(f'Output_Cloaking_top100_alltime/anonymised/cloaked/A_1_8_03_top100_ftdf_150kmh_noisefiltered_cloaked_si_uo60s_{today}.csv')
+print(f'Output_Cloaking_top100_alltime/anonymised/cloaked/A_1_8_03_top100_ftdf_150kmh_noisefiltered_cloaked_si_uo10s_{today}.csv')
+
+#%%
+cloaked.dtypes
+#%%
+cloaking_uo60s_df.dtypes
+#%%
+cloaking_uo10s_df.dtypes
+#%%
+
+
+
+#############
+#%% save to zip
+cloaked.to_csv(f'Output_Cloaking_top100_alltime/anonymised/cloaked/A_1_8_03_top100_ftdf_150kmh_noisefiltered_cloaked_{today}.zip', index=False)  
+#%%
+cloaking_uo60s_df.to_csv(f'Output_Cloaking_top100_alltime/anonymised/cloaked/A_1_8_03_top100_ftdf_150kmh_noisefiltered_cloaked_si_uo60s_{today}.zip', index=False)  
+#%%
+cloaking_uo10s_df.to_csv(f'Output_Cloaking_top100_alltime/anonymised/cloaked/A_1_8_03_top100_ftdf_150kmh_noisefiltered_cloaked_si_uo10s_{today}.zip', index=False)  
