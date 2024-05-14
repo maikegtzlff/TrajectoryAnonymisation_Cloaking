@@ -17,9 +17,12 @@ import preprocessing as pp
 #%%
 df_nf, df_rsts = pp.preprocess_traj('D:/RawData/MobilePhoneData/top100users_alltime/maike_test_all.csv', 
                                                  'UberMediaNear', 'hashed_id', 'unix_timestamp',
-                                                 'longitude', 'latitude', 150)
+                                                 'longitude', 'latitude', 
+                                                 maxspeedkmh=150, daysactive= 14) # dpointsactive=10
 
 #%%
 df_nf.head() # noisefiltered df
+#%%
+df_nf.uid.nunique()
 #%%
 df_rsts.head()
