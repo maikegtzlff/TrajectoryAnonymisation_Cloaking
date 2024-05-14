@@ -27,18 +27,15 @@ def get_point_id(df, uidcol, datetimecol, datimeid):
 
 
 #%% find most active user/ users with most trajectory points (to reduce data sample)
-def get_active_users(df, datetimecol, uidcol, countcol, wactivity=70):
-    # users must have at least 70 weekly trajectory points for clustering 
-    # get week number by year
-    df['Year_WeekNr'] = df[datetimecol].dt.isocalendar().year.astype('str') + '_' + df[datetimecol].dt.isocalendar().week.astype('str')
-    user_count = df.groupby([uidcol, 'Year_WeekNr'])[countcol].count().reset_index().sort_values(countcol, ascending=False)
-    user_count.rename(columns={countcol: 'weeklypts_u_raw'}, inplace=True, errors="raise")
-    # number of users not fulfilling criteria
-    print(f'number of users with less than at least {wactivity} trajectory points in a week in sample', user_count[user_count['weeklypts_u_raw'] <wactivity][uidcol].nunique())
-    # identify users with at least one week with less than 70 trajectory points
-    user_LowWeeklyAcitivty = user_count[user_count['weeklypts_u_raw'] <wactivity][uidcol].unique()
-    df_activeusers = df[~df[uidcol].isin(user_LowWeeklyAcitivty)]
-    #print(df[uidcol].nunique() - df_activeusers[uidcol].nunique() == user_count[user_count['weeklypts_u_raw'] < wactivity][uidcol].nunique())
-    print('Number of users deleted/ with less than 70 points in at leas one week', user_count[user_count['weeklypts_u_raw'] < wactivity][uidcol].nunique()) 
-    print('Number of users with more than 70 points in each week', df_activeusers[uidcol].nunique())
-    return(df_activeusers)
+def get_active_users(df, mindactive=14):
+    # users must have at least 7 or 14 days of data within the sample 
+    dailypts_u = df.groupby(['uid','date'])['point_id'].count().to_frame().reset_index() # number of points per day per user
+    days_u_active = dailypts_u['uid'].value_counts().to_frame().reset_index().sort_values(by=['count']) # number of days with at least one point by user
+    # select users with more days of activity than threshold
+    active_users = days_u_active.loc[days_u_active['count'] >= mindactive]
+    df_ndf_active = df_nf[df_nf['uid'].isin(active_users.uid.unique())]
+    print('number of users removed from sample', df.uid.nunique() - df_ndf_active.uid.nunique())
+    return(df_ndf_active)
+
+
+
