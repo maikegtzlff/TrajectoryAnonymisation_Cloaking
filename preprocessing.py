@@ -1,6 +1,3 @@
-#%% 
-os.chdir('D:/DataProcessing/CloakingTrajectories')
-
 #%%
 import pandas as pd
 import datetime
