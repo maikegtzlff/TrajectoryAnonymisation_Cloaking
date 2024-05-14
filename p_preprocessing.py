@@ -4,13 +4,16 @@ import datetime as dt
 
 #%% get basic stats on raw trajectory
 def get_traj_stats(dataset, df, uidcol,datetimecol='datetime_loc_tz'):
-    stats_dict = {'dataset':[dataset],
-                  'nr_raw_traj_pts': [len(df)],
-                  'nr_users': [df[uidcol].nunique()],
-                  'duration': [df[datetimecol].max() - df[datetimecol].min()],
-                  'min_data_collection': [df[datetimecol].min()],
-                  'max_data_collection': [df[datetimecol].max()]}
-    return(pd.DataFrame.from_dict(stats_dict))
+    if df is None:
+        print(f'df {df} has no data')
+    else:
+        stats_dict = {'dataset':[dataset],
+                      'nr_traj_pts': [len(df)],
+                      'nr_users': [df[uidcol].nunique()],
+                      'duration': [df[datetimecol].max() - df[datetimecol].min()],
+                      'min_data_collection': [df[datetimecol].min()],
+                      'max_data_collection': [df[datetimecol].max()]}
+        return(pd.DataFrame.from_dict(stats_dict))
 
 #%% add trajectory id and point id to df
 def get_point_id(df, uidcol, datetimecol, datimeid):
