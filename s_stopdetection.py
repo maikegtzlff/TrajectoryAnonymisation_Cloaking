@@ -56,6 +56,12 @@ def get_mpd_stop_points(df, stay_lenght_s, stay_diameter_m):
     stop_points.reset_index(inplace=True)
     stop_points['uid'] = stop_points['traj_id'].str.rsplit('_', n=1).str.get(1) # get uid after _
 
+    # add lat and lng for stop
+    stop_points['lng'] = stop_points.geometry.x
+    stop_points['lat'] = stop_points.geometry.y
+
+
+
     return(stop_points)
 
 
@@ -63,4 +69,7 @@ def get_mpd_stop_points(df, stay_lenght_s, stay_diameter_m):
 %%time
 stop_points_final = get_mpd_stop_points(df_nf, 180, 65)
 stop_points_final.head()
+
+
 #%% histogram of stop duration
+
