@@ -13,12 +13,12 @@ import s_clustering as clst
 
 #%%
 
-def get_sig_locations(df, stay_lenght_s, stay_diameter_m):
+def get_sig_locations(df, stay_lenght_s, stay_diameter_m, cluster_km, cluster_minpts):
 
     # get stop points
     stop_points = stpd.get_mpd_stop_points(df, stay_lenght_s, stay_diameter_m)
     # cluster stop points
-    stop_points_clustered =  clst.get_cluster_by_user(stop_points, 0.06, 4)
+    stop_points_clustered =  clst.get_ranked_clusters(stop_points, cluster_km, cluster_minpts)
 
 
     return()
