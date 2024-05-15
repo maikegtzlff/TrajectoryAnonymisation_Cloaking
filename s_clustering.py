@@ -126,12 +126,79 @@ def get_cluster_by_user(gdf, cluster_km, cluster_min_pts):
 
     return(stops_clustered_centroid)
 
+#%% load stops because VS crashed
+stop_points_df = pd.read_csv('output/UberNear/stoppoints/150524_maike_test_all_stoppoints.csv') 
 
+stop_points = gpd.GeoDataFrame(
+    stop_points_df, geometry=gpd.points_from_xy(stop_points_df.lng, stop_points_df.lat), crs='EPSG:4326'
+)
+print(stop_points.crs)
+print(stop_points.geometry)
+stop_points.head()
+%
 #%%
 %%time
 stops_clustered_centroid = get_cluster_by_user(stop_points, 0.06, 4)
 stops_clustered_centroid.head()
 
-#%% rank clusters
 
 
+#%% ################# rank clusters #################
+# we are looking at locations as stop, i.e., not the number of stay segments building a cluster, but the unique stop_ids in a cluster
+# as we are interested in the frequency of visits to a location and the time spent
+# one point represents a stop
+
+# ranking: total time spent at cluster*0.5 + frequency of stops to cluster*0.5
+
+#%%
+def ranking_clusters(gdf):
+    # A get ratio of time spent at cluster
+    # get time spent at each cluster
+    totaltime_cluster = gdf.groupby(['uid', 'cluster_id'])['duration_s'].sum().to_frame().reset_index() 
+    totaltime_cluster.rename(columns={'duration_s': 'sum_time_cluster_sec'}, inplace=True)   
+    # get total time spent at any cluster by user
+    totaltime_allclusters = gdf.groupby(['uid'])['duration_s'].sum().to_frame().reset_index() 
+    totaltime_allclusters.rename(columns={'duration_s': 'sum_time_allclusters_sec'}, inplace=True)   
+    # join total duration by user to duration at cluster
+    TimeSpentAtLoc = totaltime_cluster.merge(totaltime_allclusters, on= 'uid')
+    TimeSpentAtLoc['ratio_duration_cluster'] = TimeSpentAtLoc['sum_time_cluster_sec']/TimeSpentAtLoc['sum_time_allclusters_sec']
+    # column for weighted average TimeSpentAtLoc['ratio_duration_cluster']
+
+    # B get frequency of visits ratio
+    totalvisits_u = gdf.groupby(['uid'])['duration_s'].count().to_frame().reset_index() 
+    totalvisits_u.rename(columns={'duration_s': 'n_visits_total_u'}, inplace=True)
+    # to cluster
+    totalvisits_cluster = gdf.groupby(['uid', 'cluster_id'])['duration_s'].count().to_frame().reset_index() 
+    totalvisits_cluster.rename(columns={'duration_s': 'n_visits_total_cluster'}, inplace=True)
+    # get ratio of frequencies
+    FreqVisitToLoc = totalvisits_cluster.merge(totalvisits_u, on= 'uid')
+    FreqVisitToLoc['ratio_freq_cluster'] = FreqVisitToLoc['n_visits_total_cluster']/FreqVisitToLoc['n_visits_total_u']
+    # column for average FreqVisitToLoc['ratio_freq_cluster'] 
+
+    # C add visitation frequency to time spent at cluster
+    clusters_ratio = TimeSpentAtLoc.merge(FreqVisitToLoc, on=['uid', 'cluster_id'])
+
+    # D rank clusters
+    # calculate weighted average
+    clusters_ratio['w_average'] = (clusters_ratio['ratio_duration_cluster']*0.5 + clusters_ratio['ratio_freq_cluster']*0.5)
+    # rank by uid
+    clusters_ratio['rank'] = clusters_ratio.groupby(['uid'])['w_average'].rank('dense', ascending=False)
+    return(clusters_ratio)
+
+#%%
+def get_ranked_clusters(gdf, cluster_km, cluster_min_pts):
+    # get clustered stops
+    stops_clustered_centroid = get_cluster_by_user(gdf, cluster_km, cluster_min_pts)
+    ranked_clustered = ranking_clusters(stops_clustered_centroid)
+    return(ranked_clustered)
+
+#%%
+%%time
+stops_clustered_ranked = get_ranked_clusters(stop_points, 0.06, 4)
+stops_clustered_ranked.head()
+
+#%% add rank info to stop points
+
+
+#%%
+stops_clustered_ranked.to_csv('output/UberNear/stoppoints/150524_maike_test_all_stoppoints_clustered_r.csv', index=False)  
