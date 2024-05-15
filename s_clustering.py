@@ -122,9 +122,16 @@ def get_cluster_by_user(gdf, cluster_km, cluster_min_pts):
     stops_clustered['cluster_id'] = stops_clustered['uid'] + '_' + stops_clustered['cluster'].astype('str')
 
     # get centroids
-    get_cluster_centroid(stops_clustered)
+    stops_clustered_centroid = get_cluster_centroid(stops_clustered)
 
-    return(stops_clustered)
+    return(stops_clustered_centroid)
 
+
+#%%
+%%time
+stops_clustered_centroid = get_cluster_by_user(stop_points, 0.06, 4)
+stops_clustered_centroid.head()
+
+#%% rank clusters
 
 
