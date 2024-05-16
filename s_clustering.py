@@ -1,16 +1,3 @@
-#%%
-
-#%% load stops because VS crashed
-stop_points_df = pd.read_csv('output/UberNear/stoppoints/150524_maike_test_all_stoppoints.csv') 
-
-stop_points = gpd.GeoDataFrame(
-    stop_points_df, geometry=gpd.points_from_xy(stop_points_df.lng, stop_points_df.lat), crs='EPSG:4326'
-)
-print(stop_points.crs)
-print(stop_points.geometry)
-stop_points.head()
-
-
 #%% function for clustering
 # based on 
 # https://anitagraser.com/2020/01/12/movement-data-in-gis-27-extracting-trip-origin-clusters-from-movingpandas-trajectories/
@@ -196,11 +183,3 @@ def get_ranked_clusters(gdf, cluster_km, cluster_min_pts):
     ranked_clustered_centroid = ranked_clustered.merge(cluster_id_centroid, on='cluster_id')
 
     return(ranked_clustered_centroid)
-
-#%%
-%%time
-clustered_stoppoints_ranked = get_ranked_clusters(stop_points, 0.06, 4)
-clustered_stoppoints_ranked.head()
-
-#%%
-clustered_stoppoints_ranked.to_csv('output/UberNear/stoppoints/150524_maike_test_all_stoppoints_clustered_r.csv', index=False)  
