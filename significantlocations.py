@@ -12,7 +12,7 @@ import s_stopdetection as stpd
 import s_clustering as clst
 
 #%%
-def get_ranked_clusters(df, stay_lenght_s, stay_diameter_m, cluster_km, cluster_minpts):
+def get_stops_rank_clusters(df, stay_lenght_s, stay_diameter_m, cluster_km, cluster_minpts):
     '''' input: noise filtered trajectories'''
 
     # get stop points
