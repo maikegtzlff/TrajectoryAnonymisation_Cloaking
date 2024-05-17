@@ -29,6 +29,7 @@ def get_mpd_stop_points(df, stay_lenght_s, stay_diameter_m):
     stop_points['lat'] = stop_points.geometry.y
 
     return(stop_points)
+#%%
 
 
 #%% histogram of stop duration
