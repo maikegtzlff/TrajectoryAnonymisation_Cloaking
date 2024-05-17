@@ -175,11 +175,12 @@ def ranking_clusters(gdf):
 def get_ranked_clusters(gdf, cluster_km, cluster_min_pts):
     # get clustered stops
     stops_clustered_centroid = get_cluster_by_user(gdf, cluster_km, cluster_min_pts)
-    # rank clsuters
+    # rank clusters
     ranked_clustered = ranking_clusters(stops_clustered_centroid)
     # add ranking to clustered stops
-    cluster_id_centroid = stops_clustered_centroid.drop_duplicates(subset=['cluster_id'])
-    cluster_id_centroid = cluster_id_centroid[['cluster_id','centroid', 'centroid_lng', 'centroid_lat']]
-    ranked_clustered_centroid = ranked_clustered.merge(cluster_id_centroid, on='cluster_id')
-
+    cluster_id_centroid_1 = stops_clustered_centroid.drop_duplicates(subset=['cluster_id'])
+    cluster_id_centroid_2 = cluster_id_centroid_1[['cluster_id','centroid', 'centroid_lng', 'centroid_lat', 'geometry']].copy()
+   
+    ranked_clustered_centroid = cluster_id_centroid_2.merge(ranked_clustered, on='cluster_id')
+ 
     return(ranked_clustered_centroid)
