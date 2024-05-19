@@ -1,0 +1,36 @@
+#%% load libraries 
+import movingpandas as mpd
+mpd.show_versions()
+import pandas as pd
+import geopandas as gpd
+#import folium
+import numpy as np
+from datetime import date, datetime, timedelta
+
+
+#%% stop detection in moving pandas
+def get_mpd_stop_points(df, stay_lenght_s, stay_diameter_m):
+    # one point representing a stop
+
+    # read data into mpd format
+    traj_collection = mpd.TrajectoryCollection(df,'tid', t='datetime', x='lng', y='lat')
+    # crs='epsg:4326' default
+
+    # stop detection
+    detector = mpd.TrajectoryStopDetector(traj_collection) #, n_threads=4)
+    stop_points = detector.get_stop_points(min_duration=timedelta(seconds=stay_lenght_s), max_diameter=stay_diameter_m)
+
+    # add uid
+    stop_points.reset_index(inplace=True)
+    stop_points['uid'] = stop_points['traj_id'].str.rsplit('_', n=1).str.get(1) # get uid after _
+
+    # add lat and lng for stop
+    stop_points['lng'] = stop_points.geometry.x
+    stop_points['lat'] = stop_points.geometry.y
+
+    return(stop_points)
+#%%
+
+
+#%% histogram of stop duration
+

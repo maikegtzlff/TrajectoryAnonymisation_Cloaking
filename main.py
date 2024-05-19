@@ -4,33 +4,37 @@ import pandas as pd
 import geopandas as gpd
 import datetime
 
+import skmob # for noise filtering
+
 import warnings
 warnings.filterwarnings('ignore')
 
 # set wd
 os.chdir('D:/DataProcessing/CloakingTrajectories')
 
-#%% load ubernearmedia data
-import load_data as ld 
-df = ld.load_UberNear('D:/RawData/MobilePhoneData/top100users_alltime/maike_test_all.csv')
-df.head()
+#%% ##### loading and preprocessing data #####
+import preprocessing as pp
+#%%
+%%time
+df_nf, df_rsts = pp.preprocess_traj('D:/RawData/MobilePhoneData/top100users_alltime/maike_test_all.csv', 
+                                                 'UberMediaNear', 'hashed_id', 'unix_timestamp',
+                                                 'longitude', 'latitude', 
+                                                 maxspeedkmh=150, daysactive= 14) # dpointsactive=10 - optional argument to define how many points daily are needed  to be considered an 'active day' of the user
+#%% transform skmob trajdataframe to geopandas
+%%time
+df_nf_gpd = gpd.GeoDataFrame(df_nf, geometry=gpd.points_from_xy(df_nf.lng, df_nf.lat), crs='EPSG:4326')
+#%%
+df_rsts.head()
 
-#%% datetime columns - datetime from unix timestamp
-import loc_datetime as locdt
-locdt.get_local_datetime(df)
 
-#%% preprocessing and stats on raw trajectories
-import t_preprocessing as tpre
+#%% get stop points, cluster stop points, and ranking clusters for cloaking
+%%time
+import movingpandas as mpd
+import significantlocations as sigloc
 
-rsts = tpre.get_traj_stats(dataset='UberMediaNear', uidcol='hashed_id', df=df)
-print(rsts)
+clusters_bsed_stoppoints = sigloc.get_stops_rank_clusters(df=df_nf_gpd, stay_lenght_s=180, stay_diameter_m=65, cluster_km=0.06, cluster_minpts=4)
+print(type(clusters_bsed_stoppoints)) # should be geopandas
+clusters_bsed_stoppoints.head()
 
-# add trajectory id and point id to df
-tpre.get_point_id(df, 'hashed_id', 'datetime_loc_tz' ,'unix_timestamp')
-df.head()
 
-# find users with at least 70 trajectory points in each week
-# activeu = tpre.get_active_users(df, 'datetime_loc_tz', 'hashed_id', 'nzl')
 
-#%% exporting preprocessed data
-df_activeusers.to_csv('output/UberNear/_Cloaking_top100_alltime/A_1_8_03_top100_alltime.csv', index=False)  
