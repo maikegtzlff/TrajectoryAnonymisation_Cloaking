@@ -37,7 +37,11 @@ def get_cluster(gdf, radius, min_points): # radius in km
         cluster_gdf = gdf
         cluster_gdf['cluster'] = cluster_labels
 
-        return(cluster_gdf)
+        # removing noisy clusters
+        cluster_gdf_nn = cluster_gdf[cluster_gdf.cluster != -1]
+
+
+        return(cluster_gdf_nn)
     
     else:
         print('input gdf must be in epsg crs 4326, must have lat and lng columns')
