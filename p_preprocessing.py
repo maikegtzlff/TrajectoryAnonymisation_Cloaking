@@ -26,27 +26,29 @@ def get_point_id(df, uidcol, datetimecol, datimeid):
     df.head()
 
 
-#%% find most active user/ users with most trajectory points (to reduce data sample)
-def get_active_users(df, mindactive=14, minpointsd=None):
-    # users must have at least 7 or 14 days of data within the sample 
-    dailypts_u = df.groupby(['uid','date'])['point_id'].count().to_frame().reset_index() # number of points per day per user
-    
-    # optional: minimum number of points recorded in a day
-    if minpointsd != None:
-        df_u = dailypts_u.loc[dailypts_u['point_id'] >= minpointsd]
-        print('number of days removed from sample', df.date.nunique() - df_u.date.nunique())
-    else:
-        df_u = dailypts_u.copy()
-
-    days_u_active = df_u['uid'].value_counts().to_frame().reset_index().sort_values(by=['count']) # number of days with at least one point by user
+#%% find active users
+# must have a minimum number of points within a certain daily time range
+# i.e., 12 points between 8 am and 8pm daily, for at least 14 days (~ 1 point per hour)
+def get_active_users(df, mindactive=14, minhour=8, maxhour=20, minpointsd=12):
+    # active users = min 12 points between 8 am and 8pm
+    df['hour'] = df['datetime'].dt.hour
+    # number of trajectory points by hour of day
+    h_dailypts_u = df.groupby(['uid','date', 'hour'])['point_id'].count().to_frame().reset_index() 
+    # get trajectory points between 8 am and 8pm
+    h8t8_dailypts_u =h_dailypts_u[(h_dailypts_u['hour'] >= minhour) & (h_dailypts_u['hour'] <= maxhour)]
+    # hour count by date must be at least 12
+    h12_dailypts_u = h8t8_dailypts_u.groupby(['uid','date'])['point_id'].count().to_frame().reset_index()
+    # only keep thouse with min number of counts (12) -  min 12 points anytime between 8 am and 8pm
+    h12_a_dailypts_u = h12_dailypts_u[(h12_dailypts_u['point_id'] >= minpointsd)]
     # select users with more days of activity than threshold
-    active_users = days_u_active.loc[days_u_active['count'] >= mindactive]
-    df_ndf_active = df[df['uid'].isin(active_users.uid.unique())]
-    print('number of users removed from sample', df.uid.nunique() - df_ndf_active.uid.nunique())
+    active_users_d = h12_a_dailypts_u.groupby(['uid'])['date'].count().to_frame().reset_index()
+    active_users = active_users_d.loc[active_users_d['date'] >= mindactive] # date = number of days with at least 12 trajectory points between 8am and 8pm
     
+    # get full trajectory info for these users
+    df_ndf_active = df[df['uid'].isin(active_users.uid.unique())]
+    print('number of users removed from noise filtered sample', df.uid.nunique() - df_ndf_active.uid.nunique())
+
     if df_ndf_active.empty:
         print('df is empty')
     else:
         return(df_ndf_active)
-
-
