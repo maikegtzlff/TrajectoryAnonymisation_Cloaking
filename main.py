@@ -13,15 +13,13 @@ warnings.filterwarnings('ignore')
 os.chdir('D:/DataProcessing/CloakingTrajectories')
 
 #%% ##### loading and preprocessing data #####
+
 import preprocessing as pp
 #%%
 %%time
 df_nf, df_rsts = pp.preprocess_traj('D:/RawData/MobilePhoneData/top100users_alltime/maike_test_all.csv', 
                                                  'UberMediaNear', 'hashed_id', 'unix_timestamp','longitude', 'latitude') # rest default 
 
-#%% transform skmob trajdataframe to geopandas
-%%time
-df_nf_gpd = gpd.GeoDataFrame(df_nf, geometry=gpd.points_from_xy(df_nf.lng, df_nf.lat), crs='EPSG:4326')
 #%%
 df_rsts.head()
 
@@ -35,7 +33,14 @@ clusters_bsed_stoppoints = sigloc.get_stops_rank_clusters(df=df_nf_gpd, stay_len
 print(type(clusters_bsed_stoppoints)) # should be geopandas
 clusters_bsed_stoppoints.head()
 
+#%% double check that noisy clusters have been removed
+clusters_bsed_stoppoints_test = clusters_bsed_stoppoints.copy()
+clusters_bsed_stoppoints_test['cluster'] = clusters_bsed_stoppoints_test['cluster_id'].str.rsplit('_', n=1).str.get(1)
+clusters_bsed_stoppoints_test.head()
+#%%
+clusters_bsed_stoppoints_test['cluster'].min()
 
 
 
-# %%
+
+#%% cloaking - based on randomised centroid

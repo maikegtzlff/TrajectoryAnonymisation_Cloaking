@@ -1,5 +1,6 @@
 #%%
 import pandas as pd
+import geopandas as gpd
 import datetime
 
 import p_load_data as ld 
@@ -35,6 +36,9 @@ def preprocess_traj(datapath, dataset, uid, unixtimestamp, lng, lat, maxspeedkmh
     print(rsts_nf_active)
     rsts_c = pd.concat([rsts, rsts_nf_active])
 
+    # transform skmob trajdataframe to geopandas
+    df_nf_active_gpd = gpd.GeoDataFrame(df_nf_active, geometry=gpd.points_from_xy(df_nf_active.lng, df_nf_active.lat), crs='EPSG:4326')
 
-    return(df_nf_active, rsts_c)
+
+    return(df_nf_active_gpd, rsts_c)
 
