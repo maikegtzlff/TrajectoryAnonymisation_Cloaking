@@ -12,7 +12,7 @@ import p_noisefiltering as pnf
 # 'D:/RawData/MobilePhoneData/top100users_alltime/maike_test_all.csv'
 # 'UberMediaNear'
 # hashed_id'
-def preprocess_traj(datapath, dataset, uid, unixtimestamp, lng, lat, maxspeedkmh, daysactive, dpointsactive=None):
+def preprocess_traj(datapath, dataset, uid, unixtimestamp, lng, lat, maxspeedkmh=150, daysactive=14, minhour=8, maxhour=20, dpointsactive=14):
     # load data
     df = ld.load_UberNear(datapath)
     # datetime columns - datetime from unix timestamp
@@ -28,7 +28,7 @@ def preprocess_traj(datapath, dataset, uid, unixtimestamp, lng, lat, maxspeedkmh
     df_nf = pnf.nf_skmob(df, lng, lat, 'datetime_loc_tz', uid,'trajectory_id', maxspeedkmh )
   
     # find active users - users with at least one point on at least x numbers of days
-    df_nf_active = tpre.get_active_users(df_nf, mindactive= daysactive, minpointsd= dpointsactive)
+    df_nf_active = tpre.get_active_users(df_nf, mindactive= daysactive, minhour=minhour, maxhour=maxhour, minpointsd= dpointsactive)
 
     # stats after noisefiltering
     rsts_nf_active = tpre.get_traj_stats(dataset=f'nf_{dataset}', uidcol='uid', df=df_nf_active, datetimecol = 'datetime') # default skmob column names

@@ -17,9 +17,8 @@ import preprocessing as pp
 #%%
 %%time
 df_nf, df_rsts = pp.preprocess_traj('D:/RawData/MobilePhoneData/top100users_alltime/maike_test_all.csv', 
-                                                 'UberMediaNear', 'hashed_id', 'unix_timestamp',
-                                                 'longitude', 'latitude', 
-                                                 maxspeedkmh=150, daysactive= 14) # dpointsactive=10 - optional argument to define how many points daily are needed  to be considered an 'active day' of the user
+                                                 'UberMediaNear', 'hashed_id', 'unix_timestamp','longitude', 'latitude') # rest default 
+
 #%% transform skmob trajdataframe to geopandas
 %%time
 df_nf_gpd = gpd.GeoDataFrame(df_nf, geometry=gpd.points_from_xy(df_nf.lng, df_nf.lat), crs='EPSG:4326')
@@ -38,3 +37,5 @@ clusters_bsed_stoppoints.head()
 
 
 
+
+# %%
