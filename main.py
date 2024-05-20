@@ -31,18 +31,13 @@ df_rsts.head()
 import movingpandas as mpd
 import significantlocations as sigloc
 
-clusters_bsed_stoppoints = sigloc.get_stops_rank_clusters(df=df_nf, stay_lenght_s=180, stay_diameter_m=65, cluster_km=0.06, cluster_minpts=4)
+clusters_bsed_stoppoints = sigloc.get_stops_rank_clusters(df=df_nf_a, stay_lenght_s=180, stay_diameter_m=65, cluster_km=0.06, cluster_minpts=4)
 print(type(clusters_bsed_stoppoints)) # should be geopandas
 clusters_bsed_stoppoints.head()
 
-#%% double check that noisy clusters have been removed
-clusters_bsed_stoppoints_test = clusters_bsed_stoppoints.copy()
-clusters_bsed_stoppoints_test['cluster'] = clusters_bsed_stoppoints_test['cluster_id'].str.rsplit('_', n=1).str.get(1)
-clusters_bsed_stoppoints_test.head()
-#%%
-clusters_bsed_stoppoints_test['cluster'].min()
+
+#%% saving as csv
+clusters_bsed_stoppoints.to_csv('output/UberNear/stoppoints/200524_maike_test_all_stoppoints_clustered_r.csv', index=False)
 
 
-
-
-#%% cloaking - based on randomised centroid
+#%% cloaking - based on randomly displaced centroid
