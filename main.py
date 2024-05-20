@@ -15,11 +15,13 @@ os.chdir('D:/DataProcessing/CloakingTrajectories')
 #%% ##### loading and preprocessing data #####
 
 import preprocessing as pp
-#%%
+#%% noise filtering data and making sure users are active on at least 14 days
 %%time
-df_nf, df_rsts = pp.preprocess_traj('D:/RawData/MobilePhoneData/top100users_alltime/maike_test_all.csv', 
-                                                 'UberMediaNear', 'hashed_id', 'unix_timestamp','longitude', 'latitude') # rest default 
+df_nf_a, df_rsts = pp.preprocess_traj('D:/RawData/MobilePhoneData/top100users_alltime/maike_test_all.csv', 'UberMediaNear100', 
+                 'hashed_id', 'unix_timestamp', 'longitude', 'latitude', 
+                 maxspeedkmh=150, ndaysactive=14, aminhour=8, amaxhour=20, npointsactive=12)
 
+df_nf_a
 #%%
 df_rsts.head()
 
@@ -29,7 +31,7 @@ df_rsts.head()
 import movingpandas as mpd
 import significantlocations as sigloc
 
-clusters_bsed_stoppoints = sigloc.get_stops_rank_clusters(df=df_nf_gpd, stay_lenght_s=180, stay_diameter_m=65, cluster_km=0.06, cluster_minpts=4)
+clusters_bsed_stoppoints = sigloc.get_stops_rank_clusters(df=df_nf, stay_lenght_s=180, stay_diameter_m=65, cluster_km=0.06, cluster_minpts=4)
 print(type(clusters_bsed_stoppoints)) # should be geopandas
 clusters_bsed_stoppoints.head()
 
