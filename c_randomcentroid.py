@@ -78,7 +78,7 @@ for coordinates in trip_geom_list:
 
 map
 #%%
-buffer = 500
+buffer = 200
 # Make a copy of our original data and reproject to Spherical Mercator (units: meters)
 sig2_m = sig2.copy()
 sig2_m.geometry = sig2_m.geometry.to_crs(epsg=3857)
@@ -87,37 +87,111 @@ sig2_m.geometry = sig2_m.geometry.to_crs(epsg=3857)
 for i, row in sig2_m.iterrows():
 
     # Generate a random point
-    randgeom = randPoint_min(gpd.GeoSeries(row.geometry), buffer, 10)
+    randgeom_p = randPoint_min(gpd.GeoSeries(row.geometry), buffer, 60)
     #print('random point',randgeom)
     
     # Generate a GeoDataFrame with that random point geometry
-    randgpd = gpd.GeoDataFrame(geometry=[randgeom], crs="EPSG:3857")
+    randgpd_p = gpd.GeoDataFrame(geometry=[randgeom_p], crs="EPSG:3857")
     #print('gdf of random point', randgpd)
     
     #reproject back to WGS84 (units: degrees)
-    randgpd4326 = randgpd.to_crs(epsg=4326)
+    randgpd_p_4326 = randgpd_p.to_crs(epsg=4326)
 
     # Get the geometry as JSON
-    geo_j = randgpd4326.geometry.to_json()
+    p_geo_j = randgpd_p_4326.geometry.to_json()
     # Massage our json object into a GeoJSON object that folium needs
-    folium_j = folium.GeoJson(data=geo_j)
+    p_folium_j = folium.GeoJson(data=p_geo_j)
     # Add the object to the map
-    folium_j.add_to(map)
+    p_folium_j.add_to(map)
 
     # Buffer the random point by the buffer radius and assign to geometry property.
-    randgpd.geometry = randgpd.geometry.buffer(buffer)
+    randgpd_p.geometry = randgpd_p.geometry.buffer(buffer)
     
     # Reproject back to WGS84 (units: degrees)
-    randgpd = randgpd.to_crs(epsg=4326)
+    randgpd_p = randgpd_p.to_crs(epsg=4326)
     
     # to JSON
-    geo_j = randgpd.geometry.to_json()
+    b_geo_j = randgpd_p.geometry.to_json()
     
     # to Folium GeoJSON
-    foliumgeom = folium.GeoJson(data=geo_j, style_function=lambda x: {"fillColor": "red"})
+    b_foliumgeom = folium.GeoJson(data=b_geo_j, style_function=lambda x: {"fillColor": "red"})
     
     # Add to map
-    foliumgeom.add_to(map)
+    b_foliumgeom.add_to(map)
 
 # View Map
 map
+
+#%% get buffer geometry
+sig2_fb = sig2.copy()
+print(sig2_fb.crs)
+print(sig2_fb.crs.axis_info[0].unit_name)
+sig2_fb.head()
+
+#%% to get meters: to_crs(epsg=3857)
+sig2_fb_3857 = sig2_fb.to_crs(epsg=3857)
+print(sig2_fb_3857.crs)
+print(sig2_fb_3857.crs.axis_info[0].unit_name)
+sig2_fb_3857.head()
+#%%  Determine radius as the buffer multiplied by a random decimal value between 0 and 1
+radius_b = (500-60)*random.random() + 60
+print('random radius:', radius_b)
+# Generate a random angle (in radians)
+theta_b = math.degrees(random.random() * 2 * math.pi)
+print('random angle:', theta_b)
+
+
+#%% The random longitude and latitude can then be calculated
+sig2_fb_3857['long_rand'] = sig2_fb_3857.centroid.x + radius_b * math.cos(theta_b)
+sig2_fb_3857['lat_rand'] = sig2_fb_3857.centroid.y + radius_b * math.sin(theta_b)
+print(sig2_fb_3857.crs)
+print(sig2_fb_3857.crs.axis_info[0].unit_name)
+sig2_fb_3857.head()
+
+
+#%% replace geometry column of gdf
+%%time
+sig2_fb_3857['centroid_rand'] = sig2_fb_3857.apply(lambda row: Point(row['long_rand'], row['lat_rand']), axis=1)
+
+sig2_fb_3857_randc = sig2_fb_3857.set_geometry('centroid_rand')
+sig2_fb_3857_randc.set_crs('epsg:3857', inplace=True)
+print(sig2_fb_3857_randc.crs) 
+print(sig2_fb_3857_randc.crs.axis_info[0].unit_name)
+sig2_fb_3857_randc.head() 
+
+#%%
+sig2_fb_3857_randc.explore() # random points in Auckland
+
+#%% buffer based on random point
+sig2_fb_3857_randc['buffered'] = sig2_fb_3857_randc.buffer(500)
+sig2_fb_3857_randc_buffered = sig2_fb_3857_randc.set_geometry('buffered')
+print(sig2_fb_3857_randc_buffered.crs) 
+print(sig2_fb_3857_randc_buffered.crs.axis_info[0].unit_name)
+sig2_fb_3857_randc_buffered.head()
+#%%
+sig2_fb_3857_randc_buffered.explore() # in Auckland, buffer distance makes sense
+#%% reproject
+sig2_fb_4326_randc_buffered = sig2_fb_3857_randc_buffered.to_crs(epsg=4326)
+print(sig2_fb_4326_randc_buffered.crs) 
+print(sig2_fb_4326_randc_buffered.crs.axis_info[0].unit_name)
+#%%
+sig2_fb_4326_randc_buffered.explore()
+
+
+#%%
+#%% GrantMcKenzie Geomasking: accessed 21 05 2024 / uploaded Sep 2 2023 https://github.com/ptal-io/locationprivacy/blob/main/notebooks/Geomasking.ipynb
+# This function expects a Shapely Point geometry and Buffer radius as input.
+def randPoint_min(pt, buff, minbuff):
+    
+    # Determine radius as the buffer multiplied by a random decimal value between 0 and 1
+    r = (buff-minbuff) * random.random() + minbuff
+    
+    # Generate a random angle (in radians)
+    theta = math.degrees(random.random() * 2 * math.pi)
+    
+    # The random longitude and latitude can then be calculated
+    long_rand = pt.centroid.x + r * math.cos(theta)
+    lat_rand = pt.centroid.y + r * math.sin(theta)
+    
+    # Return the random Point geometry
+    return Point(long_rand, lat_rand)
