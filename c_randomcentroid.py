@@ -177,6 +177,54 @@ print(sig2_fb_4326_randc_buffered.crs.axis_info[0].unit_name)
 #%%
 sig2_fb_4326_randc_buffered.explore()
 
+#%% map original cluster centroid, displaced centroid and buffer on one map
+# set up the basemap with a Latitude, Longitude, Zoom, and Tile type.
+map = folium.Map(location=[-36.85, 174.76],
+           zoom_start=13,
+           tiles='CartoDB positron')
+map
+#%%
+sig2_trip_geom_list = [[point.xy[1][0], point.xy[0][0]] for point in sig2.geometry]
+
+# Iterate through list and add a marker for each trip origin
+i = 0
+
+for coordinates in sig2_trip_geom_list:
+    # Place the markers with popup labels
+    map.add_child(
+        folium.Marker(
+            location=coordinates,
+            popup="<b>ID</b>: "
+            + str(sig2.cluster_id[i]),
+            icon=folium.Icon(color="green")   # Make the Icon green
+        )
+    )
+    i = i + 1
+
+map
+#%%
+sig2_fb_4326_randc = sig2_fb_3857_randc.to_crs(epsg=4326)
+sig2_fb_4326_randc_fjson = sig2_fb_4326_randc.drop(columns=['geometry', 'buffered'])
+sig2_fb_4326_randc_gjson = folium.features.GeoJson(sig2_fb_4326_randc_fjson, 
+                            name="displaced centroid")
+# Check the GeoJSON features
+
+#sig2_fb_4326_randc_gjson.data.get('features')
+sig2_fb_4326_randc_gjson.add_to(map)
+map
+#%% add buffer
+sig2_fb_4326_randc_buffered_fjson = sig2_fb_4326_randc_buffered.drop(columns=['geometry', 'centroid_rand'])
+sig2_fb_4326_randc_buffered_fjson_gjson = folium.features.GeoJson(sig2_fb_4326_randc_buffered_fjson, 
+                            name="buffer of displaced centroid", style_function=lambda x: {"fillColor": "red"})
+
+
+# Add to map
+sig2_fb_4326_randc_buffered_fjson_gjson.add_to(map)
+
+map
+
+
+
 
 #%%
 #%% GrantMcKenzie Geomasking: accessed 21 05 2024 / uploaded Sep 2 2023 https://github.com/ptal-io/locationprivacy/blob/main/notebooks/Geomasking.ipynb
