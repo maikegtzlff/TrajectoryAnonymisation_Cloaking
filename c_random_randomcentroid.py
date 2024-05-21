@@ -93,3 +93,44 @@ for i, row in sig2_m.iterrows():
 map
 # original point geometries as blue markers, random circle region in red
 # random circle region will always contain the original markers = important for maintaining a useful dataset
+
+
+#%%
+sig2_m.head()
+
+#%% Grant's final randpoint function
+def randPoint(pt, buff, minbuff):
+    
+    # Determine radius as the buffer multiplied by a random decimal value between 0 and 1
+    r = (buff-minbuff) * random.random() + minbuff    
+
+    # Generate a random angle (in radians)
+    theta = math.degrees(random.random() * 2 * math.pi)
+    
+    # The random longitude and latitude can then be calculated
+    long_rand = pt.x + r * math.cos(theta)
+    lat_rand = pt.y + r * math.sin(theta)
+    
+    # Return the random Point geometry
+    return Point(long_rand, lat_rand)
+
+
+
+
+
+#%% final steps
+# displace centroid
+sig2_m['randPoint_3857'] = sig2_m.apply(lambda row: randPoint(row.geometry, 500, 60), axis=1)
+sig2_m.head()
+#%% set the geometry to the random point
+sig2_m.set_geometry('randPoint_3857',inplace=True, crs='EPSG:3857')
+print(sig2_m.geometry)
+sig2_m.head()
+
+#%% buffer displaced centroid and assign geometry 
+sig2_m.geometry = sig2_m.geometry.buffer(500) # replaces randomPoint_3857 column
+print(sig2_m.geometry)
+sig2_m.head()
+#%% Reproject back to WGS84 (units: degrees)
+sig2_m.to_crs(epsg=4326, inplace=True)
+sig2_m.explore()
