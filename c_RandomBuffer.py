@@ -1,4 +1,4 @@
-#%%
+
 import geopandas as gpd
 from shapely import Point
 import pandas as pd
@@ -6,7 +6,7 @@ import math
 import random
 
 
-#%% # Grant's final randpoint function
+# # Grant's final randpoint function
 # https://github.com/ptal-io/locationprivacy/blob/main/notebooks/Geomasking.ipynb
 # This function expects a Shapely Point geometry and Buffer radius as input.
 def randPoint(pt, buff, minbuff):
@@ -26,7 +26,7 @@ def randPoint(pt, buff, minbuff):
 
 
 
-#%% function for buffer based on displaced centroid
+# function for buffer based on displaced centroid
 def get_cloakingbuffer(gdf, cloakingdist, mindisplcmnt):
     # check crs, must be in m for random point generation and buffering
     print('input crs', gdf.crs)

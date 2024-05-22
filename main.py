@@ -33,11 +33,18 @@ import significantlocations as sigloc
 
 clusters_bsed_stoppoints = sigloc.get_stops_rank_clusters(df=df_nf_a, stay_lenght_s=180, stay_diameter_m=65, cluster_km=0.06, cluster_minpts=4)
 print(type(clusters_bsed_stoppoints)) # should be geopandas
-clusters_bsed_stoppoints.head()
+#clusters_bsed_stoppoints.head()
 
 
 #%% saving as csv
-clusters_bsed_stoppoints.to_csv('output/UberNear/stoppoints/200524_maike_test_all_stoppoints_clustered_r.csv', index=False)
-
+#clusters_bsed_stoppoints.to_csv('output/UberNear/stoppoints/200524_maike_test_all_stoppoints_clustered_r.csv', index=False)
+#clusters_bsed_stoppoints.explore()
 
 #%% cloaking - based on randomly displaced centroid
+%%time
+import cloakingtraj as clkng
+t_sig2_clkd_500m_60m = clkng.get_cloakedtraj(2, clusters_bsed_stoppoints, df_nf_a, 500, 60)
+print(len(t_sig2_clkd_500m_60m))
+t_sig2_clkd_500m_60m.head()
+
+# %%
