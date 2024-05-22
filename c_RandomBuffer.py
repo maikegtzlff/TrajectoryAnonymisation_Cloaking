@@ -35,7 +35,7 @@ def get_cloakingbuffer(gdf, cloakingdist, mindisplcmnt):
         print('set crs to 3857 to process distances in meters')
 
     # A displace centroid of clustered stop points
-    gdf['randPoint_3857'] = sig2_m.apply(lambda row: randPoint(row.geometry, cloakingdist, mindisplcmnt), axis=1)
+    gdf['randPoint_3857'] = gdf.apply(lambda row: randPoint(row.geometry, cloakingdist, mindisplcmnt), axis=1)
     gdf.set_geometry('randPoint_3857', inplace=True, crs='EPSG:3857')
 
     # B buffer displaced centroid and assign geometry to gdf
