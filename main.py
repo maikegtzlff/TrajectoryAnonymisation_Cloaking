@@ -43,10 +43,28 @@ print(type(clusters_bsed_stoppoints)) # should be geopandas
 #%% cloaking - based on randomly displaced centroid
 %%time
 from importlib import reload
-importlib.reload(clkng)
+reload(clkng)
 #import cloakingtraj as clkng
 t_sig2_clkd_500m_60m = clkng.get_cloakedtraj(2, clusters_bsed_stoppoints, df_nf_a, 500, 60)
 print(len(t_sig2_clkd_500m_60m))
 t_sig2_clkd_500m_60m.head()
 
-# %%
+#%% cloaking at different parameters
+%%time
+sigl = [2, 4, 5, 10]
+cdist = [100, 200, 500]
+cloaked_list = []
+
+for i_sigl in sigl:
+    for c_dist in cdist:
+        print('significance level:', i_sigl)
+        print('cloaking distance: ', c_dist)
+
+        cloaked = clkng.get_cloakedtraj(i_sigl, clusters_bsed_stoppoints, df_nf_a, c_dist, 60)
+        # need something on cloaking method and data sample
+        cloaked['dataset'] = 'UberMediaNear_top100'
+        cloaked['cloaking_parameters'] = f'cloaking_top{i_sigl}b{c_dist}m_min60md'
+        cloaked_list.append(cloaked)
+#%%
+for i in range(len(cloaked_list)):
+    print(cloaked_list[i].cloaking_parameters.unique())
