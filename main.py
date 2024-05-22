@@ -42,7 +42,9 @@ print(type(clusters_bsed_stoppoints)) # should be geopandas
 
 #%% cloaking - based on randomly displaced centroid
 %%time
-import cloakingtraj as clkng
+from importlib import reload
+importlib.reload(clkng)
+#import cloakingtraj as clkng
 t_sig2_clkd_500m_60m = clkng.get_cloakedtraj(2, clusters_bsed_stoppoints, df_nf_a, 500, 60)
 print(len(t_sig2_clkd_500m_60m))
 t_sig2_clkd_500m_60m.head()
