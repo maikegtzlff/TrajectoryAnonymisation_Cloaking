@@ -50,13 +50,13 @@ df_nf_a = gpd.GeoDataFrame(df_nf_a_df, geometry=gpd.points_from_xy(df_nf_a_df.ln
 clusters_bsed_stoppoints_df = pd.read_csv('output/UberNear/stoppoints/200524_maike_test_all_stoppoints_clustered_r.csv')
 clusters_bsed_stoppoints = gpd.GeoDataFrame(clusters_bsed_stoppoints_df, geometry=gpd.points_from_xy(clusters_bsed_stoppoints_df.centroid_lng, clusters_bsed_stoppoints_df.centroid_lat), crs='EPSG:4326')
 #%% cloaking - based on randomly displaced centroid, at different parameters
-#from importlib import reload
-#reload(clkng)
-import cloakingtraj as clkng
+from importlib import reload
+reload(clkng)
+#import cloakingtraj as clkng
 #%%
-#%%time
-#CPU times: total: 15min 6s
-#Wall time: 15min 33s
+%%time
+#CPU times: total: 13min 47s
+#Wall time: 14min 24s
 sigl = [2, 4, 5, 10]
 cdist = [100, 200, 500]
 cloaked_list = []
@@ -66,27 +66,16 @@ for i_sigl in sigl:
         print('significance level:', i_sigl)
         print('cloaking distance: ', c_dist)
 
-        cloaked = clkng.get_cloakedtraj(i_sigl, clusters_bsed_stoppoints, df_nf_a, c_dist, 60)
+        cloaked = clkng.get_cloakedtraj(i_sigl, clusters_bsed_stoppoints, df_nf_a, c_dist, 60, 30)
         # need something on cloaking method and data sample
         cloaked['dataset'] = 'UberMediaNear_top100'
-        cloaked['cloaking_parameters'] = f'cloaking_top{i_sigl}_b{c_dist}m_min60md'
+        cloaked['cloaking_parameters'] = f'cloaking_top{i_sigl}_b{c_dist}m_minmaxd3060m'
         cloaked_list.append(cloaked)
 
 #%% exporting cloaked trajectories
-#%%time
-#CPU times: total: 45min 5s
-#Wall time: 46min 54s
-#for i in range(len(cloaked_list)):
-#    print(i)
-#    c_method = cloaked_list[i].cloaking_parameters.unique()[0]
-#    print(c_method)
-#    print(f'output/UberNear/cloaking/230524_maike_test_all_stoppoints_cloaked_{c_method}.csv')
-#    cloaked_list[i].to_csv(f'output/UberNear/cloaking/230524_maike_test_all_stoppoints_cloaked_{c_method}.csv', index=False)
-
-#%% concat crashes
-#%%time
-#cloaked_df = pd.concat(cloaked_list)
-#cloaked_df.to_csv('output/UberNear/cloaking/230524_maike_test_all_stoppoints_cloaked.csv', index=False)
+%%time
+cloaked_df = pd.concat(cloaked_list)
+cloaked_df.to_csv('output/UberNear/cloaking/230524_maike_test_all_stoppoints_cloaked.csv', index=False)
 
 
 #%%
