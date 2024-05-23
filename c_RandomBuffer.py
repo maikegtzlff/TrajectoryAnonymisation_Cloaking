@@ -1,0 +1,47 @@
+
+import geopandas as gpd
+from shapely import Point
+import pandas as pd
+import math
+import random
+
+
+# # Grant's final randpoint function
+# https://github.com/ptal-io/locationprivacy/blob/main/notebooks/Geomasking.ipynb
+# This function expects a Shapely Point geometry and Buffer radius as input.
+def randPoint(pt, buff, minbuff):
+    
+    # Determine radius as the buffer multiplied by a random decimal value between 0 and 1
+    r = (buff-minbuff) * random.random() + minbuff    
+
+    # Generate a random angle (in radians)
+    theta = math.degrees(random.random() * 2 * math.pi)
+    
+    # The random longitude and latitude can then be calculated
+    long_rand = pt.x + r * math.cos(theta)
+    lat_rand = pt.y + r * math.sin(theta)
+    
+    # Return the random Point geometry
+    return Point(long_rand, lat_rand)
+
+
+
+# function for buffer based on displaced centroid
+def get_cloakingbuffer(gdf, cloakingdist, mindisplcmnt):
+    # check crs, must be in m for random point generation and buffering
+    print('input crs', gdf.crs)
+    if gdf.crs != 'epsg:3857':
+        gdf = gdf.to_crs('EPSG:3857') 
+        print('set crs to 3857 to process distances in meters')
+
+    # A displace centroid of clustered stop points
+    gdf['randPoint_3857'] = gdf.apply(lambda row: randPoint(row.geometry, cloakingdist, mindisplcmnt), axis=1)
+    gdf.set_geometry('randPoint_3857', inplace=True, crs='EPSG:3857')
+
+    # B buffer displaced centroid and assign geometry to gdf
+    gdf['buffer'] = gdf.geometry.buffer(500)
+    gdf.set_geometry('buffer', inplace=True, crs='EPSG:3857')
+    gdf.to_crs(epsg=4326, inplace=True)
+    print('output crs', gdf.crs)
+
+    return(gdf)
