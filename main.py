@@ -58,6 +58,16 @@ cluster_c = clst.get_cluster_centroid(rank_clustered_stppts, 2193)
 cluster_c_ranked = cluster_c.merge(ranks, on=['uid', 'cluster_id'])
 cluster_c_ranked
 
+#%% find max distance to centroid
+#import c_displacement as dicplcmt
+reload(dicplcmt)
+c_dist_stp = dicplcmt.get_max_dist_to_centroid_test(rank_clustered_stppts, cluster_c, 2193)
+c_dist_stp
+
+#%% look at median maximum distance between a cluster stop point and the cluster centroid 
+c_dist_stp_max = c_dist_stp.loc[c_dist_stp['max_dist_centroid_m'] == True]
+c_dist_stp_max['distance_stpc_m'].agg(['median','min', 'max', 'std'])
+
 
 
 
