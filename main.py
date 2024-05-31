@@ -12,6 +12,7 @@ warnings.filterwarnings('ignore')
 # set wd
 os.chdir('D:/DataProcessing/CloakingTrajectories/substeps_exported')
 
+
 #%% ##### loading and preprocessing data #####
 import preprocessing as pp
 #%% noise filtering data and making sure users are active on at least 14 days
@@ -104,9 +105,62 @@ c_dist_stp_r10 = pd.read_csv('output/UberNear/displacement/mcp/c_dist_stp_r10.cs
 #%% 
 c_dist_stp_r10 = gpd.GeoDataFrame(c_dist_stp_r10, geometry = gpd.points_from_xy(c_dist_stp_r10.lng_2193, c_dist_stp_r10.lat_2193), crs='EPSG:2193') 
 
-#%% load convex hulls (95%, at least 5 observations per cluster)
-cp_gdf = gpd.read_file('output/UberNear/displacement/mcp/spdf_cp_2193q_fixedgeom.gpkg')
-cp_gdf.crs
+#%% LOAD MINIMUM CONVEX HULL POLYGONS (95%, at least 5 observations per cluster)
+%%time
+cp_gdf = gpd.read_file('output/UberNear/displacement/mcp/sfdf_cp_2.gpkg')
+print(cp_gdf.crs)
+print(cp_gdf.head())
+print(cp_gdf.geometry)
+cp_gdf.explore()
+
+#%% get maximum length of mcp
+# https://gis.stackexchange.com/questions/370394/getting-maximum-length-inside-polygon-using-geopandas
+# BERA Aug 3, 2020
+#import geopandas as gpd
+from shapely import LineString, segmentize
+from itertools import combinations
+
+def longestline(polygongeometry):
+    """A function which finds the approximate longest line in an input polygon geometry"""
+    #List all coordinates in the polygon exterior
+    all_vertex_coordinates = list(polygongeometry.exterior.coords)
+    #Create line between all combinations of them
+    all_lines = [LineString(vertexpair) for vertexpair in combinations(all_vertex_coordinates, 2)]
+    #Intersect/clip each of them with the input polygon geometry
+    clipped = [polygongeometry.intersection(line) for line in all_lines]
+    #Extract the lines, other possible intersection outputs can be geometry collections and points
+    clipped = [line for line in clipped if isinstance(line, LineString)]
+    #Find the longest line    
+    longest_line = max(clipped, key=lambda x: x.length)
+    return longest_line
+
+#%%
+%%time
+# remove MCP where area is 0 (geometry problems)
+n_mcp_b = len(cp_gdf)
+cp_gdf.drop(cp_gdf[cp_gdf['area'] == 0].index, inplace=True) # dropping 7 clusters because their MCP is 0
+print('number of mcp with 0m2 removed:', n_mcp_b - len(cp_gdf))
+
+#Create a column of densified geometry (vertices inserted every x distance).
+#  Shorter length=more accurate longest line but longer computation time. Start with a high value and lower it,
+#   until the accuracy of the longest line is acceptable. Otherwise the script will be very slow for large datasets.
+cp_gdf['densified_geometry'] = cp_gdf.apply(
+    lambda x: segmentize(geometry=x.geometry, max_segment_length=100), axis=1) #Insert extra vertices every 100 m.
+cp_gdf['longestline'] = cp_gdf.densified_geometry.apply(longestline) #Apply the function
+# get length of longest line
+cp_gdf['length_ll_m'] = cp_gdf['longestline'].length
+
+cp_gdf.head()
+
+#%% get centroid of mcp
+cp_gdf['mcp_centroid_geometry'] = cp_gdf.centroid
+cp_gdf.head().head()
+
+#%% link MCP info back to clusters
+
+
+
+
 #%%
 print(c_dist_stp_r10.cluster_id.nunique())
 print(cp_gdf.id.nunique()) 
@@ -223,43 +277,15 @@ m= cp_gdf_r.explore()
 m.add_child(MeasureControl())
 m
 
+
+
+
+
+
+
+
 #%%
-# https://gis.stackexchange.com/questions/370394/getting-maximum-length-inside-polygon-using-geopandas
-# BERA Aug 3, 2020
-#import geopandas as gpd
-from shapely import LineString, segmentize
-from itertools import combinations
-#%% look at one user
-%%time
-df = cp_gdf_r.loc[cp_gdf_r['uid'] == '05001957978e7d64c4c542c191feb5e9d5365a13']
 
-#Create a column of densified geometry (vertices inserted every x distance).
-#  Shorter length=more accurate longest line but longer computation time. Start with a high value and lower it,
-#   until the accuracy of the longest line is acceptable. Otherwise the script will be very slow for large datasets.
-
-df["densified_geometry"] = df.apply(
-    lambda x: segmentize(geometry=x.geometry, max_segment_length=100), axis=1) #Insert extra vertices every 100 m.
-
-df.head()
-
-def longestline(polygongeometry):
-    """A function which finds the approximate longest line in an input polygon geometry"""
-    #List all coordinates in the polygon exterior
-    all_vertex_coordinates = list(polygongeometry.exterior.coords)
-    #Create line between all combinations of them
-    all_lines = [LineString(vertexpair) for vertexpair in combinations(all_vertex_coordinates, 2)]
-    #Intersect/clip each of them with the input polygon geometry
-    clipped = [polygongeometry.intersection(line) for line in all_lines]
-    #Extract the lines, other possible intersection outputs can be geometry collections and points
-    clipped = [line for line in clipped if isinstance(line, LineString)]
-    #Find the longest line    
-    longest_line = max(clipped, key=lambda x: x.length)
-    return longest_line
-
-df["longestline"] = df.densified_geometry.apply(longestline) #Apply the function
-df['length_ll_m'] = df['longestline'].length # get length
-ax = df.plot(figsize=(15,20), zorder=1, color="honeydew", edgecolor="darkgreen")
-df.longestline.plot(ax=ax, zorder=2, color="magenta")
 
 #%% plot MCP and lines on one map
 
