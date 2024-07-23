@@ -75,4 +75,40 @@ m
 
 
 
-# %%
+# %% test for 2 users
+traj_df_nf_a_ssample = traj_df_nf_a[traj_df_nf_a['uid'].isin(traj_df_nf_a.uid.unique()[0:2])]
+# make gdf
+traj_df_nf_a_ssample_gdf = gpd.GeoDataFrame(traj_df_nf_a_ssample, geometry = gpd.points_from_xy(traj_df_nf_a_ssample.lng, traj_df_nf_a_ssample.lat), crs='EPSG:4326') 
+traj_df_nf_a_ssample_gdf_2193 = traj_df_nf_a_ssample_gdf.to_crs(2193)
+traj_df_nf_a_ssample_gdf_2193.crs
+
+
+
+#%% cloak multiple users
+t_cloaked_list = [] # empty list
+grouped = traj_df_nf_a_ssample_gdf_2193.groupby('uid')
+
+# 'subset' trajectories by user
+for u, t_u in grouped:
+    print('name:', u) # uid
+    print('number of points by user ', len(t_u))
+
+    # select mcp for this user
+    cloakingarea_u = cp_gdf_centroid_ranked.loc[cp_gdf_centroid_ranked['uid'] == u].reset_index(drop=True)
+    print('number of buffers based on x significant locations of user ', cloakingarea_u.shape[0]) # as many buffers as significant locations
+
+    # cloaking
+    cloaked_trajectory, info_loss, cloakingarea_gdf = get_cloaking_mcp(t_u, cloakingarea_u, 100)
+
+
+    # appending to list
+    t_cloaked_list.append(cloaked_trajectory)
+
+cloaked_t_df = pd.concat(t_cloaked_list)
+cloaked_t_df
+#%%
+cloaked_t_df.uid.unique()
+
+#%% map
+cloaked_t_df.explore(column='uid', cmap='viridis', legend=True)
+
