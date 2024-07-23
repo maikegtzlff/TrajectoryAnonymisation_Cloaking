@@ -9,10 +9,14 @@ import random
 # # Grant's final randpoint function
 # https://github.com/ptal-io/locationprivacy/blob/main/notebooks/Geomasking.ipynb
 # This function expects a Shapely Point geometry and Buffer radius as input.
-def randPoint(pt, buff, minbuff):
+def randPoint(row):
+    # maximum displacement = half the widest length of the mcp
+    pt = row['geometry']
+    maxdisplcmnt=row.length_ll_m/2
+    mindisplcmnt = 0
     
     # Determine radius as the buffer multiplied by a random decimal value between 0 and 1
-    r = (buff-minbuff) * random.random() + minbuff    
+    r = (maxdisplcmnt-mindisplcmnt) * random.random() + mindisplcmnt    
 
     # Generate a random angle (in radians)
     theta = math.degrees(random.random() * 2 * math.pi)
@@ -22,26 +26,31 @@ def randPoint(pt, buff, minbuff):
     lat_rand = pt.y + r * math.sin(theta)
     
     # Return the random Point geometry
-    return Point(long_rand, lat_rand)
+    return pd.Series({'rndpt': Point(long_rand, lat_rand)})
 
 
 
 # function for buffer based on displaced centroid
-def get_cloakingbuffer(gdf, cloakingdist, mindisplcmnt):
+def get_cloakingbuffer(gdf, cloakingdist): #, maxdisplcmnt, mindisplcmnt):
     # check crs, must be in m for random point generation and buffering
     print('input crs', gdf.crs)
-    if gdf.crs != 'epsg:3857':
-        gdf = gdf.to_crs('EPSG:3857') 
-        print('set crs to 3857 to process distances in meters')
+    if gdf.crs != 'epsg:2193':
+        gdf = gdf.to_crs('EPSG:2193') 
+        print('set crs to 2193 to process distances in meters')
 
     # A displace centroid of clustered stop points
-    gdf['randPoint_3857'] = gdf.apply(lambda row: randPoint(row.geometry, cloakingdist, mindisplcmnt), axis=1)
-    gdf.set_geometry('randPoint_3857', inplace=True, crs='EPSG:3857')
+    #gdf['randPoint_2193'] = gdf.apply(lambda row: randPoint(row.geometry, maxdisplcmnt, mindisplcmnt), axis=1) # returns ValueError
+    #gdf['randPoint_2193'] = gdf.apply(lambda x: randPoint((x.geometry), maxdisplcmnt, mindisplcmnt), axis=1)
+    gdf['randPoint_2193'] = gdf.apply(randPoint, axis=1)
+
+    gdf.set_geometry('randPoint_2193', inplace=True, crs='EPSG:2193')
 
     # B buffer displaced centroid and assign geometry to gdf
-    gdf['buffer'] = gdf.geometry.buffer(500)
-    gdf.set_geometry('buffer', inplace=True, crs='EPSG:3857')
-    gdf.to_crs(epsg=4326, inplace=True)
+    gdf['cloaking_geometry'] = gdf.geometry.buffer(cloakingdist)
+    gdf.set_geometry('cloaking_geometry', inplace=True, crs='EPSG:2193')
+    #gdf.to_crs(epsg=4326, inplace=True)
     print('output crs', gdf.crs)
 
     return(gdf)
+
+
