@@ -50,6 +50,8 @@ def get_cloakingbuffer(gdf, cloakingdist): #, maxdisplcmnt, mindisplcmnt):
     gdf.set_geometry('cloaking_geometry', inplace=True, crs='EPSG:2193')
     #gdf.to_crs(epsg=4326, inplace=True)
     print('output crs', gdf.crs)
+    # add info on buffer distance to gdf
+    gdf['cloaking_distance_m'] = cloakingdist
 
     return(gdf)
 
