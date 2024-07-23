@@ -58,22 +58,21 @@ def get_cloaking_mcp(gdf_traj_nf: gpd.GeoDataFrame, gdf_mcp: gpd.GeoDataFrame, c
     points_intersect = gpd.sjoin(gdf_traj_nf, gdf_cloakingarea_allc, predicate='intersects') # returns pandas not gdf
     # drop points in polygon / only keep points not in polygon
     cloaked_t = gdf_traj_nf[~gdf_traj_nf.point_id.isin(points_intersect.point_id.unique())]
-    print('number of trajectory points removed for user: ', len(gdf_traj_nf)-len(cloaked_t))
-    #m = gdf_cloakingarea.explore(color='red')
-    #cloaked_t.explore(m=m)
-    #return(m)
-    return(cloaked_t)
+    info_loss_per = 100-((100/len(gdf_traj_nf))*(len(gdf_traj_nf)-len(cloaked_t)))
+    print('per of trajectory points removed for user: ', info_loss_per)
 
-
-
-          
+    return(cloaked_t, info_loss_per, gdf_cloakingarea_allc)
 
 
 #%%
-cloakingarea_gdf = get_cloaking_mcp(traj_df_nf_a_sample_gdf_2193_user, cp_gdf_centroid_ranked_sample, 100)
-#print(cloakingarea_gdf.mcp_covered.value_counts())
-cloakingarea_gdf
+cloaked_trajectory, info_loss, cloakingarea_gdf = get_cloaking_mcp(traj_df_nf_a_sample_gdf_2193_user, cp_gdf_centroid_ranked_sample, 100)
+print(cloakingarea_gdf.mcp_covered.value_counts())
+
+# map cloaked trajectories
+m = cloakingarea_gdf.explore(color='red')
+cloaked_trajectory.explore(m=m)
+m
 
 
 
-
+# %%
