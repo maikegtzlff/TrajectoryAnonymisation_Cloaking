@@ -55,4 +55,11 @@ def get_cloakingbuffer(gdf, cloakingdist): #, maxdisplcmnt, mindisplcmnt):
 
     return(gdf)
 
+# function to check whether cloaking area fully coveres MCP
+def check_mcp_fullycloaked(row):
+      mcp_geom = row['mcp_geometry']
+      cloaking_geom = row['cloaking_geometry']
+
+      contains = cloaking_geom.contains(mcp_geom)
+      return pd.Series({'mcp_covered': contains})
 
