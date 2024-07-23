@@ -23,32 +23,57 @@ def get_cloaking_mcp(gdf_traj_nf: gpd.GeoDataFrame, gdf_mcp: gpd.GeoDataFrame, c
 
     # (2) ensure mcp is fully covered by cloaking area
     gdf_cloakingarea['mcp_covered'] = gdf_cloakingarea.apply(dicplcmt.check_mcp_fullycloaked, axis=1)
-    return(gdf_cloakingarea)
-
-    #%%
-
-    # works for one mcp and one cloaking area
-    if gdf_cloakingarea.contains(gdf_mcp).all(): # all elements in the series are True
-        print('all')
+    # subset mcp's fully covered by cloaking area
+    gdf_cloakingarea_covered = gdf_cloakingarea[gdf_cloakingarea['mcp_covered'] == True]
+    gdf_cloakingarea_refresh = gdf_cloakingarea[gdf_cloakingarea['mcp_covered'] != True]
+    # drop clusters with no MCP
+    gdf_cloakingarea_refresh.dropna(subset=['id'], inplace=True)
+    # genereate cloaking area until MCP is covered
+    i_loop = 0
+    while i_loop < 500 and not gdf_cloakingarea_refresh['mcp_covered'].all():
+          i_loop = i_loop + 1
+          print(f'iteration: {i_loop}')
+          # (1a) generate random cloaking area
+          gdf_cloakingarea_refresh = dicplcmt.get_cloakingbuffer(gdf_cloakingarea_refresh, cloakingdist_m)
+          # (2a) make sure condition is met
+          gdf_cloakingarea_refresh['mcp_covered'] = gdf_cloakingarea_refresh.apply(dicplcmt.check_mcp_fullycloaked, axis=1)
+    # combine the two df if while loop was successful, otherwise increase cloaking distance
+    if gdf_cloakingarea_refresh['mcp_covered'].all():
+          gdf_cloakingarea_allc = pd.concat([gdf_cloakingarea_covered, gdf_cloakingarea_refresh], ignore_index=True)    
+    # increase cloaking distance if while loop was not successful
     else:
-          print('problem')
+          print('mcp not covered by input cloaking distance, increasing cloaking distance in 50m intervals until MCP is covered by cloaking area')
+          cloakingdist_m_inreased = cloakingdist_m
+          while not gdf_cloakingarea_refresh['mcp_covered'].all():
+                # increase cloaking distance
+                cloakingdist_m_inreased = cloakingdist_m_inreased + 50
+                print(f'cloaking at {cloakingdist_m_inreased}')
+                # (1b) generate random cloaking area
+                gdf_cloakingarea_refresh = dicplcmt.get_cloakingbuffer(gdf_cloakingarea_refresh, cloakingdist_m_inreased)
+                # (2b) make sure condition is met
+                gdf_cloakingarea_refresh['mcp_covered'] = gdf_cloakingarea_refresh.apply(dicplcmt.check_mcp_fullycloaked, axis=1)
+          gdf_cloakingarea_allc = pd.concat([gdf_cloakingarea_covered, gdf_cloakingarea_refresh], ignore_index=True)    
+
+    # (3) cloaking: point in polygon
+    points_intersect = gpd.sjoin(gdf_traj_nf, gdf_cloakingarea_allc, predicate='intersects') # returns pandas not gdf
+    # drop points in polygon / only keep points not in polygon
+    cloaked_t = gdf_traj_nf[~gdf_traj_nf.point_id.isin(points_intersect.point_id.unique())]
+    print('number of trajectory points removed for user: ', len(gdf_traj_nf)-len(cloaked_t))
+    #m = gdf_cloakingarea.explore(color='red')
+    #cloaked_t.explore(m=m)
+    #return(m)
+    return(cloaked_t)
+
+
+
+          
+
+
 #%%
 cloakingarea_gdf = get_cloaking_mcp(traj_df_nf_a_sample_gdf_2193_user, cp_gdf_centroid_ranked_sample, 100)
-cloakingarea_gdf.mcp_covered.value_counts()
+#print(cloakingarea_gdf.mcp_covered.value_counts())
+cloakingarea_gdf
 
 
 
-#%%    
-        # (3) cloaking: point in polygon
-        points_intersect = gpd.sjoin(gdf_traj_nf, gdf_cloakingarea, predicate='intersects') # returns pandas not gdf
-        # drop points in polygon / only keep points not in polygon
-        cloaked_t = gdf_traj_nf[~gdf_traj_nf.point_id.isin(points_intersect.point_id.unique())]
-        print('number of trajectory points removed for user: ', len(gdf_traj_nf)-len(cloaked_t))
-        #m = gdf_cloakingarea.explore(color='red')
-        #cloaked_t.explore(m=m)
-        #return(m)
-        return(cloaked_t)
-    else:
-        print('Cloaking area does not fully cover MCP')
-        # generate new random buffered point
 
