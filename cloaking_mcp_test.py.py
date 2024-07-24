@@ -1,6 +1,7 @@
 #%%
-from importlib import reload
-reload(dicplcmt)
+import c_RandomBuffer as dicplcmt
+#from importlib import reload
+#reload(dicplcmt)
 
 #%%% ensure mcp is fully covered by cloaking area
 # 95% mcp:                      sample_cluster_mcp_geometry_y 
@@ -61,21 +62,18 @@ def get_cloaking_mcp(gdf_traj_nf: gpd.GeoDataFrame, gdf_mcp: gpd.GeoDataFrame, c
     info_loss_per = 100-((100/len(gdf_traj_nf))*(len(gdf_traj_nf)-len(cloaked_t)))
     print('per of trajectory points removed for user: ', info_loss_per)
 
+    # (4) add info on cloaking to cloaked trajectory
+    # get mcp percentage
+    cloaked_t['mcp'] = gdf_mcp.centroid_type_x.dropna().unique()[0].split('_')[0]
+    cloaked_t['cloaking_radius_m'] = cloakingdist_m
+    cloaked_t['u_info_loss_per'] = info_loss_per
+
     return(cloaked_t, info_loss_per, gdf_cloakingarea_allc)
 
+# %% test for 2 users
+traj_df_nf_a = pd.read_csv('output/UberNear/preprocessing/230524_150524_maike_test_all_noisefiltered.csv')
 
 #%%
-cloaked_trajectory, info_loss, cloakingarea_gdf = get_cloaking_mcp(traj_df_nf_a_sample_gdf_2193_user, cp_gdf_centroid_ranked_sample, 100)
-print(cloakingarea_gdf.mcp_covered.value_counts())
-
-# map cloaked trajectories
-m = cloakingarea_gdf.explore(color='red')
-cloaked_trajectory.explore(m=m)
-m
-
-
-
-# %% test for 2 users
 traj_df_nf_a_ssample = traj_df_nf_a[traj_df_nf_a['uid'].isin(traj_df_nf_a.uid.unique()[0:2])]
 # make gdf
 traj_df_nf_a_ssample_gdf = gpd.GeoDataFrame(traj_df_nf_a_ssample, geometry = gpd.points_from_xy(traj_df_nf_a_ssample.lng, traj_df_nf_a_ssample.lat), crs='EPSG:4326') 
@@ -100,9 +98,9 @@ for u, t_u in grouped:
     # cloaking
     cloaked_trajectory, info_loss, cloakingarea_gdf = get_cloaking_mcp(t_u, cloakingarea_u, 100)
 
-
     # appending to list
     t_cloaked_list.append(cloaked_trajectory)
+
 
 cloaked_t_df = pd.concat(t_cloaked_list)
 cloaked_t_df
