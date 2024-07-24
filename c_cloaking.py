@@ -1,7 +1,5 @@
 #%%
-import c_RandomBuffer as crndm
-#from importlib import reload
-#reload(crndm)
+import c_RandomBuffer as dicplcmt
 
 import geopandas as gpd
 from shapely import Point
@@ -9,6 +7,7 @@ import pandas as pd
 import math
 import random
 
+#%% functions to cloak one user 
 def get_cloaking_mcp(gdf_traj_nf: gpd.GeoDataFrame, gdf_mcp: gpd.GeoDataFrame, cloakingdist_m, expected_crs=2193): 
     # (0) check input requirements
     # trajectory must be a gdf in 2193
@@ -70,3 +69,34 @@ def get_cloaking_mcp(gdf_traj_nf: gpd.GeoDataFrame, gdf_mcp: gpd.GeoDataFrame, c
     cloaked_t['u_info_loss_per'] = info_loss_per
 
     return(cloaked_t, info_loss_per, gdf_cloakingarea_allc)
+
+
+
+
+#%% function to cloak multiple users
+def get_cloaking_mcp_u(traj_gdf, mcp_gdf_ranked, cloaking_dist_m, siglvl):
+    t_cloaked_list = [] # empty list
+    grouped = traj_gdf.groupby('uid')
+    
+    # 'subset' trajectories by user
+    for u, t_u in grouped:
+        print('name:', u) # uid
+        print('number of points by user ', len(t_u))
+
+        # select mcp for this user
+        cloakingarea_u = mcp_gdf_ranked.loc[mcp_gdf_ranked['uid'] == u].reset_index(drop=True)
+        # subset rank of significant location
+        cloakingarea_u_r = cloakingarea_u.loc[cloakingarea_u['rank'] <= siglvl ].reset_index(drop=True)
+        print(f'number of buffers based on {siglvl} significant locations of user ', cloakingarea_u_r.shape[0]) # as many buffers as significant locations
+
+        # cloaking
+        cloaked_trajectory, info_loss, cloakingarea_gdf = get_cloaking_mcp(t_u, cloakingarea_u_r, cloaking_dist_m)
+        # add info on significance level cloaked
+        cloaked_trajectory['sig_rank_cloaked'] = siglvl
+
+        # appending to list
+        t_cloaked_list.append(cloaked_trajectory)
+
+    cloaked_t_df = pd.concat(t_cloaked_list)
+    # return cloakingarea_gdf?
+    return(cloaked_t_df)
