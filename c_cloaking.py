@@ -1,50 +1,72 @@
 #%%
 import c_RandomBuffer as crndm
+#from importlib import reload
+#reload(crndm)
 
-#%%
-def get_cloakedtraj(siglvl, stptsclstered_gdf,  tnf_gdf, clkingdist, mindisplcmnt):
+import geopandas as gpd
+from shapely import Point
+import pandas as pd
+import math
+import random
 
-    # subset trajectories based on significance level
-    t_sig = stptsclstered_gdf.loc[stptsclstered_gdf['rank'] <= siglvl].reset_index(drop=True)
+def get_cloaking_mcp(gdf_traj_nf: gpd.GeoDataFrame, gdf_mcp: gpd.GeoDataFrame, cloakingdist_m, expected_crs=2193): 
+    # (0) check input requirements
+    # trajectory must be a gdf in 2193
+    if gdf_traj_nf.crs != expected_crs or gdf_mcp.crs != expected_crs: 
+        print(f'gdf must be in {expected_crs}, but got {gdf_traj_nf.crs} for gdf_traj_nf, {gdf_mcp.crs} for gdf_mcp') 
+        print('transforming crs')
+        gdf_traj_nf.to_crs(expected_crs, inplace=True)
+        print(gdf_traj_nf.crs)
+        gdf_mcp.to_crs(expected_crs, inplace=True)
+        print(gdf_mcp.crs)
+    
+    # (1) generate buffered random point
+    gdf_cloakingarea = dicplcmt.get_cloakingbuffer(gdf_mcp, cloakingdist_m)
 
-    # get buffer for cloaking
-    cloakingarea= crndm.get_cloakingbuffer(t_sig, clkingdist, mindisplcmnt)
+    # (2) ensure mcp is fully covered by cloaking area
+    gdf_cloakingarea['mcp_covered'] = gdf_cloakingarea.apply(dicplcmt.check_mcp_fullycloaked, axis=1)
+    # subset mcp's fully covered by cloaking area
+    gdf_cloakingarea_covered = gdf_cloakingarea[gdf_cloakingarea['mcp_covered'] == True]
+    gdf_cloakingarea_refresh = gdf_cloakingarea[gdf_cloakingarea['mcp_covered'] != True]
+    # drop clusters with no MCP
+    gdf_cloakingarea_refresh.dropna(subset=['id'], inplace=True)
+    # genereate cloaking area until MCP is covered
+    i_loop = 0
+    while i_loop < 500 and not gdf_cloakingarea_refresh['mcp_covered'].all():
+          i_loop = i_loop + 1
+          print(f'iteration: {i_loop}')
+          # (1a) generate random cloaking area
+          gdf_cloakingarea_refresh = dicplcmt.get_cloakingbuffer(gdf_cloakingarea_refresh, cloakingdist_m)
+          # (2a) make sure condition is met
+          gdf_cloakingarea_refresh['mcp_covered'] = gdf_cloakingarea_refresh.apply(dicplcmt.check_mcp_fullycloaked, axis=1)
+    # combine the two df if while loop was successful, otherwise increase cloaking distance
+    if gdf_cloakingarea_refresh['mcp_covered'].all():
+          gdf_cloakingarea_allc = pd.concat([gdf_cloakingarea_covered, gdf_cloakingarea_refresh], ignore_index=True)    
+    # increase cloaking distance if while loop was not successful
+    else:
+          print('mcp not covered by input cloaking distance, increasing cloaking distance in 50m intervals until MCP is covered by cloaking area')
+          cloakingdist_m_inreased = cloakingdist_m
+          while not gdf_cloakingarea_refresh['mcp_covered'].all():
+                # increase cloaking distance
+                cloakingdist_m_inreased = cloakingdist_m_inreased + 50
+                print(f'cloaking at {cloakingdist_m_inreased}')
+                # (1b) generate random cloaking area
+                gdf_cloakingarea_refresh = dicplcmt.get_cloakingbuffer(gdf_cloakingarea_refresh, cloakingdist_m_inreased)
+                # (2b) make sure condition is met
+                gdf_cloakingarea_refresh['mcp_covered'] = gdf_cloakingarea_refresh.apply(dicplcmt.check_mcp_fullycloaked, axis=1)
+          gdf_cloakingarea_allc = pd.concat([gdf_cloakingarea_covered, gdf_cloakingarea_refresh], ignore_index=True)    
 
-    # point in polygon and cloaking
-    t_cloaked_list = [] # empty list
-    grouped = tnf_gdf.groupby('uid')
+    # (3) cloaking: point in polygon
+    points_intersect = gpd.sjoin(gdf_traj_nf, gdf_cloakingarea_allc, predicate='intersects') # returns pandas not gdf
+    # drop points in polygon / only keep points not in polygon
+    cloaked_t = gdf_traj_nf[~gdf_traj_nf.point_id.isin(points_intersect.point_id.unique())]
+    info_loss_per = 100-((100/len(gdf_traj_nf))*(len(gdf_traj_nf)-len(cloaked_t)))
+    print('per of trajectory points removed for user: ', info_loss_per)
 
-    # 'subset' trajectories by user
-    for u, t_u in grouped:
-        print('name:', u) # uid
-        print('number of points by user ', len(t_u))
-        #print(type(t_u)) # gdf
-        #print('group:', t_u) # contents of group / gdf
+    # (4) add info on cloaking to cloaked trajectory
+    # get mcp percentage
+    cloaked_t['mcp'] = gdf_mcp.centroid_type_x.dropna().unique()[0].split('_')[0]
+    cloaked_t['cloaking_radius_m'] = cloakingdist_m
+    cloaked_t['u_info_loss_per'] = info_loss_per
 
-        # select buffers for this user
-        cloakingarea_u = cloakingarea.loc[cloakingarea['uid'] == u].reset_index(drop=True)
-        print('number of buffers based on x significant locations of user ', cloakingarea_u.shape[0]) # as many buffers as significant locations
-
-        # point in polygon (pip) / spatial join
-        # must have cloaking area
-        if not cloakingarea_u.empty:
-
-            # find points in polygon
-            #points_within = gpd.sjoin(t_u, cloakingarea_u, predicate='within') # returns pandas not gdf
-            points_intersect = gpd.sjoin(t_u, cloakingarea_u, predicate='intersects') # returns pandas not gdf
-
-            # drop points in polygon / only keep points not in polygon
-            cloaked_t = t_u[~t_u.point_id.isin(points_intersect.point_id.unique())]
-            print('number of trajectory points removed for user: ', len(t_u)-len(cloaked_t))
-
-            # appending to list
-            t_cloaked_list.append(cloaked_t)
-
-        else:
-            print('user has no cloaking area')
-        print('\n')
-
-    cloaked_t_df = pd.concat(t_cloaked_list)
-    # from df (after spatial join) to gpd
-    cloaked_t_gdf = gpd.GeoDataFrame(cloaked_t_df, geometry=gpd.points_from_xy(cloaked_t_df.lng, cloaked_t_df.lat), crs='EPSG:4326')
-    return(cloaked_t_gdf) # number of points after cloaking/ removed from df depends on random buffer / will be different depending on how buffer is placed.
+    return(cloaked_t, info_loss_per, gdf_cloakingarea_allc)
