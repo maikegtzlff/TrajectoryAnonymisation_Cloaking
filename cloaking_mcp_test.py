@@ -70,43 +70,36 @@ def get_cloaking_mcp(gdf_traj_nf: gpd.GeoDataFrame, gdf_mcp: gpd.GeoDataFrame, c
 
     return(cloaked_t, info_loss_per, gdf_cloakingarea_allc)
 
-# %% test for 2 users
-traj_df_nf_a = pd.read_csv('output/UberNear/preprocessing/230524_150524_maike_test_all_noisefiltered.csv')
-
-#%%
-traj_df_nf_a_ssample = traj_df_nf_a[traj_df_nf_a['uid'].isin(traj_df_nf_a.uid.unique()[0:2])]
-# make gdf
-traj_df_nf_a_ssample_gdf = gpd.GeoDataFrame(traj_df_nf_a_ssample, geometry = gpd.points_from_xy(traj_df_nf_a_ssample.lng, traj_df_nf_a_ssample.lat), crs='EPSG:4326') 
-traj_df_nf_a_ssample_gdf_2193 = traj_df_nf_a_ssample_gdf.to_crs(2193)
-traj_df_nf_a_ssample_gdf_2193.crs
 
 
 
 #%% cloak multiple users
-t_cloaked_list = [] # empty list
-grouped = traj_df_nf_a_ssample_gdf_2193.groupby('uid')
+def get_cloaking_mcp_u(traj_gdf, mcp_gdf_ranked, cloaking_dist_m):
+    t_cloaked_list = [] # empty list
+    grouped = traj_gdf.groupby('uid')
+    
+    # 'subset' trajectories by user
+    for u, t_u in grouped:
+        print('name:', u) # uid
+        print('number of points by user ', len(t_u))
 
-# 'subset' trajectories by user
-for u, t_u in grouped:
-    print('name:', u) # uid
-    print('number of points by user ', len(t_u))
+        # select mcp for this user
+        cloakingarea_u = mcp_gdf_ranked.loc[mcp_gdf_ranked['uid'] == u].reset_index(drop=True)
+        ### subset rank of significant location
+        cloakingarea_u_r = cloakingarea_u.loc[cloakingarea_u['rank'] <= siglvl ].reset_index(drop=True)
+        print(f'number of buffers based on {siglvl} significant locations of user ', cloakingarea_u_r.shape[0]) # as many buffers as significant locations
 
-    # select mcp for this user
-    cloakingarea_u = cp_gdf_centroid_ranked.loc[cp_gdf_centroid_ranked['uid'] == u].reset_index(drop=True)
-    print('number of buffers based on x significant locations of user ', cloakingarea_u.shape[0]) # as many buffers as significant locations
+        # cloaking
+        cloaked_trajectory, info_loss, cloakingarea_gdf = get_cloaking_mcp(t_u, cloakingarea_u_r, cloaking_dist_m)
+        ### add info
+        cloaked_trajectory['sig_rank'] = siglvl
 
-    # cloaking
-    cloaked_trajectory, info_loss, cloakingarea_gdf = get_cloaking_mcp(t_u, cloakingarea_u, 100)
+        # appending to list
+        t_cloaked_list.append(cloaked_trajectory)
 
-    # appending to list
-    t_cloaked_list.append(cloaked_trajectory)
-
-
-cloaked_t_df = pd.concat(t_cloaked_list)
-cloaked_t_df
+    cloaked_t_df = pd.concat(t_cloaked_list)
+    return(cloaked_t_df)
 #%%
-cloaked_t_df.uid.unique()
+get_cloaking_mcp_u(traj_df_nf_a_ssample_gdf_2193, cp_gdf_centroid_ranked, 100)
 
-#%% map
-cloaked_t_df.explore(column='uid', cmap='viridis', legend=True)
-
+#%%
