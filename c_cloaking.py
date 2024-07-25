@@ -1,11 +1,17 @@
 #%%
 import c_RandomBuffer as dicplcmt
 
+import c_mcp_displacement as mcp
+#from shapely import LineString, segmentize
+#from itertools import combinations
+
 import geopandas as gpd
+import shapely
 from shapely import Point
 import pandas as pd
 import math
 import random
+
 
 #%% functions to cloak one user 
 def get_cloaking_mcp(gdf_traj_nf: gpd.GeoDataFrame, gdf_mcp: gpd.GeoDataFrame, cloakingdist_m, expected_crs=2193): 
@@ -105,11 +111,6 @@ def get_cloaking_mcp_u(traj_gdf, mcp_gdf_ranked, cloaking_dist_m, siglvl):
 
 
 #%% function to get centroid and maxium lenght of MCP/ width of MCP
-import c_mcp_displacement as mcp
-#import geopandas as gpd
-#import shapely
-#from shapely import LineString, segmentize
-#from itertools import combinations
 def get_mcp_info(mcp_gdf):
     # remove MCP where area is 0 (geometry problems)
     n_mcp_b = len(mcp_gdf)
@@ -137,8 +138,6 @@ def get_mcp_info(mcp_gdf):
     return(mcp_gdf)
 
 #%% function for cloaking
-#from shapely.geometry import Point
-
 def get_cloaked_traj(traj_nf, clustered_ranked, mcp_gdf, cloaking_dist_m, siglvl):
     
     # (1) prep clusters for merging
