@@ -65,7 +65,13 @@ def get_cloaking_mcp(gdf_traj_nf: gpd.GeoDataFrame, gdf_mcp: gpd.GeoDataFrame, c
     points_intersect = gpd.sjoin(gdf_traj_nf, gdf_cloakingarea_allc, predicate='intersects') # returns pandas not gdf
     # drop points in polygon / only keep points not in polygon
     cloaked_t = gdf_traj_nf[~gdf_traj_nf.point_id.isin(points_intersect.point_id.unique())]
-    info_loss_per = 100-((100/len(gdf_traj_nf))*(len(gdf_traj_nf)-len(cloaked_t)))
+    # calculate information loss in percentage
+    # info_loss_per = 100-((100/len(gdf_traj_nf))*(len(gdf_traj_nf)-len(cloaked_t)))
+    # info_loss_per = (part/ whole) * 100
+    # whole = len(gdf_traj_nf)
+    # part = len(gdf_traj_nf) - len(cloaked_t)
+    info_loss_per = ((len(gdf_traj_nf) - len(cloaked_t))/ len(gdf_traj_nf)) * 100
+
     print('per of trajectory points removed for user: ', info_loss_per)
 
     # (4) add info on cloaking to cloaked trajectory
