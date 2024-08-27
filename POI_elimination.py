@@ -95,9 +95,7 @@ m = pois_pb_sjoin_2193.explore()
 poi_pt_2193.explore(color = 'red', m=m)
 poi_pt_nb_2193.explore(color = 'black', m=m)
 
-# points are on border or outisde the building --> add small buffer before spatial join / cannot tell which building it should be for some
 #%%
-
 poi_pt_nb_2193.to_file('D:/AdditionalData/poi_pt_n_b_2193.geojson', driver='GeoJSON')
 #%% combined point pois (now whith building footprint) with polygon pois
 print(len(poi_poly_2193))
@@ -116,12 +114,7 @@ print(type(poi_poly_b_2193))
 poi_poly_b_2193
 #%%
 poi_poly_b_2193.explore()
-#%% poi points not associated with a LINZ building footprint
-poi_pt_nb_b5_2193 = poi_pt_nb_2193.copy()
-poi_pt_nb_b5_2193['geometry'] = poi_pt_nb_b15_2193.buffer(5)
-#%%
-m = b_2193_r.explore()
-poi_pt_nb_b5_2193.explore(color='red', m=m)
+
 
 #%%
 %%time
@@ -183,5 +176,44 @@ poi_final_2193_r
 
 
 #%% buffer each POI, as significant locations might be nearby - extra layer of protection
+# GPS error: 15m
+print(poi_final_2193_r.crs)
+poi_final_2193_r_b30 = poi_final_2193_r.copy()
+poi_final_2193_r_b30['geometry'] = poi_final_2193_r_b30.buffer(30)
+poi_final_2193_r_b30.explore()
 
-#%% link unanonymised trajectory points to health care (info on ome work? after clusterin)
+
+#%% link unanonymised trajectory points to health care (info on ome work? after clustering)
+# spatial join / point in polygon
+# polygon: poi_final_2193_r_b30
+# 'raw' trajectories: noise filtered trajectories = traj_gdf_nf_a_2193
+#%%time
+traj_df_nf_a = pd.read_csv('output/UberNear/preprocessing/230524_150524_maike_test_all_noisefiltered.csv')
+
+traj_gdf_nf_a = gpd.GeoDataFrame(traj_df_nf_a, geometry = gpd.points_from_xy(traj_df_nf_a.lng, traj_df_nf_a.lat), crs='EPSG:4326') 
+traj_gdf_nf_a_2193 = traj_gdf_nf_a.to_crs(2193)
+print(traj_gdf_nf_a_2193.crs)
+#%%
+%%time
+# POIs are sensetive to any user, not trajectory id specific
+traj_gdf_nf_a_2193_poi = gpd.sjoin(traj_gdf_nf_a_2193, poi_final_2193_r_b30, how='inner', predicate='intersects') 
+len(traj_gdf_nf_a_2193_poi)
+#%%
+m = poi_final_2193_r_b30.explore(color='red')
+poi_final_2193_r.explore(color='black', m=m)
+gdf_healthcare_i.explore(color='black', m=m)
+traj_gdf_nf_a_2193_poi.head(500).explore(m=m)
+#%%
+traj_gdf_nf_a_2193['proxy_poi'] = np.where(traj_gdf_nf_a_2193['point_id'].isin(traj_gdf_nf_a_2193_poi.point_id.unique()), 'POI health', 999)
+print(traj_gdf_nf_a_2193['proxy_poi'].unique())
+traj_gdf_nf_a_2193.head()
+
+#%%
+traj_gdf_nf_a_2193.head(1000).explore(color='proxi_poi', cmap='viridis') # duplicate location?
+#%%
+print(traj_gdf_nf_a_2193.head(1000).lng.nunique()) # 3
+print(traj_gdf_nf_a_2193.head(1000).lat.nunique()) # 1
+print(traj_gdf_nf_a_2193.head(1000).uid.nunique())
+print(traj_gdf_nf_a_2193.head(1000).uid.unique()) # '05001957978e7d64c4c542c191feb5e9d5365a13'
+print(traj_gdf_nf_a_2193.head(1000).tid.nunique())
+print(traj_gdf_nf_a_2193.head(1000).unix_timestamp.nunique())
