@@ -30,7 +30,7 @@ def randPoint(row):
 
 
 
-#%% function for buffer based on displaced centroid
+# function for buffer based on displaced centroid
 def get_cloakingbuffer_range_(gdf, cloakingdist: range): #, maxdisplcmnt, mindisplcmnt):
     # check crs, must be in m for random point generation and buffering
     print('input crs', gdf.crs)
