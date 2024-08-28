@@ -41,7 +41,7 @@ def get_cloakingbuffer_range_(gdf, cloakingdist: range): #, maxdisplcmnt, mindis
     # A displace centroid of clustered stop points
     #gdf['randPoint_2193'] = gdf.apply(lambda row: randPoint(row.geometry, maxdisplcmnt, mindisplcmnt), axis=1) # returns ValueError
     #gdf['randPoint_2193'] = gdf.apply(lambda x: randPoint((x.geometry), maxdisplcmnt, mindisplcmnt), axis=1)
-    gdf['randPoint_2193'] = gdf.apply(randPoint_, axis=1)
+    gdf['randPoint_2193'] = gdf.apply(randPoint, axis=1)
 
     gdf.set_geometry('randPoint_2193', inplace=True, crs='EPSG:2193')
 
@@ -50,7 +50,6 @@ def get_cloakingbuffer_range_(gdf, cloakingdist: range): #, maxdisplcmnt, mindis
     #cloakingdist_r = random.randint(cloakingdist)
     cloakingdist_r = random.choice(cloakingdist)
     print('random cloaking distance: ', cloakingdist_r)
-
 
     gdf['cloaking_geometry'] = gdf.geometry.buffer(cloakingdist_r)
     gdf.set_geometry('cloaking_geometry', inplace=True, crs='EPSG:2193')
@@ -63,20 +62,6 @@ def get_cloakingbuffer_range_(gdf, cloakingdist: range): #, maxdisplcmnt, mindis
 
 
     return(gdf)
-
-#%% test function for one cluster/mcp
-cp_gdf_t = cp_gdf[cp_gdf['cluster_id'] == '05001957978e7d64c4c542c191feb5e9d5365a13_1'] # point geometry
-cp_gdf_t.explore()
-# change name of geometry column
-cp_gdf_t.rename(columns={'mcp_centroid_geometry': 'geometry'}, inplace=True)
-# setting geometry to MCP geometr
-cp_gdf_t.set_geometry('geometry', inplace=True, crs='EPSG:2193')
-
-#%%
-# test function  
-t_buffer = get_cloakingbuffer_range_(cp_gdf_t, range(100, 150))
-t_buffer.explore()
-#%%
 
 
 
