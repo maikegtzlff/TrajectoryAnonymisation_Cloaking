@@ -77,7 +77,7 @@ def get_cloaking_mcp(gdf_traj_nf: gpd.GeoDataFrame, gdf_mcp: gpd.GeoDataFrame, c
     # (4) add info on cloaking to cloaked trajectory
     # get mcp percentage
     cloaked_t['mcp'] = gdf_mcp.centroid_type_x.dropna().unique()[0].split('_')[0]
-    cloaked_t['cloaking_radius_m'] = cloakingdist_m
+    cloaked_t['range_cloaking_radius_m'] = str(cloakingdist_m)
     cloaked_t['u_info_loss_per'] = info_loss_per
 
     return(cloaked_t, info_loss_per, gdf_cloakingarea_allc)
