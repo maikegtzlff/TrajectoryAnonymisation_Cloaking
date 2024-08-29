@@ -54,7 +54,8 @@ def get_cloakingbuffer_range(gdf, cloakingdist: range): #, maxdisplcmnt, mindisp
     #gdf['cloaking_geometry'] = gdf.geometry.buffer(cloakingdist_r)
     # aim: different buffer distance for each MCP = each row in the gdf
     # apply function row-wise
-    gdf['cloaking_geometry'] = gdf.geometry.apply(buffer(random.choice(cloakingdist)))
+    gdf['cloaking_geometry'] = gdf.geometry.apply(buffer(random.choice(cloakingdist)), axis=1)
+
 
     gdf.set_geometry('cloaking_geometry', inplace=True, crs='EPSG:2193')
     #gdf.to_crs(epsg=4326, inplace=True)
