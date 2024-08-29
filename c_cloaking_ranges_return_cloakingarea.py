@@ -48,14 +48,14 @@ def get_cloaking_mcp(gdf_traj_nf: gpd.GeoDataFrame, gdf_mcp: gpd.GeoDataFrame, c
           gdf_cloakingarea_allc = pd.concat([gdf_cloakingarea_covered, gdf_cloakingarea_refresh], ignore_index=True)    
     # increase cloaking distance if while loop was not successful
     else:
-          print('mcp not covered by input cloaking distance, increasing cloaking distance in 50m intervals until MCP is covered by cloaking area')
-          cloakingdist_m_inreased = cloakingdist_m
+          print('mcp not covered by input cloaking distance, creating new random cloaking distance within range and increasing by 50m')
+          cloakingdist_m_inreased = random.choice(cloakingdist_m)
           while not gdf_cloakingarea_refresh['mcp_covered'].all():
                 # increase cloaking distance
-                cloakingdist_m_inreased = cloakingdist_m_inreased + 50
-                print(f'cloaking at {cloakingdist_m_inreased}')
+                #cloakingdist_m_inreased = cloakingdist_m_inreased + 50
+                #print(f'cloaking at {cloakingdist_m_inreased}')
                 # (1b) generate random cloaking area
-                gdf_cloakingarea_refresh = dicplcmt.get_cloakingbuffer_range(gdf_cloakingarea_refresh, cloakingdist_m_inreased)
+                gdf_cloakingarea_refresh = dicplcmt.get_cloakingbuffer_range(gdf_cloakingarea_refresh, range(cloakingdist_m_inreased, cloakingdist_m_inreased+50)) # expects rang as input
                 # (2b) make sure condition is met
                 gdf_cloakingarea_refresh['mcp_covered'] = gdf_cloakingarea_refresh.apply(dicplcmt.check_mcp_fullycloaked, axis=1)
                 gdf_cloakingarea_refresh['increased_cloaking_distance_m'] = cloakingdist_m_inreased
