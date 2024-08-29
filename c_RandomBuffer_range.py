@@ -41,17 +41,21 @@ def get_cloakingbuffer_range(gdf, cloakingdist: range): #, maxdisplcmnt, mindisp
     # A displace centroid of clustered stop points
     #gdf['randPoint_2193'] = gdf.apply(lambda row: randPoint(row.geometry, maxdisplcmnt, mindisplcmnt), axis=1) # returns ValueError
     #gdf['randPoint_2193'] = gdf.apply(lambda x: randPoint((x.geometry), maxdisplcmnt, mindisplcmnt), axis=1)
-    gdf['randPoint_2193'] = gdf.apply(randPoint, axis=1)
+    gdf['randPoint_2193'] = gdf.apply(randPoint, axis=1) # axis=1 to apply function row-wise
 
     gdf.set_geometry('randPoint_2193', inplace=True, crs='EPSG:2193')
 
 
     # B buffer displaced centroid and assign geometry to gdf
-    #cloakingdist_r = random.randint(cloakingdist)
-    cloakingdist_r = random.choice(cloakingdist)
-    print('random cloaking distance: ', cloakingdist_r)
+    #cloakingdist_r = random.choice(cloakingdist)
+    #print('random cloaking distance: ', cloakingdist_r)
 
-    gdf['cloaking_geometry'] = gdf.geometry.buffer(cloakingdist_r)
+    # issue: same buffer distance applied to full gdf
+    #gdf['cloaking_geometry'] = gdf.geometry.buffer(cloakingdist_r)
+    # aim: different buffer distance for each MCP = each row in the gdf
+    # apply function row-wise
+    gdf['cloaking_geometry'] = gdf.geometry.apply(buffer(random.choice(cloakingdist)))
+
     gdf.set_geometry('cloaking_geometry', inplace=True, crs='EPSG:2193')
     #gdf.to_crs(epsg=4326, inplace=True)
     print('output crs', gdf.crs)
