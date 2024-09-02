@@ -42,9 +42,9 @@ def get_polygon_width(polygon):
 # function for buffer based on displaced centroid
 def get_cloakingbuffer_range(mcp_cntrid, cloakingdist: range): #, maxdisplcmnt, mindisplcmnt):
     # check crs, must be in m for random point generation and buffering
-    print('input crs', gdf.crs)
-    if gdf.crs != 'epsg:2193':
-        gdf = gdf.to_crs('EPSG:2193') 
+    print('input crs', mcp_cntrid.crs)
+    if mcp_cntrid.crs != 'epsg:2193':
+        mcp_cntrid = mcp_cntrid.to_crs('EPSG:2193') 
         print('set crs to 2193 to process distances in meters')    
 
     # already proivded as input
