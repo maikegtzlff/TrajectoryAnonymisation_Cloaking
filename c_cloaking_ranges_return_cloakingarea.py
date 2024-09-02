@@ -26,7 +26,7 @@ def get_cloaking_mcp(gdf_traj_nf: gpd.GeoDataFrame, gdf_mcp: gpd.GeoDataFrame, c
         gdf_mcp.to_crs(expected_crs, inplace=True)
         print(gdf_mcp.crs)
     
-    # (1) generate buffered random point
+    # (1) generate buffered random point aka 'cloaking_geometry'
     gdf_cloakingarea = dicplcmt.get_cloakingbuffer_range(gdf_mcp, cloakingdist_m)
 
     # (2) ensure mcp is fully covered by cloaking area
@@ -54,13 +54,11 @@ def get_cloaking_mcp(gdf_traj_nf: gpd.GeoDataFrame, gdf_mcp: gpd.GeoDataFrame, c
           cloakingdist_m_inreased = random.choice(cloakingdist_m)
           while not gdf_cloakingarea_refresh['mcp_covered'].all():
                 # increase cloaking distance
-                #cloakingdist_m_inreased = cloakingdist_m_inreased + 50
-                #print(f'cloaking at {cloakingdist_m_inreased}')
                 # (1b) generate random cloaking area
-                gdf_cloakingarea_refresh = dicplcmt.get_cloakingbuffer_range(gdf_cloakingarea_refresh, range(cloakingdist_m_inreased, cloakingdist_m_inreased+50)) # expects rang as input
+                gdf_cloakingarea_refresh = dicplcmt.get_cloakingbuffer_range(gdf_cloakingarea_refresh, range(cloakingdist_m_inreased, cloakingdist_m_inreased+50)) # expects range as input
                 # (2b) make sure condition is met
                 gdf_cloakingarea_refresh['mcp_covered'] = gdf_cloakingarea_refresh.apply(dicplcmt.check_mcp_fullycloaked, axis=1)
-                gdf_cloakingarea_refresh['increased_cloaking_distance_m'] = cloakingdist_m_inreased
+                gdf_cloakingarea_refresh['increased_cloaking_distance_m'] = True
           gdf_cloakingarea_allc = pd.concat([gdf_cloakingarea_covered, gdf_cloakingarea_refresh], ignore_index=True)    
 
     # (3) cloaking: point in polygon
@@ -172,6 +170,7 @@ def get_cloaked_traj(traj_nf, clustered_ranked, mcp_gdf, cloaking_dist_m, siglvl
     mcp_info = get_mcp_info(mcp_gdf)
     # right join to maintain MCP geometry - aka point geometry of centroid
     mcp_ranked = mcp_info.merge(clustered_ranked_centroid,  on='cluster_id', how='right')
+    print('got MCP length and centroid')
 
     # (3) cloaking noise filtered trajectories
     cloaked_t_df, cloakingarea_t_gdf = get_cloaking_mcp_u(traj_nf, mcp_ranked, cloaking_dist_m, siglvl)

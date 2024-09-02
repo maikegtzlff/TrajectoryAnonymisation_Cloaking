@@ -32,44 +32,45 @@ def randPoint(row):
     return pd.Series({'rndpt': Point(long_rand, lat_rand)})
 
 
+# 
+def get_polygon_width(polygon):
+    if polygon.is_empty:
+        return 0
+    minx, miny, maxx, maxy = polygon.bounds
+    return(maxx - minx)
 
 # function for buffer based on displaced centroid
-def get_cloakingbuffer_range(gdf, cloakingdist: range): #, maxdisplcmnt, mindisplcmnt):
+def get_cloakingbuffer_range(mcp_cntrid, cloakingdist: range): #, maxdisplcmnt, mindisplcmnt):
     # check crs, must be in m for random point generation and buffering
     print('input crs', gdf.crs)
     if gdf.crs != 'epsg:2193':
         gdf = gdf.to_crs('EPSG:2193') 
         print('set crs to 2193 to process distances in meters')    
 
-    # A displace centroid of clustered stop points
-    #gdf['randPoint_2193'] = gdf.apply(lambda row: randPoint(row.geometry, maxdisplcmnt, mindisplcmnt), axis=1) # returns ValueError
-    #gdf['randPoint_2193'] = gdf.apply(lambda x: randPoint((x.geometry), maxdisplcmnt, mindisplcmnt), axis=1)
-    gdf['randPoint_2193'] = gdf.apply(randPoint, axis=1) # axis=1 to apply function row-wise
-    gdf.set_geometry('randPoint_2193', inplace=True, crs='EPSG:2193')
+    # already proivded as input
+    # A get centroid and longest line of MCP
+    #cp_gdf_u_c = get_mcp_info(gdf)
+    #print(cp_gdf_u_c.geometry.name)
+    # B displace centroid of clustered stop points
+    #gdf['randPoint_2193'] = gdf.apply(randPoint, axis=1) # axis=1 to apply function row-wise
+    #gdf.set_geometry('randPoint_2193', inplace=True, crs='EPSG:2193')
 
 
     # B buffer displaced centroid and assign geometry to gdf
-    #cloakingdist_r = random.choice(cloakingdist)
-    #print('random cloaking distance: ', cloakingdist_r)
-
-    # issue: same buffer distance applied to full gdf
-    #gdf['cloaking_geometry'] = gdf.geometry.buffer(cloakingdist_r)
     # aim: different buffer distance for each MCP = each row in the gdf
     # apply function row-wise
-    gdf['cloaking_geometry'] = gdf.randPoint_2193.apply(buffer(random.choice(cloakingdist)), axis=1)
-    #gdf['cloaking_geometry'] = gdf['randPoint_2193'].apply(lambda geom: geom.buffer(cloakingdist))
-
-
-    gdf.set_geometry('cloaking_geometry', inplace=True, crs='EPSG:2193')
+    mcp_cntrid['cloaking_geometry'] = mcp_cntrid['randPoint_2193'].apply(lambda geom: geom.buffer(random.choice(cloakingdist)))
+    mcp_cntrid_clk = mcp_cntrid.set_geometry('cloaking_geometry', crs='EPSG:2193')
+    
     #gdf.to_crs(epsg=4326, inplace=True)
     print('output crs', gdf.crs)
+
     # add info on buffer distance to gdf
-    gdf['cloaking_distance_m'] = cloakingdist_r
-    gdf['range_cloaking_distance_m'] = str(cloakingdist)
+    mcp_cntrid_clk['range_cloaking_distance_m'] = str(cloakingdist)
+    mcp_cntrid_clk['cloaking_distance_m'] = (mcp_cntrid_clk['cloaking_geometry'].apply(get_polygon_width))/2
+    print('generated cloaking geometry')
 
-
-
-    return(gdf)
+    return(mcp_cntrid_clk)
 
 
 
