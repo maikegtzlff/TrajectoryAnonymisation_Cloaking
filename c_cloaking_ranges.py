@@ -87,9 +87,10 @@ c_gdf
 
 
 #%% repeat cloaking 100 times
-cp_gdf = gpd.read_file('output/UberNear/displacement/mcp/sfdf_cp_2.gpkg')
-cp_gdf['centroid_type']='95mcp_centroid'
-mcp_gdf_poly = cp_gdf.copy()
+# no need to reload file, changed function so that input df is not manipulated
+#cp_gdf = gpd.read_file('output/UberNear/displacement/mcp/sfdf_cp_2.gpkg')
+#cp_gdf['centroid_type']='95mcp_centroid'
+#mcp_gdf_poly = cp_gdf.copy()
 
 t_cloaked_95mcp_100_1_l = []
 t_cloakingarea_95mcp_100_1_l = []
