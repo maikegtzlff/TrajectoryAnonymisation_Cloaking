@@ -1,5 +1,7 @@
 #%%
 import c_RandomBuffer_range as dicplcmt
+from importlib import reload
+reload(dicplcmt)
 import c_mcp_displacement as mcp
 #from shapely import LineString, segmentize
 #from itertools import combinations
@@ -100,11 +102,14 @@ def get_cloaking_mcp_u(traj_gdf, mcp_gdf_ranked, cloaking_dist_m, siglvl):
         # select mcp for this user
         cloakingarea_u = mcp_gdf_ranked.loc[mcp_gdf_ranked['uid'] == u].reset_index(drop=True)
         # subset rank of significant location
-        cloakingarea_u_r = cloakingarea_u.loc[cloakingarea_u['rank'] <= siglvl ].reset_index(drop=True)
+        cloakingarea_u_r = cloakingarea_u.loc[cloakingarea_u['rank'] <= siglvl].reset_index(drop=True)
         print(f'number of buffers based on {siglvl} significant locations of user ', cloakingarea_u_r.shape[0]) # as many buffers as significant locations
+        # these are not buffers yet, these are the input MCPs accprding to significance level
 
         # cloaking
         cloaked_trajectory, info_loss, cloakingarea_gdf = get_cloaking_mcp(t_u, cloakingarea_u_r, cloaking_dist_m)
+        # different buffers have the same size, distance should be random for each buffer.
+
         # add info on significance level cloaked
         cloaked_trajectory['sig_rank_cloaked'] = siglvl
 
@@ -125,28 +130,28 @@ def get_cloaking_mcp_u(traj_gdf, mcp_gdf_ranked, cloaking_dist_m, siglvl):
 def get_mcp_info(mcp_gdf):
     # remove MCP where area is 0 (geometry problems)
     n_mcp_b = len(mcp_gdf)
-    mcp_gdf.drop(mcp_gdf[mcp_gdf['area'] == 0].index, inplace=True) # dropping clusters because their MCP is 0
-    print('number of mcp with 0m2 removed:', n_mcp_b - len(mcp_gdf))
+    mcp_gdf_d = mcp_gdf.drop(mcp_gdf[mcp_gdf['area'] == 0].index) # dropping clusters because their MCP is 0
+    print('number of mcp with 0m2 removed:', len(mcp_gdf) - len(mcp_gdf_d))
 
     # Create a column of densified geometry (vertices inserted every x distance).
     # Shorter length = more accurate longest line but longer computation time. Start with a high value and lower it,
     # until the accuracy of the longest line is acceptable. Otherwise the script will be very slow for large datasets.
-    mcp_gdf['densified_geometry'] = mcp_gdf.apply(
+    mcp_gdf_d['densified_geometry'] = mcp_gdf_d.apply(
         lambda x: shapely.segmentize(geometry=x.geometry, max_segment_length=100), axis=1) #Insert extra vertices every 100 m.
-    mcp_gdf['longestline'] = mcp_gdf.densified_geometry.apply(mcp.get_longestline) #Apply the function
+    mcp_gdf_d['longestline'] = mcp_gdf_d.densified_geometry.apply(mcp.get_longestline) #Apply the function
     # get length of longest line
-    mcp_gdf['length_ll_m'] = mcp_gdf['longestline'].length
+    mcp_gdf_d['length_ll_m'] = mcp_gdf_d['longestline'].length
     # rename columns to match other df
-    mcp_gdf.rename(columns={'id':'cluster_id'}, errors='raise', inplace='True')
+    mcp_gdf_d.rename(columns={'id':'cluster_id'}, errors='raise', inplace='True')
     # get info on mcp type
-    mcp_gdf['centroid_type']='95mcp_centroid'
+    mcp_gdf_d['centroid_type']='95mcp_centroid'
 
     # get centroid of mcp and set geometry to centroid
-    mcp_gdf['mcp_centroid_geometry'] = mcp_gdf.centroid
-    mcp_gdf.rename(columns={'geometry':'mcp_geometry'}, inplace=True) # rename original geometry colums
-    mcp_gdf.set_geometry('mcp_centroid_geometry', inplace=True)
+    mcp_gdf_d['mcp_centroid_geometry'] = mcp_gdf_d.centroid
+    mcp_gdf_d.rename(columns={'geometry':'mcp_geometry'}, inplace=True) # rename original geometry colums
+    mcp_gdf_d.set_geometry('mcp_centroid_geometry', inplace=True)
 
-    return(mcp_gdf)
+    return(mcp_gdf_d)
 
 #%% function for cloaking
 def get_cloaked_traj(traj_nf, clustered_ranked, mcp_gdf, cloaking_dist_m, siglvl):
@@ -163,9 +168,9 @@ def get_cloaked_traj(traj_nf, clustered_ranked, mcp_gdf, cloaking_dist_m, siglvl
     clustered_ranked_centroid['centroid_type']='cluster_centroid'
 
     #(2) link MCP back to clusters to get info on cluster rank etc
-    # get info on MCP
+    # get info on MCP - adds length of longest line in m and finds centroid
     mcp_info = get_mcp_info(mcp_gdf)
-    # right join to maintain MCP geometry
+    # right join to maintain MCP geometry - aka point geometry of centroid
     mcp_ranked = mcp_info.merge(clustered_ranked_centroid,  on='cluster_id', how='right')
 
     # (3) cloaking noise filtered trajectories
