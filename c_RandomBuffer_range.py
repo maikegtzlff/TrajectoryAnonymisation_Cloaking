@@ -51,16 +51,17 @@ def get_cloakingbuffer_range(mcp_cntrid, cloakingdist: range): #, maxdisplcmnt, 
     # A get centroid and longest line of MCP
     #cp_gdf_u_c = get_mcp_info(gdf)
     #print(cp_gdf_u_c.geometry.name)
+
     # B displace centroid of clustered stop points
-    #gdf['randPoint_2193'] = gdf.apply(randPoint, axis=1) # axis=1 to apply function row-wise
-    #gdf.set_geometry('randPoint_2193', inplace=True, crs='EPSG:2193')
+    mcp_cntrid['randPoint_2193'] = mcp_cntrid.apply(randPoint, axis=1) # axis=1 to apply function row-wise
+    mcp_cntrid_rndm = mcp_cntrid.set_geometry('randPoint_2193', crs='EPSG:2193')
 
 
-    # B buffer displaced centroid and assign geometry to gdf
+    # C buffer displaced centroid and assign geometry to gdf
     # aim: different buffer distance for each MCP = each row in the gdf
     # apply function row-wise
-    mcp_cntrid['cloaking_geometry'] = mcp_cntrid['randPoint_2193'].apply(lambda geom: geom.buffer(random.choice(cloakingdist)))
-    mcp_cntrid_clk = mcp_cntrid.set_geometry('cloaking_geometry', crs='EPSG:2193')
+    mcp_cntrid_rndm['cloaking_geometry'] = mcp_cnmcp_cntrid_rndmrid['randPoint_2193'].apply(lambda geom: geom.buffer(random.choice(cloakingdist)))
+    mcp_cntrid_clk = mcp_cntrid_rndm.set_geometry('cloaking_geometry', crs='EPSG:2193')
     
     #gdf.to_crs(epsg=4326, inplace=True)
     print('output crs', gdf.crs)
