@@ -11,8 +11,10 @@ import random
 # This function expects a Shapely Point geometry and Buffer radius as input.
 def randPoint(row):
     # maximum displacement = half the widest length of the mcp
-    pt = row['geometry']
-    maxdisplcmnt=row.length_ll_m/2
+    # maximum displacement = half the widest length of the mcp
+    # gdf.geometry.name
+    pt = row['mcp_centroid_geometry']
+    maxdisplcmnt=row['length_ll_m']/2
     mindisplcmnt = 0
     
     # Determine radius as the buffer multiplied by a random decimal value between 0 and 1
@@ -26,6 +28,7 @@ def randPoint(row):
     lat_rand = pt.y + r * math.sin(theta)
     
     # Return the random Point geometry
+    #print('generated random point')
     return pd.Series({'rndpt': Point(long_rand, lat_rand)})
 
 
@@ -42,7 +45,6 @@ def get_cloakingbuffer_range(gdf, cloakingdist: range): #, maxdisplcmnt, mindisp
     #gdf['randPoint_2193'] = gdf.apply(lambda row: randPoint(row.geometry, maxdisplcmnt, mindisplcmnt), axis=1) # returns ValueError
     #gdf['randPoint_2193'] = gdf.apply(lambda x: randPoint((x.geometry), maxdisplcmnt, mindisplcmnt), axis=1)
     gdf['randPoint_2193'] = gdf.apply(randPoint, axis=1) # axis=1 to apply function row-wise
-
     gdf.set_geometry('randPoint_2193', inplace=True, crs='EPSG:2193')
 
 
@@ -54,7 +56,8 @@ def get_cloakingbuffer_range(gdf, cloakingdist: range): #, maxdisplcmnt, mindisp
     #gdf['cloaking_geometry'] = gdf.geometry.buffer(cloakingdist_r)
     # aim: different buffer distance for each MCP = each row in the gdf
     # apply function row-wise
-    gdf['cloaking_geometry'] = gdf.geometry.apply(buffer(random.choice(cloakingdist)), axis=1)
+    gdf['cloaking_geometry'] = gdf.randPoint_2193.apply(buffer(random.choice(cloakingdist)), axis=1)
+    #gdf['cloaking_geometry'] = gdf['randPoint_2193'].apply(lambda geom: geom.buffer(cloakingdist))
 
 
     gdf.set_geometry('cloaking_geometry', inplace=True, crs='EPSG:2193')
