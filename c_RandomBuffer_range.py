@@ -64,7 +64,7 @@ def get_cloakingbuffer_range(mcp_cntrid, cloakingdist: range): #, maxdisplcmnt, 
     mcp_cntrid_clk = mcp_cntrid_rndm.set_geometry('cloaking_geometry', crs='EPSG:2193')
     
     #gdf.to_crs(epsg=4326, inplace=True)
-    print('output crs', gdf.crs)
+    print('output crs', mcp_cntrid_clk.crs)
 
     # add info on buffer distance to gdf
     mcp_cntrid_clk['range_cloaking_distance_m'] = str(cloakingdist)
