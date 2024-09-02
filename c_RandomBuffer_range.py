@@ -60,7 +60,7 @@ def get_cloakingbuffer_range(mcp_cntrid, cloakingdist: range): #, maxdisplcmnt, 
     # C buffer displaced centroid and assign geometry to gdf
     # aim: different buffer distance for each MCP = each row in the gdf
     # apply function row-wise
-    mcp_cntrid_rndm['cloaking_geometry'] = mcp_cnmcp_cntrid_rndmrid['randPoint_2193'].apply(lambda geom: geom.buffer(random.choice(cloakingdist)))
+    mcp_cntrid_rndm['cloaking_geometry'] = mcp_cntrid_rndm['randPoint_2193'].apply(lambda geom: geom.buffer(random.choice(cloakingdist)))
     mcp_cntrid_clk = mcp_cntrid_rndm.set_geometry('cloaking_geometry', crs='EPSG:2193')
     
     #gdf.to_crs(epsg=4326, inplace=True)
