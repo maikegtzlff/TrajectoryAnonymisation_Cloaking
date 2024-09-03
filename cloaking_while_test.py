@@ -135,28 +135,61 @@ def get_cloaked_traj(gdf_traj_nf: gpd.GeoDataFrame, gdf_mcp: gpd.GeoDataFrame, c
 
     # (1) cloaking: point in polygon
     # identify points to remove from trajectory
-    points_intersect = gpd.sjoin(gdf_traj_nf, cloakingarea_covered, predicate='intersects') # returns pandas not gdf
+    points_intersect = gpd.sjoin(gdf_traj_nf, cloakingarea_covered, predicate='intersects') 
     print('points to remove:', type(points_intersect))
     # removing points from trajectory
     cloaked_t = gdf_traj_nf[~gdf_traj_nf.point_id.isin(points_intersect.point_id.unique())]
 
     # want to keep information on how many trajectories/MCPs have been cloaked at an increased ranged
 
-    return(cloaked_t)
+    return(cloaked_t, points_intersect)
 
     
 #%%
-get_cloaked_traj(t_u, l_mcp_u_info, range(100,151))
+%%time
+cloaked_t_u, points_intersect_u = get_cloaked_traj(t_u, l_mcp_u_info, range(100,151))
+points_intersect_u #uid
+#%% number of trajectory points cloaked by different cloaking distances
+points_intersect_u_ranges = points_intersect_u.groupby(['uid', 'range_cloaking_distance_m']).size().reset_index()
+total_pts_cloaked = points_intersect_u_ranges[0].sum()
+total_pts_cloaked
 
 #%%
+# Group by 'Category' and count occurrences
+grouped_counts = points_intersect_u.groupby(['uid', 'range_cloaking_distance_m']).size()
+
+# Calculate the total count
+total_count = grouped_counts.sum()
+
+# Calculate the percentage for each group
+percentages = (grouped_counts / total_count) * 100
+
+# Combine the counts and percentages into a DataFrame
+result = pd.DataFrame({
+    'Count': grouped_counts,
+    'Percentage': percentages
+})
+
+print(result)
+
+#%%
+m = u_mcp.explore(color='red')
+points_intersect_u.explore(m=m, style_kwds={"fillOpacity": 0.01})
+l_mcp_u_info.geometry.explore(m=m, color='black')
+
+#%% function to apply cloaking to each users individually
+
+#%% test on bigger sample
+%%time
+
+
+
+
 
 
     #%%
 
-    # (3) cloaking: point in polygon
-    points_intersect = gpd.sjoin(gdf_traj_nf, gdf_cloakingarea_allc, predicate='intersects') # returns pandas not gdf
-    # drop points in polygon / only keep points not in polygon
-    cloaked_t = gdf_traj_nf[~gdf_traj_nf.point_id.isin(points_intersect.point_id.unique())]
+
     # calculate information loss in percentage
     # info_loss_per = 100-((100/len(gdf_traj_nf))*(len(gdf_traj_nf)-len(cloaked_t)))
     # info_loss_per = (part/ whole) * 100
