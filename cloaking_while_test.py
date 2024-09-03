@@ -446,7 +446,7 @@ D_l_mcp_u_info.head()
 
 
 #%% 
-def get_cloaked_traj_final_prep(gdf_traj_nf: gpd.GeoDataFrame, 
+def get_cloaked_traj_final_prep_(gdf_traj_nf: gpd.GeoDataFrame, 
                            gdf_mcp: gpd.GeoDataFrame, clustered_ranked, siglvl, 
                            cloakingdist_m, n_increase = 51, n_iteration = 500, 
                            expected_crs=2193):
@@ -487,6 +487,13 @@ def get_cloaked_traj_final_prep(gdf_traj_nf: gpd.GeoDataFrame,
     # (1c) subset MCPs based on level of significance
     mcp_sig = mcp_ranked.loc[mcp_ranked['rank'] <= siglvl].reset_index(drop=True)
 
+    # tidy up df
+    print(mcp_sig['id'].equals(mcp_sig['cluster_id']), 'expected True')
+    if mcp_sig['id'].equals(mcp_sig['cluster_id']):
+        mcp_sig.drop(columns=['id'], inplace=True)
+    mcp_sig.rename(columns={'centroid_type_x':'MCP_type'}, errors='raise', inplace='True')
+    mcp_sig.drop(columns=['centroid_type_y'], inplace=True)
+
     # (1d) pre-process MCPs (find width and centroid)
     l_mcp_u_info = get_mcp_info_f(mcp_sig)
     print('got MCP length and centroid')
@@ -523,6 +530,15 @@ def get_cloaked_traj_final_prep(gdf_traj_nf: gpd.GeoDataFrame,
 
 
     return(cloaked_t_gdf, ptscloaked_gdf)
+#%%
+%%time
+t_cloaked_t_gdf_, t_ptscloaked_gdf_ = get_cloaked_traj_final_prep_(t_u, l_mcp_u, c_dist_stp_r10, 5, range(100, 151))
+t_cloaked_t_gdf_.head()
+#%%
+print(t_ptscloaked_gdf_.columns)
+t_ptscloaked_gdf_.head()
+
+
 
 #%%
 %%time
