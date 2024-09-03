@@ -20,6 +20,18 @@ l_mcp_u_info.head()
 
 
 
+#%% 
+import c_RandomBuffer_range as dicplcmt
+from importlib import reload
+reload(dicplcmt)
+import c_mcp_displacement as mcp
+
+import geopandas as gpd
+import shapely
+from shapely import Point
+import pandas as pd
+import math
+import random
 
 #%% functions to cloak one user 
 def get_cloaking_mcp_iteration(gdf_mcp, cloakingdist_m, n_iteration = 500): 
@@ -209,7 +221,6 @@ def get_cloaked_traj_final(gdf_traj_nf: gpd.GeoDataFrame,
     # (1a) prep clusters for merging
     # drop duplicate clusters, only interested in one point represneting the cluster centroid and rank
     clustered_ranked_centroid = clustered_ranked.drop_duplicates(subset=['cluster_id'])
-
     # set geometry to centroid
     clustered_ranked_centroid['cluster_centroid_geom_2193'] = clustered_ranked_centroid.apply(lambda row: Point(row['centroid_lng_2193'], row['centroid_lat_2193']), axis=1)
     clustered_ranked_centroid.set_geometry('cluster_centroid_geom_2193')
@@ -232,10 +243,16 @@ def get_cloaked_traj_final(gdf_traj_nf: gpd.GeoDataFrame,
     # (1c) subset MCPs based on level of significance
     mcp_sig = mcp_ranked.loc[mcp_ranked['rank'] <= siglvl].reset_index(drop=True)
 
+    # tidy up df
+    print(mcp_sig['id'].equals(mcp_sig['cluster_id']), 'expected True')
+    if mcp_sig['id'].equals(mcp_sig['cluster_id']):
+        mcp_sig.drop(columns=['id'], inplace=True)
+    mcp_sig.rename(columns={'centroid_type_x':'MCP_type'}, errors='raise', inplace='True')
+    mcp_sig.drop(columns=['centroid_type_y'], inplace=True)
+
     # (1d) pre-process MCPs (find width and centroid)
     l_mcp_u_info = get_mcp_info_f(mcp_sig)
     print('got MCP length and centroid')
-
 
 
     # (2) apply cloaking by user
@@ -270,275 +287,38 @@ def get_cloaked_traj_final(gdf_traj_nf: gpd.GeoDataFrame,
 
     return(cloaked_t_gdf, ptscloaked_gdf)
 
-#%%
-import c_RandomBuffer_range as dicplcmt
-from importlib import reload
-reload(dicplcmt)
-import c_mcp_displacement as mcp
 
-import geopandas as gpd
-import shapely
-from shapely import Point
-import pandas as pd
-import math
-import random
 #%% test on bigger sample
 %%time
 t_cloaked_t_gdf, t_ptscloaked_gdf = get_cloaked_traj_final(t_u, l_mcp_u, c_dist_stp_r10, 5, range(100, 151))
 t_cloaked_t_gdf.head()
 #%%
-t_ptscloaked_gdf.columns
-#%% rename columns
-t_ptscloaked_gdf_cr = t_ptscloaked_gdf.copy()
-t_ptscloaked_gdf_cr.reset_index(inplace=True)
+print(t_ptscloaked_gdf.columns)
+print(t_ptscloaked_gdf.columns[t_ptscloaked_gdf.columns.str.startswith('uid')])
+t_ptscloaked_gdf['uid_left'].equals(t_ptscloaked_gdf['uid_right']) # True, can drop one and rename to uid
 
-# New column names
-new_column_names = [['nzl', 'uid_left', 'lat', 'lng', 'unix_timestamp', 'geom',
-       'datetime_gmt', 'datetime_gmt_tz', 'datetime', 'date', 'tid',
-       'point_id', 'geometry', 'hour', 'proxy_poi', 's_to_previous_point',
-       'index_right', 'cluster_id_17', 'area', 'mcp_geometry', 'centroid_type_x',
-       'uid_right', 'cluster_id_22', 'sum_time_cluster_sec',
-       'sum_time_allclusters_sec', 'ratio_duration_cluster',
-       'n_visits_total_cluster', 'n_visits_total_u', 'ratio_freq_cluster',
-       'w_average', 'rank', 'centroid_lat_2193', 'centroid_lng_2193',
-       'geometry_centroid', 'distance_stpc_m', 'max_dist_centroid_m',
-       'cluster_geometry', 'cluster_centroid_geom_2193', 'centroid_type_y',
-       'densified_geometry', 'longestline', 'length_ll_m', 'centroid_type',
-       'mcp_centroid_geometry', 'randPoint_2193', 'range_cloaking_distance_m',
-       'cloaking_distance_m', 'mcp_covered', 'mcp_covered_loop',
-       'mcp_covered_witin_input_range', 'og_input_range', 'sig_rank_cloaked']]
+#%% number of trajectory points cloaked by different cloaking distances
+# Group by cloaking range and count occurrences
+points_intersect_u_ranges = t_ptscloaked_gdf.groupby(['uid', 'range_cloaking_distance_m']).size()
 
-# Rename columns
-t_ptscloaked_gdf_cr.columns = new_column_names
+# Calculate the percentage for each range
+ranges_percentages = (points_intersect_u_ranges / points_intersect_u_ranges.sum()) * 100
 
-t_ptscloaked_gdf_cr['cluster_id_17'].equals(t_ptscloaked_gdf_cr['cluster_id_22'])
-#%%
-t_ptscloaked_gdf_cr['cluster_id_17'].reset_index(drop=True).equals(t_ptscloaked_gdf_cr['cluster_id_22'].reset_index(drop=True))
-#%%
-mask = t_ptscloaked_gdf_cr['cluster_id_17'] != t_ptscloaked_gdf_cr['cluster_id_22']
-#%%
-df_not_equal = t_ptscloaked_gdf_cr[t_ptscloaked_gdf_cr['cluster_id_17'] != t_ptscloaked_gdf_cr['cluster_id_22']]
-df_not_equal
-#%%
-# Use the mask to filter the DataFrame
-df_not_equal = t_ptscloaked_gdf_cr[mask]
-df_not_equal
+# Combine the counts and percentages into a DataFrame
+result = pd.DataFrame({
+    'Count': points_intersect_u_ranges,
+    'Percentage': ranges_percentages
+})
 
-#%%
-c17 = t_ptscloaked_gdf_cr['cluster_id_17'].copy().reset_index(drop=True)
-c22 = t_ptscloaked_gdf_cr['cluster_id_22'].copy().reset_index(drop=True)
-print(type(c17))
-print(type(c22))
-#%%
-c17.equals(c22) # False
-#%%
-print(c17.columns) #MultiIndex([('cluster_id_17',)],
-
-c17.rename(columns={'cluster_id_17':'cluster_id'}, errors='raise', inplace='True') #KeyError: "['cluster_id_17'] not found in axis"
-
-c22.rename(columns={'cluster_id_22':'cluster_id'}, errors='raise', inplace='True')
-
-
-c17 == c22 #ValueError: Can only compare identically-labeled (both index and columns) DataFrame objects
-
-
-
-#%% two cluster_id columns for some reason
-t_ptscloaked_gdf.groupby(['uid_left', 'cluster_id'])['cloaking_distance_m'].apply(lambda x: x.unique())
-
+result
 
 ######################################
 ######################################
 ######################################
-#%%#
+
+
+
 #%%
-import c_RandomBuffer_range as dicplcmt
-from importlib import reload
-reload(dicplcmt)
-import c_mcp_displacement as mcp
-
-import geopandas as gpd
-import shapely
-from shapely import Point
-import pandas as pd
-import math
-import random
-
-# %% function to apply cloaking to each users individually
-def get_cloaked_traj_final_prep(gdf_traj_nf: gpd.GeoDataFrame, 
-                           gdf_mcp: gpd.GeoDataFrame, clustered_ranked, siglvl, 
-                           cloakingdist_m, n_increase = 51, n_iteration = 500, 
-                           expected_crs=2193):
-    
-    # (0) check input requirements
-    # trajectory must be a gdf in 2193
-    if gdf_traj_nf.crs != expected_crs or gdf_mcp.crs != expected_crs: 
-        print(f'gdf must be in {expected_crs}, but got {gdf_traj_nf.crs} for gdf_traj_nf, {gdf_mcp.crs} for gdf_mcp') 
-        print('transforming crs')
-        gdf_traj_nf.to_crs(expected_crs, inplace=True)
-        print(gdf_traj_nf.crs)
-        gdf_mcp.to_crs(expected_crs, inplace=True)
-        print(gdf_mcp.crs)
-        print(' ')
-
-    # (1a) prep clusters for merging
-    # drop duplicate clusters, only interested in one point represneting the cluster centroid and rank
-    clustered_ranked_centroid = clustered_ranked.drop_duplicates(subset=['cluster_id'])
-    # set geometry to centroid
-    clustered_ranked_centroid['cluster_centroid_geom_2193'] = clustered_ranked_centroid.apply(lambda row: Point(row['centroid_lng_2193'], row['centroid_lat_2193']), axis=1)
-    clustered_ranked_centroid.set_geometry('cluster_centroid_geom_2193')
-    # clean up df
-    # remove columns linked to individual stop points
-    clustered_ranked_centroid.drop(columns=['stop_id', 'geometry_stoppoint', 'start_time', 'end_time','traj_id', 'duration_s', 'lng', 'lat', 'cluster', 'lng_2193', 'lat_2193'], inplace=True)
-    clustered_ranked_centroid['centroid_type']='cluster_centroid'
-
-    # (1b) link MCP back to clusters to get info on cluster rank etc
-    # left join to maintain MCP geometry - aka point geometry of centroid
-    # left join to only maintain info on clusters with an MCP
-    # rename geometry column, so that geometry of MCP remains as geometry for gpd after merge
-    clustered_ranked_centroid.rename(columns={'geometry': 'cluster_geometry'}, inplace=True)
-    mcp_ranked = gdf_mcp.merge(clustered_ranked_centroid,  left_on='id', right_on='cluster_id', how='left')
-    print(type(gdf_mcp))
-    print(type(clustered_ranked_centroid))
-    print(type(mcp_ranked))
-
-
-    # (1c) subset MCPs based on level of significance
-    mcp_sig = mcp_ranked.loc[mcp_ranked['rank'] <= siglvl].reset_index(drop=True)
-
-    # tidy up df
-    print(mcp_sig['id'].equals(mcp_sig['cluster_id']), 'expected True')
-    if mcp_sig['id'].equals(mcp_sig['cluster_id']):
-        mcp_sig.drop(columns=['id'], inplace=True)
-    mcp_sig.rename(columns={'centroid_type_x':'MCP_type'}, errors='raise', inplace='True')
-    mcp_sig.drop(columns=['centroid_type_y'], inplace=True)
-
-    # (1d) pre-process MCPs (find width and centroid)
-    l_mcp_u_info = get_mcp_info_f(mcp_sig)
-    print('got MCP length and centroid')
-
-    return(clustered_ranked_centroid, mcp_ranked, mcp_sig, l_mcp_u_info)
-
-
-
-#%% test generated inputs for 
-%%time
-A_clustered_ranked_centroid, B_mcp_ranked, C_mcp_sig, D_l_mcp_u_info = get_cloaked_traj_final_prep(t_u, l_mcp_u, c_dist_stp_r10, 5, range(100, 151))
-#%%
-print(type(A_clustered_ranked_centroid))
-print(A_clustered_ranked_centroid.columns)
-A_clustered_ranked_centroid.head()
-#%%
-print(type(B_mcp_ranked))
-print(B_mcp_ranked.columns) # centroid_type_x, centroid_type_y
-B_mcp_ranked.head()
-#%%
-print(type(C_mcp_sig))
-print(C_mcp_sig.columns) 
-C_mcp_sig.head()
-# why is cluster_geometry a point?
-
-#%% output of get_mcp_info_f function
-print(type(D_l_mcp_u_info))
-print(D_l_mcp_u_info.columns) 
-D_l_mcp_u_info.head()
-
-
-
-#%% 
-def get_cloaked_traj_final_prep_(gdf_traj_nf: gpd.GeoDataFrame, 
-                           gdf_mcp: gpd.GeoDataFrame, clustered_ranked, siglvl, 
-                           cloakingdist_m, n_increase = 51, n_iteration = 500, 
-                           expected_crs=2193):
-    
-    # (0) check input requirements
-    # trajectory must be a gdf in 2193
-    if gdf_traj_nf.crs != expected_crs or gdf_mcp.crs != expected_crs: 
-        print(f'gdf must be in {expected_crs}, but got {gdf_traj_nf.crs} for gdf_traj_nf, {gdf_mcp.crs} for gdf_mcp') 
-        print('transforming crs')
-        gdf_traj_nf.to_crs(expected_crs, inplace=True)
-        print(gdf_traj_nf.crs)
-        gdf_mcp.to_crs(expected_crs, inplace=True)
-        print(gdf_mcp.crs)
-        print(' ')
-
-    # (1a) prep clusters for merging
-    # drop duplicate clusters, only interested in one point represneting the cluster centroid and rank
-    clustered_ranked_centroid = clustered_ranked.drop_duplicates(subset=['cluster_id'])
-    # set geometry to centroid
-    clustered_ranked_centroid['cluster_centroid_geom_2193'] = clustered_ranked_centroid.apply(lambda row: Point(row['centroid_lng_2193'], row['centroid_lat_2193']), axis=1)
-    clustered_ranked_centroid.set_geometry('cluster_centroid_geom_2193')
-    # clean up df
-    # remove columns linked to individual stop points
-    clustered_ranked_centroid.drop(columns=['stop_id', 'geometry_stoppoint', 'start_time', 'end_time','traj_id', 'duration_s', 'lng', 'lat', 'cluster', 'lng_2193', 'lat_2193'], inplace=True)
-    clustered_ranked_centroid['centroid_type']='cluster_centroid'
-
-    # (1b) link MCP back to clusters to get info on cluster rank etc
-    # left join to maintain MCP geometry - aka point geometry of centroid
-    # left join to only maintain info on clusters with an MCP
-    # rename geometry column, so that geometry of MCP remains as geometry for gpd after merge
-    clustered_ranked_centroid.rename(columns={'geometry': 'cluster_geometry'}, inplace=True)
-    mcp_ranked = gdf_mcp.merge(clustered_ranked_centroid,  left_on='id', right_on='cluster_id', how='left')
-    print(type(gdf_mcp))
-    print(type(clustered_ranked_centroid))
-    print(type(mcp_ranked))
-
-
-    # (1c) subset MCPs based on level of significance
-    mcp_sig = mcp_ranked.loc[mcp_ranked['rank'] <= siglvl].reset_index(drop=True)
-
-    # tidy up df
-    print(mcp_sig['id'].equals(mcp_sig['cluster_id']), 'expected True')
-    if mcp_sig['id'].equals(mcp_sig['cluster_id']):
-        mcp_sig.drop(columns=['id'], inplace=True)
-    mcp_sig.rename(columns={'centroid_type_x':'MCP_type'}, errors='raise', inplace='True')
-    mcp_sig.drop(columns=['centroid_type_y'], inplace=True)
-
-    # (1d) pre-process MCPs (find width and centroid)
-    l_mcp_u_info = get_mcp_info_f(mcp_sig)
-    print('got MCP length and centroid')
-
-
-    # (2) apply cloaking by user
-    t_cloaked_list = [] # empty list for cloaked trajectories
-    t_ptsintersect_list = [] # empty list for cloaked points
-
-    grouped = gdf_traj_nf.groupby('uid')
-    
-    # 'subset' trajectories by user
-    for u, t_u in grouped:
-        print('name:', u) # uid
-        print('number of points by user ', len(t_u))
-
-        # select mcp for this user
-        cloakingarea_u = l_mcp_u_info.loc[l_mcp_u_info['uid'] == u].reset_index(drop=True)
-
-        # CLOAKING
-        cloaked_t_u, points_intersect_u = get_cloaked_traj(t_u, cloakingarea_u, cloakingdist_m, n_increase, n_iteration)
-
-        # add info on significance level cloaked
-        cloaked_t_u['sig_rank_cloaked'] = siglvl
-        cloaked_t_u['og_cloaking_range'] = str(cloakingdist_m)
-        points_intersect_u['sig_rank_cloaked'] = siglvl
-
-        # appending to list
-        t_cloaked_list.append(cloaked_t_u)
-        t_ptsintersect_list.append(points_intersect_u)
-
-    cloaked_t_gdf = pd.concat(t_cloaked_list)
-    ptscloaked_gdf = pd.concat(t_ptsintersect_list)
-
-
-    return(cloaked_t_gdf, ptscloaked_gdf)
-#%%
-%%time
-t_cloaked_t_gdf_, t_ptscloaked_gdf_ = get_cloaked_traj_final_prep_(t_u, l_mcp_u, c_dist_stp_r10, 5, range(100, 151))
-t_cloaked_t_gdf_.head()
-#%%
-print(t_ptscloaked_gdf_.columns)
-t_ptscloaked_gdf_.head()
-
-
 
 #%%
 %%time
