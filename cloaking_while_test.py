@@ -19,31 +19,10 @@ l_mcp_u_info.head()
 
 
 
-#%% apply function
-t_u_cloaked_95mcp_100_lc_covered, t_u_cloaked_95mcp_100_lc_refreshed = get_cloaking_mcp_iteration(gdf_traj_nf=t_u, gdf_mcp=l_mcp_u_info, cloakingdist_m=range(100,150), n_iteration = 100)
-t_u_cloaked_95mcp_100_lc_refreshed
 
-#%%
-t_u_cloaked_95mcp_100_lc_covered.head()
-
-
-#%%
-m = u_mcp.explore(color='red')
-l_mcp_u_info.geometry.explore(m=m, color = 'black')
-t_u_cloaked_95mcp_100_lc_covered.explore(m=m)
 
 #%% functions to cloak one user 
-def get_cloaking_mcp_iteration(gdf_traj_nf: gpd.GeoDataFrame, gdf_mcp: gpd.GeoDataFrame, cloakingdist_m, n_iteration = 500, expected_crs=2193): 
-    # (0) check input requirements
-    # trajectory must be a gdf in 2193
-    if gdf_traj_nf.crs != expected_crs or gdf_mcp.crs != expected_crs: 
-        print(f'gdf must be in {expected_crs}, but got {gdf_traj_nf.crs} for gdf_traj_nf, {gdf_mcp.crs} for gdf_mcp') 
-        print('transforming crs')
-        gdf_traj_nf.to_crs(expected_crs, inplace=True)
-        print(gdf_traj_nf.crs)
-        gdf_mcp.to_crs(expected_crs, inplace=True)
-        print(gdf_mcp.crs)
-        print(' ')
+def get_cloaking_mcp_iteration(gdf_mcp, cloakingdist_m, n_iteration = 500): 
     
     # (1) generate buffered random point aka 'cloaking_geometry'
     gdf_cloakingarea = dicplcmt.get_cloakingbuffer_range(gdf_mcp, cloakingdist_m)
@@ -92,9 +71,9 @@ def get_cloaking_mcp_iteration(gdf_traj_nf: gpd.GeoDataFrame, gdf_mcp: gpd.GeoDa
 
 
 #%% increase cloaking distance if needed
-def get_cloaking_mcp_covered(gdf_traj_nf: gpd.GeoDataFrame, gdf_mcp: gpd.GeoDataFrame, cloakingdist_m, n_increase = 50, n_iteration = 500, expected_crs=2193):
+def get_cloaking_mcp_covered(gdf_mcp: gpd.GeoDataFrame, cloakingdist_m, n_increase = 50, n_iteration = 500):
     
-    gdf_cloakingarea_covered_final, gdf_cloakingarea_refresh = get_cloaking_mcp_iteration(gdf_traj_nf, gdf_mcp, cloakingdist_m, n_iteration, expected_crs)
+    gdf_cloakingarea_covered_final, gdf_cloakingarea_refresh = get_cloaking_mcp_iteration(gdf_mcp, cloakingdist_m, n_iteration)
     print('inital buffering done')
     
     # (4) increase cloaking distance after 500 iterations
@@ -114,7 +93,7 @@ def get_cloaking_mcp_covered(gdf_traj_nf: gpd.GeoDataFrame, gdf_mcp: gpd.GeoData
         # range not updating as acpected, stays at 
 
         # check whether MCP is covered by buffer
-        gdf_cloakingarea_covered_final_increased, gdf_cloakingarea_refresh = get_cloaking_mcp_iteration(gdf_traj_nf, gdf_cloakingarea_refresh, cloakingdist_m, n_iteration, expected_crs)
+        gdf_cloakingarea_covered_final_increased, gdf_cloakingarea_refresh = get_cloaking_mcp_iteration(gdf_cloakingarea_refresh, cloakingdist_m, n_iteration)
         print('mcps now covered', len(gdf_cloakingarea_covered_final_increased))
         gdf_cloakingarea_covered_final_increased['mcp_covered_witin_input_range'] = False
         mcp_covered.append(gdf_cloakingarea_covered_final_increased)
@@ -133,16 +112,30 @@ def get_cloaking_mcp_covered(gdf_traj_nf: gpd.GeoDataFrame, gdf_mcp: gpd.GeoData
 # 50 seconds for one user and 4 large MCPs
 # range does not include stop value, hence add 1m to range
 # same for increasement interval + 1
-t_u_cloakingarea_covered_1  = get_cloaking_mcp_covered(gdf_traj_nf=t_u, gdf_mcp=l_mcp_u_info, cloakingdist_m=range(100,151),  n_increase = 51, n_iteration = 500)
+t_u_cloakingarea_covered_1  = get_cloaking_mcp_covered(gdf_mcp=l_mcp_u_info, cloakingdist_m=range(100,151),  n_increase = 51, n_iteration = 500)
 t_u_cloakingarea_covered_1
 
 
 
 #%% next: cloaking aka point in polygon
+def get_cloaked_traj(gdf_traj_nf: gpd.GeoDataFrame, gdf_mcp: gpd.GeoDataFrame, cloakingdist_m, n_iteration = 500, expected_crs=2193):
+    # (0) check input requirements
+    # trajectory must be a gdf in 2193
+    if gdf_traj_nf.crs != expected_crs or gdf_mcp.crs != expected_crs: 
+        print(f'gdf must be in {expected_crs}, but got {gdf_traj_nf.crs} for gdf_traj_nf, {gdf_mcp.crs} for gdf_mcp') 
+        print('transforming crs')
+        gdf_traj_nf.to_crs(expected_crs, inplace=True)
+        print(gdf_traj_nf.crs)
+        gdf_mcp.to_crs(expected_crs, inplace=True)
+        print(gdf_mcp.crs)
+        print(' ')
+
+    
+
+
 
 #%%
-covered, to_increase = get_cloaking_mcp_covered(gdf_traj_nf=t_u, gdf_mcp=l_mcp_u_info, cloakingdist_m=range(100,150), n_iteration = 100)
-to_increase
+
 
     #%%
 
