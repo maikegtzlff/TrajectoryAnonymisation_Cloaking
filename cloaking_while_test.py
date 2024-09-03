@@ -150,24 +150,16 @@ def get_cloaked_traj(gdf_traj_nf: gpd.GeoDataFrame, gdf_mcp: gpd.GeoDataFrame, c
 cloaked_t_u, points_intersect_u = get_cloaked_traj(t_u, l_mcp_u_info, range(100,151))
 points_intersect_u #uid
 #%% number of trajectory points cloaked by different cloaking distances
-points_intersect_u_ranges = points_intersect_u.groupby(['uid', 'range_cloaking_distance_m']).size().reset_index()
-total_pts_cloaked = points_intersect_u_ranges[0].sum()
-total_pts_cloaked
+# Group by cloaking range and count occurrences
+points_intersect_u_ranges = points_intersect_u.groupby(['uid', 'range_cloaking_distance_m']).size()
 
-#%%
-# Group by 'Category' and count occurrences
-grouped_counts = points_intersect_u.groupby(['uid', 'range_cloaking_distance_m']).size()
-
-# Calculate the total count
-total_count = grouped_counts.sum()
-
-# Calculate the percentage for each group
-percentages = (grouped_counts / total_count) * 100
+# Calculate the percentage for each range
+ranges_percentages = (points_intersect_u_ranges / points_intersect_u_ranges.sum()) * 100
 
 # Combine the counts and percentages into a DataFrame
 result = pd.DataFrame({
-    'Count': grouped_counts,
-    'Percentage': percentages
+    'Count': points_intersect_u_ranges,
+    'Percentage': ranges_percentages
 })
 
 print(result)
