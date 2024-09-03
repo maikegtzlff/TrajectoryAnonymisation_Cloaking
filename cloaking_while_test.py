@@ -118,7 +118,7 @@ t_u_cloakingarea_covered_1
 
 
 #%% next: cloaking aka point in polygon
-def get_cloaked_traj(gdf_traj_nf: gpd.GeoDataFrame, gdf_mcp: gpd.GeoDataFrame, cloakingdist_m, n_iteration = 500, expected_crs=2193):
+def get_cloaked_traj(gdf_traj_nf: gpd.GeoDataFrame, gdf_mcp: gpd.GeoDataFrame, cloakingdist_m, n_increase = 51, n_iteration = 500, expected_crs=2193):
     # (0) check input requirements
     # trajectory must be a gdf in 2193
     if gdf_traj_nf.crs != expected_crs or gdf_mcp.crs != expected_crs: 
@@ -130,9 +130,23 @@ def get_cloaked_traj(gdf_traj_nf: gpd.GeoDataFrame, gdf_mcp: gpd.GeoDataFrame, c
         print(gdf_mcp.crs)
         print(' ')
 
+    # (1) generate buffer (within range) around randomly displaced MCP centroid
+    cloakingarea_covered  = get_cloaking_mcp_covered(gdf_mcp=gdf_mcp, cloakingdist_m=cloakingdist_m,  n_increase = n_increase, n_iteration = n_iteration)
+
+    # (1) cloaking: point in polygon
+    # identify points to remove from trajectory
+    points_intersect = gpd.sjoin(gdf_traj_nf, cloakingarea_covered, predicate='intersects') # returns pandas not gdf
+    print('points to remove:', type(points_intersect))
+    # removing points from trajectory
+    cloaked_t = gdf_traj_nf[~gdf_traj_nf.point_id.isin(points_intersect.point_id.unique())]
+
+    # want to keep information on how many trajectories/MCPs have been cloaked at an increased ranged
+
+    return(cloaked_t)
+
     
-
-
+#%%
+get_cloaked_traj(t_u, l_mcp_u_info, range(100,151))
 
 #%%
 
