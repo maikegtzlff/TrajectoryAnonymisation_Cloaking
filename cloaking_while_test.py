@@ -126,11 +126,14 @@ def get_cloaking_mcp_covered(gdf_traj_nf: gpd.GeoDataFrame, gdf_mcp: gpd.GeoData
     gdf_cloakingarea_covered_final['og_input_range'] = str(og_cloakingdist_m)
   
     return(gdf_cloakingarea_covered_final)
-    #return(gdf_cloakingarea_covered_final, mcp_covered_increased)
 
 
 #%%
-t_u_cloakingarea_covered_1  = get_cloaking_mcp_covered(gdf_traj_nf=t_u, gdf_mcp=l_mcp_u_info, cloakingdist_m=range(100,150),  n_increase = 300, n_iteration = 10)
+%%time 
+# 50 seconds for one user and 4 large MCPs
+# range does not include stop value, hence add 1m to range
+# same for increasement interval + 1
+t_u_cloakingarea_covered_1  = get_cloaking_mcp_covered(gdf_traj_nf=t_u, gdf_mcp=l_mcp_u_info, cloakingdist_m=range(100,151),  n_increase = 51, n_iteration = 500)
 t_u_cloakingarea_covered_1
 
 
@@ -142,19 +145,6 @@ covered, to_increase = get_cloaking_mcp_covered(gdf_traj_nf=t_u, gdf_mcp=l_mcp_u
 to_increase
 
     #%%
-     
-    # increase cloaking distance if while loop was not successful
-    else:
-          print('mcp not covered by input cloaking distance, creating new random cloaking distance within range and increasing by 50m')
-          cloakingdist_m_inreased = random.choice(cloakingdist_m)
-          while not gdf_cloakingarea_refresh['mcp_covered'].all():
-                # increase cloaking distance
-                # (1b) generate random cloaking area
-                gdf_cloakingarea_refresh = dicplcmt.get_cloakingbuffer_range(gdf_cloakingarea_refresh, range(cloakingdist_m_inreased, cloakingdist_m_inreased+50)) # expects range as input
-                # (2b) make sure condition is met
-                gdf_cloakingarea_refresh['mcp_covered'] = gdf_cloakingarea_refresh.apply(dicplcmt.check_mcp_fullycloaked, axis=1)
-                gdf_cloakingarea_refresh['increased_cloaking_distance_m'] = True
-          gdf_cloakingarea_allc = pd.concat([gdf_cloakingarea_covered, gdf_cloakingarea_refresh], ignore_index=True)    
 
     # (3) cloaking: point in polygon
     points_intersect = gpd.sjoin(gdf_traj_nf, gdf_cloakingarea_allc, predicate='intersects') # returns pandas not gdf
