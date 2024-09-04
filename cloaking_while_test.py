@@ -130,7 +130,7 @@ def get_cloaking_mcp_covered(gdf_mcp: gpd.GeoDataFrame, cloakingdist_m, n_increa
     
     else:
         print('NO need to increase buffer distance')
-        gdf_cloakingarea_covered_final['og_input_range'] = str(og_cloakingdist_m)
+        gdf_cloakingarea_covered_final['og_input_range'] = str(cloakingdist_m)
 
     return(gdf_cloakingarea_covered_final)
 
@@ -154,32 +154,7 @@ def get_cloaked_traj(gdf_traj_nf: gpd.GeoDataFrame, gdf_mcp: gpd.GeoDataFrame, c
     return(cloaked_t, points_intersect)
 
     
-#%%
-%%time
-cloaked_t_u, points_intersect_u = get_cloaked_traj(t_u, l_mcp_u_info, range(100,151))
-# uid, only one uid - not left and right, as expected
-print(print(points_intersect_u.columns[points_intersect_u.columns.str.startswith('uid')]))
-points_intersect_u
 
-#%% number of trajectory points cloaked by different cloaking distances
-# Group by cloaking range and count occurrences
-points_intersect_u_ranges = points_intersect_u.groupby(['uid', 'range_cloaking_distance_m']).size()
-
-# Calculate the percentage for each range
-ranges_percentages = (points_intersect_u_ranges / points_intersect_u_ranges.sum()) * 100
-
-# Combine the counts and percentages into a DataFrame
-result = pd.DataFrame({
-    'Count': points_intersect_u_ranges,
-    'Percentage': ranges_percentages
-})
-
-result
-
-#%%
-m = u_mcp.explore(color='red')
-points_intersect_u.explore(m=m, style_kwds={"fillOpacity": 0.01})
-l_mcp_u_info.geometry.explore(m=m, color='black')
 #%% update get info on mcp function
 def get_mcp_info_f(mcp_gdf):
     # remove MCP where area is 0 (geometry problems)
@@ -309,18 +284,10 @@ def get_cloaked_traj_final(gdf_traj_nf: gpd.GeoDataFrame,
     return(cloaked_t_gdf, ptscloaked_gdf)
 
 
-#%% test on bigger sample
-%%time
-t_cloaked_t_gdf, t_ptscloaked_gdf = get_cloaked_traj_final(t_u, l_mcp_u, c_dist_stp_r10, 5, range(100, 151))
-t_cloaked_t_gdf.head()
-#%%
-print('cloaked points df: ', t_ptscloaked_gdf.columns[t_ptscloaked_gdf.columns.str.startswith('uid')]) #'uid_left', 'uid_right'
-t_ptscloaked_gdf.head()
+
 
 #%% cloak full sample
 %%time
-# get_cloaked_traj --> ValueError: No objects to concatenate
-
 t_cloaked_t_gdf_c100150_sig5_u500i_i51, t_ptscloaked_gdf_c100150_sig5_u500i_i51 = get_cloaked_traj_final(traj_gdf_nf_a_2193, cp_gdf, c_dist_stp_r10, 5, range(100, 151))
 
 
