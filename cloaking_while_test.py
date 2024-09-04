@@ -286,15 +286,18 @@ def get_cloaked_traj_final(gdf_traj_nf: gpd.GeoDataFrame,
 
 
 
-#%% cloak full sample
+#%% cloak full sample - 5min
 %%time
 t_cloaked_t_gdf_c100150_sig5_u500i_i51, t_ptscloaked_gdf_c100150_sig5_u500i_i51 = get_cloaked_traj_final(traj_gdf_nf_a_2193, cp_gdf, c_dist_stp_r10, 5, range(100, 151))
 
 
-#%%
+#%% METRICS
+########################################
+############### METRICS ################
+########################################
 #%% number of trajectory points cloaked by different cloaking distances
 # Group by cloaking range and count occurrences
-points_intersect_u_ranges = t_ptscloaked_gdf.groupby(['uid', 'range_cloaking_distance_m']).size()
+points_intersect_u_ranges = t_ptscloaked_gdf_c100150_sig5_u500i_i51.groupby(['uid', 'range_cloaking_distance_m']).size()
 
 # Calculate the percentage for each range
 ranges_percentages = (points_intersect_u_ranges / points_intersect_u_ranges.sum()) * 100
@@ -305,24 +308,13 @@ result = pd.DataFrame({
     'Percentage': ranges_percentages
 })
 
+print(result['Percentage'].sum()) # problem: percentage is for total df, not per user
 result
 
-######################################
-######################################
-######################################
 
-
-
-#%%
 
 #%%
 %%time
-
-
-
-
-
-
     #%%
 
 
