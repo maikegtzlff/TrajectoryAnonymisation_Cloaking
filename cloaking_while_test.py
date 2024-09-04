@@ -273,6 +273,14 @@ def get_cloaked_traj_final(gdf_traj_nf: gpd.GeoDataFrame,
 
     cloaked_t_gdf = pd.concat(t_cloaked_list)
     ptscloaked_gdf = pd.concat(t_ptsintersect_list)
+
+    # add information on cloaking method
+    cloaked_t_gdf['cloaking_method'] = cloaked_t_gdf['sig_rank_cloaked'].astype(str) + 'sigLoc_' + cloaked_t_gdf['og_cloaking_range'].str.strip()
+    # no info on MCP
+    ptscloaked_gdf['cloaking_method'] = ptscloaked_gdf['sig_rank_cloaked'].astype(str) + 'sigLoc_' + ptscloaked_gdf['og_input_range'].str.strip() + '_' + ptscloaked_gdf['MCP_type']
+
+
+    # tidy up uid column
     print('cloaked points df: ', ptscloaked_gdf.columns[ptscloaked_gdf.columns.str.startswith('uid')]) #'uid_left', 'uid_right'
     print('uid the same: ', ptscloaked_gdf['uid_left'].equals(ptscloaked_gdf['uid_right']))
     if ptscloaked_gdf['uid_left'].equals(ptscloaked_gdf['uid_right']):
@@ -286,9 +294,24 @@ def get_cloaked_traj_final(gdf_traj_nf: gpd.GeoDataFrame,
 
 
 
-#%% cloak full sample - 5min
+#%% cloak full sample - 5min run time
 %%time
 t_cloaked_t_gdf_c100150_sig5_u500i_i51, t_ptscloaked_gdf_c100150_sig5_u500i_i51 = get_cloaked_traj_final(traj_gdf_nf_a_2193, cp_gdf, c_dist_stp_r10, 5, range(100, 151))
+
+#%%
+t_ptscloaked_gdf_c100150_sig5_u500i_i51.head()
+#%%
+t_cloaked_t_gdf_c100150_sig5_u500i_i51.head()
+#%% different cloaking ranges applied to varying number of significant locations
+
+#t_cloaked_t_gdf_c100150_sig5_u500i_i51, t_ptscloaked_gdf_c100150_sig5_u500i_i51 = 
+
+get_cloaked_traj_final(traj_gdf_nf_a_2193, cp_gdf, c_dist_stp_r10, 5, range(100, 151))
+
+
+
+
+
 
 
 #%% METRICS
