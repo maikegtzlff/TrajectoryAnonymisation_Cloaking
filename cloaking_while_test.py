@@ -303,10 +303,16 @@ t_ptscloaked_gdf_c100150_sig5_u500i_i51.head()
 #%%
 t_cloaked_t_gdf_c100150_sig5_u500i_i51.head()
 #%% different cloaking ranges applied to varying number of significant locations
-
-#t_cloaked_t_gdf_c100150_sig5_u500i_i51, t_ptscloaked_gdf_c100150_sig5_u500i_i51 = 
-
-get_cloaked_traj_final(traj_gdf_nf_a_2193, cp_gdf, c_dist_stp_r10, 5, range(100, 151))
+%%time
+l_t_cloaked_t_gdf = []
+l_t_ptscloaked_gdf = []
+for r in [range(100, 151), range(200, 301), range(400, 501)]:
+    print('range cloaked', r)
+    for s in [2, 4, 5, 10]:
+        print('number of signicicant locations cloaked', s)
+        t_cloaked_t_gdf, t_ptscloaked_gdf = get_cloaked_traj_final(traj_gdf_nf_a_2193, cp_gdf, c_dist_stp_r10, s, r)
+        l_t_cloaked_t_gdf.append(t_cloaked_t_gdf)
+        l_t_ptscloaked_gdf.append(t_ptscloaked_gdf)
 
 
 
