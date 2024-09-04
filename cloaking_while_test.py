@@ -1,25 +1,3 @@
-#%% test for user with biggest MCPs
-cp_gdf.sort_values('area', ascending = False).head()
-# '53d2729719dbdd937dc6ce9785d507034fc5ade0'
-#%% a smaller mcp for this user
-u_mcp = cp_gdf[cp_gdf['id'].str.startswith('53d2729719dbdd937dc6ce9785d507034fc5ade0')]
-u_mcp.sort_values('area').head(10) # all areas are too large to be covered by 100 to 150m cloaking...
-
-
-#%%  look at one user and 2 large clusters locations
-# cluster_id 20 and 5
-# '53d2729719dbdd937dc6ce9785d507034fc5ade0_20'
-# '53d2729719dbdd937dc6ce9785d507034fc5ade0_5'
-t_u = traj_gdf_nf_a_2193[traj_gdf_nf_a_2193['uid'] == '53d2729719dbdd937dc6ce9785d507034fc5ade0']
-l_mcp_u = cp_gdf[cp_gdf['id'].isin(['53d2729719dbdd937dc6ce9785d507034fc5ade0_20', '53d2729719dbdd937dc6ce9785d507034fc5ade0_5', '53d2729719dbdd937dc6ce9785d507034fc5ade0_3', '53d2729719dbdd937dc6ce9785d507034fc5ade0_10'])]
-
-# prep mcp for function - aka at mcp centroid geometry etc
-l_mcp_u_info = get_mcp_info_f(l_mcp_u)
-l_mcp_u_info.head()
-
-
-
-
 #%% 
 import c_RandomBuffer_range as dicplcmt
 from importlib import reload
@@ -292,28 +270,59 @@ def get_cloaked_traj_final(gdf_traj_nf: gpd.GeoDataFrame,
     return(cloaked_t_gdf, ptscloaked_gdf)
 
 
+#%% load data - input for cloaking
+# noise filtered trajectories
+traj_df_nf_a = pd.read_csv('output/UberNear/preprocessing/280824_230524_150524_maike_test_all_noisefiltered_droppedDuplicatesUidLatLngUnix.csv')
+traj_gdf_nf_a = gpd.GeoDataFrame(traj_df_nf_a, geometry = gpd.points_from_xy(traj_df_nf_a.lng, traj_df_nf_a.lat), crs='EPSG:4326') 
+traj_gdf_nf_a_2193 = traj_gdf_nf_a.to_crs(2193)
+traj_gdf_nf_a_2193.crs
+
+# ranked clusteres of stopped
+c_dist_stp_r10 = pd.read_csv('output/UberNear/displacement/mcp/c_dist_stp_r10.csv')
+c_dist_stp_r10 = gpd.GeoDataFrame(c_dist_stp_r10, geometry = gpd.points_from_xy(c_dist_stp_r10.lng_2193, c_dist_stp_r10.lat_2193), crs='EPSG:2193') 
+
+#%% MCP (90,95, or 99%)
+# 95% MCP
+mcp95_gdf = gpd.read_file('output/UberNear/displacement/mcp/sfdf_cp_2.gpkg')
+mcp95_gdf['centroid_type']='95mcp_centroid'
+
+print(mcp95_gdf.crs)
+print(mcp95_gdf.geometry)
+# look at number of clusters
+print(len(c_dist_stp_r10.drop_duplicates(subset=['cluster_id']))) # 840
+print(mcp95_gdf.id.nunique()) # 828, lost some clusters because minimum number of points was not met *i.e.,at least 5 points
 
 
 #%% cloak full sample - 5min run time
-%%time
-t_cloaked_t_gdf_c100150_sig5_u500i_i51, t_ptscloaked_gdf_c100150_sig5_u500i_i51 = get_cloaked_traj_final(traj_gdf_nf_a_2193, cp_gdf, c_dist_stp_r10, 5, range(100, 151))
+#%%time
+#t_cloaked_t_gdf_c100150_sig5_u500i_i51, t_ptscloaked_gdf_c100150_sig5_u500i_i51 = get_cloaked_traj_final(traj_gdf_nf_a_2193, mcp95_gdf, c_dist_stp_r10, 5, range(100, 151))
+#print(t_ptscloaked_gdf_c100150_sig5_u500i_i51.head())
+#t_cloaked_t_gdf_c100150_sig5_u500i_i51.head()
 
-#%%
-t_ptscloaked_gdf_c100150_sig5_u500i_i51.head()
-#%%
-t_cloaked_t_gdf_c100150_sig5_u500i_i51.head()
+
 #%% different cloaking ranges applied to varying number of significant locations
 %%time
+# freezes after about an hour of running
+#l_t_cloaked_t_gdf = []
+#l_t_ptscloaked_gdf = []
+#for r in [range(100, 151), range(200, 301), range(400, 501)]:
+#    print('range cloaked', r)
+#    for s in [2, 4, 5, 10]:
+#        print('number of signicicant locations cloaked', s)
+#        t_cloaked_t_gdf, t_ptscloaked_gdf = get_cloaked_traj_final(traj_gdf_nf_a_2193, mcp95_gdf, c_dist_stp_r10, s, r)
+#        l_t_cloaked_t_gdf.append(t_cloaked_t_gdf)
+#        l_t_ptscloaked_gdf.append(t_ptscloaked_gdf)
+
+#%% range manually
 l_t_cloaked_t_gdf = []
 l_t_ptscloaked_gdf = []
-for r in [range(100, 151), range(200, 301), range(400, 501)]:
-    print('range cloaked', r)
-    for s in [2, 4, 5, 10]:
-        print('number of signicicant locations cloaked', s)
-        t_cloaked_t_gdf, t_ptscloaked_gdf = get_cloaked_traj_final(traj_gdf_nf_a_2193, cp_gdf, c_dist_stp_r10, s, r)
-        l_t_cloaked_t_gdf.append(t_cloaked_t_gdf)
-        l_t_ptscloaked_gdf.append(t_ptscloaked_gdf)
-
+#for r in [range(100, 151), range(200, 301), range(400, 501)]:
+#    print('range cloaked', r)
+for s in [2, 4, 5, 10]:
+    print('number of signicicant locations cloaked', s)
+    t_cloaked_t_gdf, t_ptscloaked_gdf = get_cloaked_traj_final(traj_gdf_nf_a_2193, mcp95_gdf, c_dist_stp_r10, s, range(100, 151))
+    l_t_cloaked_t_gdf.append(t_cloaked_t_gdf)
+    l_t_ptscloaked_gdf.append(t_ptscloaked_gdf)
 
 
 
