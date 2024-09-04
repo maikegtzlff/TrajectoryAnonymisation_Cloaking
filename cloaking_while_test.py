@@ -150,7 +150,9 @@ def get_cloaked_traj(gdf_traj_nf: gpd.GeoDataFrame, gdf_mcp: gpd.GeoDataFrame, c
 #%%
 %%time
 cloaked_t_u, points_intersect_u = get_cloaked_traj(t_u, l_mcp_u_info, range(100,151))
-points_intersect_u #uid
+# uid, only one uid - not left and right, as expected
+print(print(points_intersect_u.columns[points_intersect_u.columns.str.startswith('uid')]))
+points_intersect_u
 
 #%% number of trajectory points cloaked by different cloaking distances
 # Group by cloaking range and count occurrences
@@ -252,10 +254,13 @@ def get_cloaked_traj_final(gdf_traj_nf: gpd.GeoDataFrame,
 
     # (1d) pre-process MCPs (find width and centroid)
     l_mcp_u_info = get_mcp_info_f(mcp_sig)
+    print('l_mcp_u_info: ', l_mcp_u_info.columns[l_mcp_u_info.columns.str.startswith('uid')]) # uid
     print('got MCP length and centroid')
+    print('')
 
 
     # (2) apply cloaking by user
+    print('now cloaking')
     t_cloaked_list = [] # empty list for cloaked trajectories
     t_ptsintersect_list = [] # empty list for cloaked points
 
@@ -263,14 +268,17 @@ def get_cloaked_traj_final(gdf_traj_nf: gpd.GeoDataFrame,
     
     # 'subset' trajectories by user
     for u, t_u in grouped:
-        print('name:', u) # uid
+        print('uid:', u) # uid
         print('number of points by user ', len(t_u))
 
         # select mcp for this user
         cloakingarea_u = l_mcp_u_info.loc[l_mcp_u_info['uid'] == u].reset_index(drop=True)
+        print('cloakingarea_u: ', cloakingarea_u.columns[cloakingarea_u.columns.str.startswith('uid')]) # uid
+        #UnboundLocalError: cannot access local variable 'points_intersect_u' where it is not associated with a value
 
         # CLOAKING
         cloaked_t_u, points_intersect_u = get_cloaked_traj(t_u, cloakingarea_u, cloakingdist_m, n_increase, n_iteration)
+        print('cloaked points: ', points_intersect_u.columns[points_intersect_u.columns.str.startswith('uid')]) #'uid_left', 'uid_right'
 
         # add info on significance level cloaked
         cloaked_t_u['sig_rank_cloaked'] = siglvl
@@ -283,6 +291,12 @@ def get_cloaked_traj_final(gdf_traj_nf: gpd.GeoDataFrame,
 
     cloaked_t_gdf = pd.concat(t_cloaked_list)
     ptscloaked_gdf = pd.concat(t_ptsintersect_list)
+    print('cloaked points df: ', ptscloaked_gdf.columns[ptscloaked_gdf.columns.str.startswith('uid')]) #'uid_left', 'uid_right'
+    print('uid the same: ', ptscloaked_gdf['uid_left'].equals(ptscloaked_gdf['uid_right']))
+    if ptscloaked_gdf['uid_left'].equals(ptscloaked_gdf['uid_right']):
+        ptscloaked_gdf.rename(columns={'uid_left':'uid'}, errors='raise', inplace='True')
+        ptscloaked_gdf.drop(columns=['uid_right'], inplace=True)
+    print('cloaked points df: ', ptscloaked_gdf.columns[ptscloaked_gdf.columns.str.startswith('uid')]) #'uid'
 
 
     return(cloaked_t_gdf, ptscloaked_gdf)
@@ -293,9 +307,10 @@ def get_cloaked_traj_final(gdf_traj_nf: gpd.GeoDataFrame,
 t_cloaked_t_gdf, t_ptscloaked_gdf = get_cloaked_traj_final(t_u, l_mcp_u, c_dist_stp_r10, 5, range(100, 151))
 t_cloaked_t_gdf.head()
 #%%
-print(t_ptscloaked_gdf.columns)
-print(t_ptscloaked_gdf.columns[t_ptscloaked_gdf.columns.str.startswith('uid')])
-t_ptscloaked_gdf['uid_left'].equals(t_ptscloaked_gdf['uid_right']) # True, can drop one and rename to uid
+print('cloaked points df: ', t_ptscloaked_gdf.columns[t_ptscloaked_gdf.columns.str.startswith('uid')]) #'uid_left', 'uid_right'
+t_ptscloaked_gdf.head()
+
+
 
 #%% number of trajectory points cloaked by different cloaking distances
 # Group by cloaking range and count occurrences
