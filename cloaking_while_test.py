@@ -60,7 +60,7 @@ def get_cloaking_mcp_iteration(gdf_mcp, cloakingdist_m, n_iteration = 500):
         # (3) genereate cloaking area until MCP is covered
         i_loop = 0
         covered_arefresh = []
-        while i_loop < n_iteration and not gdf_cloakingarea_refresh['mcp_covered'].all():
+        while i_loop <= n_iteration and not gdf_cloakingarea_refresh['mcp_covered'].all():
           # The loop will terminate when either i_loop reaches 500 or all values in 'mcp_covered' are True
           i_loop = i_loop + 1
           print(f'iteration: {i_loop}')
@@ -93,49 +93,46 @@ def get_cloaking_mcp_iteration(gdf_mcp, cloakingdist_m, n_iteration = 500):
 
 
 #%% increase cloaking distance if needed
-def get_cloaking_mcp_covered(gdf_mcp: gpd.GeoDataFrame, cloakingdist_m, n_increase = 50, n_iteration = 500):
+def get_cloaking_mcp_covered(gdf_mcp: gpd.GeoDataFrame, cloakingdist_m, n_increase = 51, n_iteration = 500):
     
     gdf_cloakingarea_covered_final, gdf_cloakingarea_refresh = get_cloaking_mcp_iteration(gdf_mcp, cloakingdist_m, n_iteration)
     print('inital buffering done')
-    
+        
     # (4) increase cloaking distance after 500 iterations
-    #if not gdf_cloakingarea_refresh.empty:
+    if not gdf_cloakingarea_refresh.empty:
+        print('must increase buffer distance to cover MCP')
+        print(f'increasing by {n_increase}m')
+        # keep increasing until all MCP are covered
+        # while - must be covered at some point, right?
+        mcp_covered = []
+        og_cloakingdist_m = cloakingdist_m
 
-    # keep increasing until all MCP are covered
-    # while - must be covered at some point, right?
-    mcp_covered = []
-    og_cloakingdist_m = cloakingdist_m
-    while not gdf_cloakingarea_refresh['mcp_covered'].all():
-        print(f'mcp not covered by input cloaking distance, creating new random cloaking distance within range and increasing by {n_increase}m')
-        # increase the maximum input range to the new minimum, add n_increase (i.e., 50m) as the new maximum
-        min_cloakingdist =  max(cloakingdist_m) 
-        max_cloakingdist =  min_cloakingdist + n_increase
-        cloakingdist_m = range(min_cloakingdist, max_cloakingdist)
-        print('range of increased cloaking distance', cloakingdist_m)
-        # range not updating as acpected, stays at 
+        while not gdf_cloakingarea_refresh['mcp_covered'].all():
+            print(f'mcp not covered by input cloaking distance, creating new random cloaking distance within range and increasing by {n_increase}m')
+            # increase the maximum input range to the new minimum, add n_increase (i.e., 50m) as the new maximum
+            min_cloakingdist =  max(cloakingdist_m) 
+            max_cloakingdist =  min_cloakingdist + n_increase
+            cloakingdist_m = range(min_cloakingdist, max_cloakingdist)
+            print('range of increased cloaking distance', cloakingdist_m)
+            # range not updating as acpected, stays at 
 
-        # check whether MCP is covered by buffer
-        gdf_cloakingarea_covered_final_increased, gdf_cloakingarea_refresh = get_cloaking_mcp_iteration(gdf_cloakingarea_refresh, cloakingdist_m, n_iteration)
-        print('mcps now covered', len(gdf_cloakingarea_covered_final_increased))
-        gdf_cloakingarea_covered_final_increased['mcp_covered_witin_input_range'] = False
-        mcp_covered.append(gdf_cloakingarea_covered_final_increased)
-        print('mcps that require increased cloaking range', len(gdf_cloakingarea_refresh))
+            # check whether MCP is covered by buffer
+            gdf_cloakingarea_covered_final_increased, gdf_cloakingarea_refresh = get_cloaking_mcp_iteration(gdf_cloakingarea_refresh, cloakingdist_m, n_iteration)
+            print('mcps now covered', len(gdf_cloakingarea_covered_final_increased))
+            gdf_cloakingarea_covered_final_increased['mcp_covered_witin_input_range'] = False
+            mcp_covered.append(gdf_cloakingarea_covered_final_increased)
+            print('mcps that require increased cloaking range', len(gdf_cloakingarea_refresh))
 
-    mcp_covered_increased = pd.concat(mcp_covered, ignore_index=True)
+        mcp_covered_increased = pd.concat(mcp_covered, ignore_index=True)
 
-    gdf_cloakingarea_covered_final = pd.concat([gdf_cloakingarea_covered_final, mcp_covered_increased], ignore_index=True)
-    gdf_cloakingarea_covered_final['og_input_range'] = str(og_cloakingdist_m)
-  
+        gdf_cloakingarea_covered_final = pd.concat([gdf_cloakingarea_covered_final, mcp_covered_increased], ignore_index=True)
+        gdf_cloakingarea_covered_final['og_input_range'] = str(og_cloakingdist_m)
+    
+    else:
+        print('NO need to increase buffer distance')
+        gdf_cloakingarea_covered_final['og_input_range'] = str(og_cloakingdist_m)
+
     return(gdf_cloakingarea_covered_final)
-
-
-#%%
-%%time 
-# 50 seconds for one user and 4 large MCPs
-# range does not include stop value, hence add 1m to range
-# same for increasement interval + 1
-t_u_cloakingarea_covered_1  = get_cloaking_mcp_covered(gdf_mcp=l_mcp_u_info, cloakingdist_m=range(100,151),  n_increase = 51, n_iteration = 500)
-t_u_cloakingarea_covered_1
 
 
 
