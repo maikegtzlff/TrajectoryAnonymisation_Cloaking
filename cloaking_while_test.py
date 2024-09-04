@@ -46,16 +46,21 @@ def get_cloaking_mcp_iteration(gdf_mcp, cloakingdist_m, n_iteration = 500):
     gdf_cloakingarea_covered['mcp_covered_loop'] = 0
 
     print('number of MCPs covered in first try:', len(gdf_cloakingarea_covered))
-    print(' ')
 
     gdf_cloakingarea_refresh = gdf_cloakingarea[gdf_cloakingarea['mcp_covered'] != True]
+    print('number of MCPs not covered in first try: ', len(gdf_cloakingarea_refresh))
+    print(' ')
     # drop clusters with no MCP
     gdf_cloakingarea_refresh.dropna(subset=['cluster_id'], inplace=True)
-    
-    # (3) genereate cloaking area until MCP is covered
-    i_loop = 0
-    covered_arefresh = []
-    while i_loop < n_iteration and not gdf_cloakingarea_refresh['mcp_covered'].all():
+
+    # for some users/trajectories, the first random cloaking area might cover all MCPs
+    # for others, colarking areas have to be generated again
+    if not gdf_cloakingarea_refresh.empty:
+        print('not all MCPs covered by random cloaking area, re-try up to 500 times')
+        # (3) genereate cloaking area until MCP is covered
+        i_loop = 0
+        covered_arefresh = []
+        while i_loop < n_iteration and not gdf_cloakingarea_refresh['mcp_covered'].all():
           # The loop will terminate when either i_loop reaches 500 or all values in 'mcp_covered' are True
           i_loop = i_loop + 1
           print(f'iteration: {i_loop}')
@@ -74,10 +79,15 @@ def get_cloaking_mcp_iteration(gdf_mcp, cloakingdist_m, n_iteration = 500):
           print(' ')
           if i_loop == n_iteration:
                print(f'stopped while loop after {i_loop}th iteration')
-    # add MCPs covered in while loop to df
-    covered_arefresh_df = pd.concat(covered_arefresh, ignore_index=True)
-    gdf_cloakingarea_covered_final = pd.concat([gdf_cloakingarea_covered, covered_arefresh_df], ignore_index=True)
-    gdf_cloakingarea_covered_final['mcp_covered_witin_input_range'] = True
+
+        # add MCPs covered in while loop to df
+        covered_arefresh_df = pd.concat(covered_arefresh, ignore_index=True)
+        gdf_cloakingarea_covered_final = pd.concat([gdf_cloakingarea_covered, covered_arefresh_df], ignore_index=True)
+        gdf_cloakingarea_covered_final['mcp_covered_witin_input_range'] = True
+    else:
+        print('all MCPs covered on first try')
+        gdf_cloakingarea_covered_final = gdf_cloakingarea_covered.copy()
+        gdf_cloakingarea_covered_final['mcp_covered_witin_input_range'] = True
 
     return(gdf_cloakingarea_covered_final, gdf_cloakingarea_refresh)
 
@@ -310,8 +320,14 @@ t_cloaked_t_gdf.head()
 print('cloaked points df: ', t_ptscloaked_gdf.columns[t_ptscloaked_gdf.columns.str.startswith('uid')]) #'uid_left', 'uid_right'
 t_ptscloaked_gdf.head()
 
+#%% cloak full sample
+%%time
+# get_cloaked_traj --> ValueError: No objects to concatenate
+
+t_cloaked_t_gdf_c100150_sig5_u500i_i51, t_ptscloaked_gdf_c100150_sig5_u500i_i51 = get_cloaked_traj_final(traj_gdf_nf_a_2193, cp_gdf, c_dist_stp_r10, 5, range(100, 151))
 
 
+#%%
 #%% number of trajectory points cloaked by different cloaking distances
 # Group by cloaking range and count occurrences
 points_intersect_u_ranges = t_ptscloaked_gdf.groupby(['uid', 'range_cloaking_distance_m']).size()
