@@ -452,8 +452,6 @@ def df_l_to_csv(l_df: list, file_name: str, trajOrPoi: Literal['cloaked_traj', '
 %%time
 df_l_to_csv(cloaked_pts_95mcp_r100150, 'cloaked_pts_95mcp_r100150', 'points_cloaked')
 
-#%%
-
 
 #%% 
 %%time
@@ -461,16 +459,16 @@ df_l_to_csv(cloaked_pts_95mcp_r100150, 'cloaked_pts_95mcp_r100150', 'points_cloa
 t_cloaked_95mcp_r200300, cloaked_pts_95mcp_r200300 = get_cloaked_siglevels(traj_gdf_nf_a_2193, mcp95_gdf, c_dist_stp_r10, range(200,301))
 # save output before running next chunck
 #%%
-# 3:48pm to 
-df_l_to_csv(t_cloaked_95mcp_r200300, '95mcp_r200300_sig')
+%%time
+df_l_to_csv(t_cloaked_95mcp_r200300, 't_cloaked_95mcp_r200300', 'cloaked_traj')
+df_l_to_csv(cloaked_pts_95mcp_r200300, 'cloaked_pts_95mcp_r200300', 'points_cloaked')
+
 #%% crashes VS code
 %%time
 t_cloaked_95mcp_r400500, cloaked_pts_95mcp_r400500 = get_cloaked_siglevels(traj_gdf_nf_a_2193, mcp95_gdf, c_dist_stp_r10, range(400,501))
 
-
 #%%
 %%time
-#t_cloaked_t_gdf = pd.concat(l_t_cloaked_t_gdf, ignore_index=True)
-#t_ptscloaked_gdf = pd.concat(l_t_ptscloaked_gdf, ignore_index=True)
-
-#%% exporting list of lists
+df_l_to_csv(t_cloaked_95mcp_r400500, 't_cloaked_95mcp_r400500', 'cloaked_traj')
+df_l_to_csv(cloaked_pts_95mcp_r400500, 'cloaked_pts_95mcp_r400500', 'points_cloaked')
+#%% metrics
