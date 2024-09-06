@@ -8,8 +8,13 @@ import pandas as pd
 import math
 import random
 
+#%% reading files from
+# set wd
+os.chdir('D:/DataProcessing/CloakingTrajectories/')
 
-
+# writing files to
+# "E:/DataProcessing/CloakingTrajectories'
+#%%
 # # Grant's final randpoint function
 # https://github.com/ptal-io/locationprivacy/blob/main/notebooks/Geomasking.ipynb
 # This function expects a Shapely Point geometry and Buffer radius as input.
@@ -390,7 +395,10 @@ warnings.filterwarnings("ignore")
 #%%time
 # freezes after about an hour of running
 # maybe because to many #print statements are genereated??
-# reduced print statements anr removed warnings
+# reduced print statements and removed warnings
+
+# might freeze becuase the files created and stored are too large (combined, taking up too much memory for VS code)...
+
 #l_t_cloaked_t_gdf = []
 #l_t_ptscloaked_gdf = []
 #for r in [range(100, 151), range(200, 301), range(400, 501)]:
@@ -428,47 +436,58 @@ def get_cloaked_siglevels(traj_gdf, mcp_gdf, clusters_ranked, clk_range, sigleve
 %%time
 # 13 mins
 t_cloaked_95mcp_r100150, cloaked_pts_95mcp_r100150 = get_cloaked_siglevels(traj_gdf_nf_a_2193, mcp95_gdf, c_dist_stp_r10, range(100,151))
-# save output before running next chunck
-#%% save cloaked trajectory
-for i in range(0, len(t_cloaked_95mcp_r100150)):
-    sig_level = t_cloaked_95mcp_r100150[i].sig_rank_cloaked.unique()[0]
-    t_cloaked_95mcp_r100150[i].to_csv(f'output/UberNear/cloaking/cloaking_traj_points/cloaked_traj/t_cloaked_95mcp_r100150_sig{sig_level}.csv', index=False)
-    print(f'saved to csv t_cloaked_95mcp_r100150_sig{sig_level}.csv')
 
-#%%
+#%% save output before running next chunck
 from typing import Literal
 
 #%% function to write lists of df to csv
 # file_name = t_cloaked_95mcp_r200300  - same as df name
 # trajOrPoi either cloaked_traj or points_cloaked
 
-def df_l_to_csv(l_df: list, file_name: str, trajOrPoi: Literal['cloaked_traj', 'points_cloaked'], output_path = 'output/UberNear/cloaking/cloaking_traj_points/'):
+def df_l_to_csv(l_df: list, file_name: str, trajOrPoi: Literal['cloaked_traj', 'points_cloaked'], output_path = 'E:/DataProcessing/CloakingTrajectories/output/UberNear/cloaking/cloaking_traj_points/'):
     for i in range(0, len(l_df)):
         sig_level = l_df[i].sig_rank_cloaked.unique()[0]
         l_df[i].to_csv(f'{output_path}{trajOrPoi}/{file_name}_{sig_level}.csv', index=False)
         print(f'saved to csv {trajOrPoi}/{file_name}_{sig_level}.csv')
 
+#%% save cloaked trajectories at r100 to 150m
+%%time
+df_l_to_csv(t_cloaked_95mcp_r100150, 't_cloaked_95mcp_r100150', 'cloaked_traj')
+
 #%% save cloaked points
 %%time
+# 1 hours
+# points_cloaked/cloaked_pts_95mcp_r100150_2.csv
+# points_cloaked/cloaked_pts_95mcp_r100150_4.csv
+# points_cloaked/cloaked_pts_95mcp_r100150_5.csv
+# points_cloaked/cloaked_pts_95mcp_r100150_10.csv
 df_l_to_csv(cloaked_pts_95mcp_r100150, 'cloaked_pts_95mcp_r100150', 'points_cloaked')
 
 
 #%% 
 %%time
-# 5 min
+# 5 to 6 min
 t_cloaked_95mcp_r200300, cloaked_pts_95mcp_r200300 = get_cloaked_siglevels(traj_gdf_nf_a_2193, mcp95_gdf, c_dist_stp_r10, range(200,301))
 # save output before running next chunck
 #%%
 %%time
+# 1h 20 min
 df_l_to_csv(t_cloaked_95mcp_r200300, 't_cloaked_95mcp_r200300', 'cloaked_traj')
 df_l_to_csv(cloaked_pts_95mcp_r200300, 'cloaked_pts_95mcp_r200300', 'points_cloaked')
 
-#%% crashes VS code
+#%% crashes VS code, not after restarting the kernel and no other cloaked trajectories in memory!
 %%time
+# 4 min 21s
 t_cloaked_95mcp_r400500, cloaked_pts_95mcp_r400500 = get_cloaked_siglevels(traj_gdf_nf_a_2193, mcp95_gdf, c_dist_stp_r10, range(400,501))
 
 #%%
 %%time
+# 1h 29 minutes
 df_l_to_csv(t_cloaked_95mcp_r400500, 't_cloaked_95mcp_r400500', 'cloaked_traj')
 df_l_to_csv(cloaked_pts_95mcp_r400500, 'cloaked_pts_95mcp_r400500', 'points_cloaked')
+
+
+
+
+
 #%% metrics
