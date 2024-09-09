@@ -52,22 +52,7 @@ for filename in all_files:
 #frame = pd.concat(li, axis=0, ignore_index=True)
 
 #%%
-print(len(points_cloaked_l)) # 6
-for gdf in points_cloaked_l:
-    print(gdf.cloaking_method.unique()) # the six csv files that have been loaded- all for range 100 to 151
-    
-    points_intersect_u_ranges = gdf.groupby(['cloaking_method', 'uid', 'range_cloaking_distance_m']).size()
-    # Calculate the percentage for each range
-    ranges_percentages = (points_intersect_u_ranges / points_intersect_u_ranges.sum()) * 100
-
-    # Combine the counts and percentages into a DataFrame
-    result = pd.DataFrame({
-        'Count': points_intersect_u_ranges,
-        'Percentage': ranges_percentages
-    })
-
-    print(result['Percentage'].sum()) # PROBLEM: percentage is for total df, not per user per method
-    print(result)
+print(len(points_cloaked_l)) # only 6 csv loaded, folder contained 12 csv files
 
 #%% get % of points covered within input range by user
 %%time
@@ -120,7 +105,29 @@ plt.legend(title = 'sigLoc')
 
 # Show the plot
 plt.show()
-#%%
+#%% save data to later join to other data
+within_aim_range_df.to_csv('points_cloaked/ogRange_vs_increased/ogRange_vs_increased_loaded_1.csv', index=False)
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
 
 
 
