@@ -8,23 +8,10 @@ print(sys.version)print(sys.maxsize)
 
 #%% load data
 import os
-
 import geopandas as gpd
 import pandas as pd
 # set wd
 os.chdir('E:/DataProcessing/CloakingTrajectories/output/UberNear/cloaking/cloaking_traj_points/')
-
-#%%
-%%time
-# 7 minutes - cloaking is faster
-test_df = pd.read_csv('points_cloaked/cloaked_pts_95mcp_r100150_2.csv')
-# <ipython-input-7-7308294f00a1>:2: DtypeWarning: Columns (14) have mixed types. Specify dtype option on import or set low_memory=False.
-test_df.head()
-#%%
-%%time
-test_gdf = gpd.GeoDataFrame(test_df, geometry = gpd.points_from_xy(test_df.lng, test_df.lat), crs='EPSG:4326') 
-test_gdf_2193 = test_gdf.to_crs(2193)
-print(test_gdf_2193.crs)
 
 #%%
 import glob
@@ -54,7 +41,7 @@ for filename in all_files:
 #%%
 print(len(points_cloaked_l)) # only 6 csv loaded, folder contained 12 csv files
 
-#%% get % of points covered within input range by user
+#%% get % of points covered within input range by user - DEFINE A FUNCTION FOR THIS, AS REPEATED LATER BECAUSE NOT ALL CSV CAN BE LOADED AT ONCE
 %%time
 
 l_counts = []
@@ -111,6 +98,95 @@ within_aim_range_df.to_csv('points_cloaked/ogRange_vs_increased/ogRange_vs_incre
 
 
 
+#%% restart kernel to clear all, load the rest of the data
+%%time
+
+# moved CSV that have been loaded and processed to a different folder, so will now only load previoulsy not loaded csvs
+# load data
+import os
+import geopandas as gpd
+import pandas as pd
+import glob
+# set wd
+os.chdir('E:/DataProcessing/CloakingTrajectories/output/UberNear/cloaking/cloaking_traj_points/')
+
+path = r'E:/DataProcessing/CloakingTrajectories/output/UberNear/cloaking/cloaking_traj_points/points_cloaked' 
+all_files = glob.glob(os.path.join(path , "*.csv"))
+points_cloaked_l = []
+
+for filename in all_files:
+    print(filename)
+    # read csv
+    df = pd.read_csv(filename, index_col=None, header=0)
+    # GeoDataDrame
+    gdf = gpd.GeoDataFrame(df, geometry = gpd.points_from_xy(df.lng, df.lat), crs='EPSG:4326') 
+    gdf_2193 = gdf.to_crs(2193)
+    # add to list
+    points_cloaked_l.append(gdf_2193)
+    print(f'appened {gdf_2193.cloaking_method.unique()} to list')
+    
+
+#%% look at dfs loaded
+print(len(points_cloaked_l)) # only 6 csv loaded, folder contained 12 csv files
+for gdf in points_cloaked_l:
+    print(gdf.cloaking_method.unique()) 
+
+#%%
+#%% get % of points covered within input range by user - DEFINE A FUNCTION FOR THIS, AS REPEATED LATER BECAUSE NOT ALL CSV CAN BE LOADED AT ONCE
+%%time
+
+l_counts = []
+l_within_aim_range = []
+
+for gdf in points_cloaked_l:
+    # get % of points cloaked within input cloaking range
+    # group by cloaking method and user, and count number of cloaked points within range
+    uid_range_count = gdf.groupby(['cloaking_method', 'uid', 'range_cloaking_distance_m']).size().reset_index(name='n_pts_range')
+    # calculate total number of cloaked points by user
+    uid_points_total = gdf.groupby('uid').size().reset_index(name='total_pts_cloaked')
+    # merge the counts by range with the total counts
+    counts = pd.merge(uid_range_count, uid_points_total, on='uid')
+    # get percentages
+    counts['percentage_clkd_wthnRange'] = (counts['n_pts_range'] / counts['total_pts_cloaked']) * 100
+    print(counts.groupby('uid')['percentage_clkd_wthnRange'].sum().reset_index().percentage_clkd_wthnRange.round().unique()) # testing that all uid add up to 100%
+    
+    # add info on level of significance and original range
+    # split into separate columns based on _
+    cloaking_info = counts['cloaking_method'].str.split('_', expand=True)
+    cloaking_info.columns = ['sigLoc', 'og_cloakingRange', 'MCP', 'bufferBase']
+    counts = pd.concat([counts, cloaking_info], axis=1)
+    # og cloaking range or increased?
+    counts['cloaking_og'] = counts['range_cloaking_distance_m'] == counts['og_cloakingRange']
+    l_counts.append(counts)
+
+    # subset points that are cloaked within the aim range
+
+    within_aim_range = counts[counts['cloaking_og'] == True]
+    l_within_aim_range.append(within_aim_range)
+
+# list to df
+within_aim_range_df = pd.concat(l_within_aim_range, ignore_index=True)
+within_aim_range_df.head()
+
+#%% combine with previously loaded and processed data
+within_aim_range_df_1 = pd.read_csv('points_cloaked/ogRange_vs_increased/ogRange_vs_increased_loaded_1.csv')
+within_aim_range_df_final = pd.concat([within_aim_range_df_1, within_aim_range_df], ignore_index=True)
+
+#%% boxlot of all
+import seaborn as sns
+import matplotlib.pyplot as plt
+
+#%% grouped boxplot
+sns.boxplot(x='range_cloaking_distance_m', y='percentage_clkd_wthnRange', hue='sigLoc', data=within_aim_range_df_final)
+
+# Add titles and labels
+plt.title('The need to increase the cloaking range to fully cover MCP \n 95% MCP')
+plt.xlabel('cloaking distance')
+plt.ylabel('% of points covered by input cloaking range (by user) \n i.e., not requiring an increase to fully cover 95%MCP')
+plt.legend(title = 'sigLoc')
+
+# Show the plot
+plt.show()
 
 
 
@@ -127,9 +203,9 @@ within_aim_range_df.to_csv('points_cloaked/ogRange_vs_increased/ogRange_vs_incre
 
 
 
-
-
-
+###################################################################################################
+###################################################################################################
+###################################################################################################
 
 #%% trajectory points linked to health care POIs
 
