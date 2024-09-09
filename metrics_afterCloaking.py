@@ -181,19 +181,25 @@ import seaborn as sns
 import matplotlib.pyplot as plt
 
 #%% grouped boxplot
+plt.style.use('ggplot')
+sns.set(style='whitegrid')
+
+plt.figure(figsize=(8, 6)) 
+
 sns.boxplot(x='range_cloaking_distance_m', y='percentage_clkd_wthnRange', hue='sigLoc_int', data=within_aim_range_df_final)
 
 # Add titles and labels
-plt.title('The need to increase the cloaking range to fully cover MCP \n 95% MCP')
-plt.xlabel('cloaking distance')
-plt.ylabel('% of points covered by input cloaking range (by user) \n i.e., not requiring an increase to fully cover 95%MCP')
-plt.legend(title = 'sigLoc')
-#plt.ylim(60, 100)
+plt.title('Does the input cloaking range cover the full MCP? \n 95% MCP')
+plt.xlabel('cloaking radius (m)')
+plt.ylabel('% of cloaked points fully covered by input range (by user) \n i.e., cloaking range not increased to fully cover MCP')
+plt.legend(title = 'level of significance cloaked')
+plt.ylim(60, 100)
 
 # Show the plot
+#plt.savefig('points_cloaked/cloakingrange_boxplots/NeedForCloakingRangeIncrease.png', dpi=300, transparent=True)
+plt.savefig('points_cloaked/cloakingrange_boxplots/NeedForCloakingRangeIncrease_zoom.png', dpi=300, transparent=True)
+
 plt.show()
-
-
 
 
 
