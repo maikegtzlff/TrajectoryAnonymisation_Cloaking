@@ -172,18 +172,23 @@ within_aim_range_df.head()
 within_aim_range_df_1 = pd.read_csv('points_cloaked/ogRange_vs_increased/ogRange_vs_increased_loaded_1.csv')
 within_aim_range_df_final = pd.concat([within_aim_range_df_1, within_aim_range_df], ignore_index=True)
 
+#%% get sig loc as integer
+within_aim_range_df_final['sigLoc_int'] = within_aim_range_df_final['sigLoc'].str.split('sigLoc').str[0].astype(int)
+
+
 #%% boxlot of all
 import seaborn as sns
 import matplotlib.pyplot as plt
 
 #%% grouped boxplot
-sns.boxplot(x='range_cloaking_distance_m', y='percentage_clkd_wthnRange', hue='sigLoc', data=within_aim_range_df_final)
+sns.boxplot(x='range_cloaking_distance_m', y='percentage_clkd_wthnRange', hue='sigLoc_int', data=within_aim_range_df_final)
 
 # Add titles and labels
 plt.title('The need to increase the cloaking range to fully cover MCP \n 95% MCP')
 plt.xlabel('cloaking distance')
 plt.ylabel('% of points covered by input cloaking range (by user) \n i.e., not requiring an increase to fully cover 95%MCP')
 plt.legend(title = 'sigLoc')
+#plt.ylim(60, 100)
 
 # Show the plot
 plt.show()
