@@ -1,6 +1,6 @@
 #%% 
-import gc
-gc.enable()
+#import gc
+#gc.enable()
 #%% 
 import geopandas as gpd
 import shapely
@@ -534,58 +534,10 @@ def get_cloaked_siglevels_t(traj_gdf, mcp_gdf, clusters_ranked, clk_range, sigle
     
 
 
-#%% input variables needed:    
-# traj_gdf_nf_a_2193, mcp95_gdf, c_dist_stp_r10     
-# can delete all other variables to free up memory
-# del traj_df_nf_a
-# del traj_gdf_nf_a
-#%% cloaking range 200 to 300m , all significance level (i.e., up to 2, up to 4, up to 5, up to 10)
-%%time
 
-t_cloaked_95mcp_r200300_l = []
-t_cloaked_95mcp_r200300_l_il = []
-
-clking_repetition = range(6)
-
-for i in clking_repetition:
-    print(f'cloaking round {i}')
-    t_cloaked_95mcp_r200300 = get_cloaked_siglevels_t(traj_gdf_nf_a_2193, mcp95_gdf, c_dist_stp_r10, range(200,301), siglevel = [2, 5])
-    t_cloaked_95mcp_r200300[0]['repetition'] = i
-    t_cloaked_95mcp_r200300[1]['repetition'] = i
-    t_cloaked_95mcp_r200300[2]['repetition'] = i
-    t_cloaked_95mcp_r200300[3]['repetition'] = i
-    # calculating information loss for each repetition
-    print('calculating information loss')
-    il_0 = get_informationloss(t_cloaked_95mcp_r200300[0], traj_gdf_nf_a_2193)
-    t_cloaked_95mcp_r200300_l_il.append(il_0)
-    il_1 = get_informationloss(t_cloaked_95mcp_r200300[1], traj_gdf_nf_a_2193)
-    t_cloaked_95mcp_r200300_l_il.append(il_1)
-    il_2 = get_informationloss(t_cloaked_95mcp_r200300[2], traj_gdf_nf_a_2193)
-    t_cloaked_95mcp_r200300_l_il.append(il_2)
-    il_3 = get_informationloss(t_cloaked_95mcp_r200300[3], traj_gdf_nf_a_2193)
-    t_cloaked_95mcp_r200300_l_il.append(il_3)
-
-    # only keep last cloaking version (or first, or a random?)
-    if i == max(clking_repetition):
-        print(f'appending {i}th cloaked version to list')
-        t_cloaked_95mcp_r200300_l.append(t_cloaked_95mcp_r200300)
-
-#%%
-len(t_cloaked_95mcp_r200300_l)
-
-
-#%%
-t_cloaked_95mcp_r200300_l[2][3].head()
-
-#%%
-t_cloaked_95mcp_r200300_l[3][0].head() # generated but not appended to list as run out of memory for last 
-
-
-#############################################
 #%% information needed for metrics - aka information that must be saved after every loop
 # only need to save one version of the cloaked trajectory - per parameter configuration
 
-#%% information loss
 def get_informationloss(clkd_gdf, raw_gdf):
     # difference in number of trajectory points by user before and after cloaking 
     # (1) get number of trajectory points by user, set this to 100%
@@ -604,7 +556,64 @@ def get_informationloss(clkd_gdf, raw_gdf):
     # return information loss
     return(counts)
 
-get_informationloss(t_cloaked_95mcp_r200300_l[2][3], traj_gdf_nf_a_2193)
+
+#%% input variables needed:    
+# traj_gdf_nf_a_2193, mcp95_gdf, c_dist_stp_r10     
+# can delete all other variables to free up memory
+# del traj_df_nf_a
+# del traj_gdf_nf_a
+#%% cloaking range 200 to 300m , all significance level (i.e., up to 2, up to 4, up to 5, up to 10)
+%%time
+
+t_cloaked_95mcp_r200300_l = []
+t_cloaked_95mcp_r200300_l_il = []
+
+clking_repetition = range(3)
+
+for i in clking_repetition:
+    print(f'cloaking round {i}')
+    t_cloaked_95mcp_r200300 = get_cloaked_siglevels_t(traj_gdf_nf_a_2193, mcp95_gdf, c_dist_stp_r10, range(200,301), siglevel = [2, 5])
+    t_cloaked_95mcp_r200300[0]['repetition'] = i
+    t_cloaked_95mcp_r200300[1]['repetition'] = i
+    #t_cloaked_95mcp_r200300[2]['repetition'] = i
+    #t_cloaked_95mcp_r200300[3]['repetition'] = i
+
+    # calculating information loss for each repetition
+    print('calculating information loss')
+    il_0 = get_informationloss(t_cloaked_95mcp_r200300[0], traj_gdf_nf_a_2193)
+    t_cloaked_95mcp_r200300_l_il.append(il_0)
+    il_1 = get_informationloss(t_cloaked_95mcp_r200300[1], traj_gdf_nf_a_2193)
+    t_cloaked_95mcp_r200300_l_il.append(il_1)
+    #il_2 = get_informationloss(t_cloaked_95mcp_r200300[2], traj_gdf_nf_a_2193)
+    #t_cloaked_95mcp_r200300_l_il.append(il_2)
+    #il_3 = get_informationloss(t_cloaked_95mcp_r200300[3], traj_gdf_nf_a_2193)
+    #t_cloaked_95mcp_r200300_l_il.append(il_3)
+
+    # only keep last cloaking version (or first, or a random?)
+    if i == max(clking_repetition):
+        print(f'appending {i}th cloaked version to list')
+        t_cloaked_95mcp_r200300_l.append(t_cloaked_95mcp_r200300)
+
+#%%
+len(t_cloaked_95mcp_r200300_l) # only one
+t_cloaked_95mcp_r200300_l[0][0].head() # sig loc 2
+t_cloaked_95mcp_r200300_l[0][1].head() # sig loc 5
+
+#%%
+t_cloaked_95mcp_r200300_l_il[0] # sig loc 2, repetition 0
+t_cloaked_95mcp_r200300_l_il[1] # sig loc 5, repetition 0
+t_cloaked_95mcp_r200300_l_il[2] # sig loc 2, repetition 1
+t_cloaked_95mcp_r200300_l_il[3] # sig loc 5, repetition 1
 
 
+#%% get median information loss per user over all repetitions
+t_cloaked_95mcp_r200300_l_il_repeated = pd.concat(t_cloaked_95mcp_r200300_l_il)
+# get number of repetitions for column names
+r = t_cloaked_95mcp_r200300_l_il_repeated.repetition.max()
+il_median_by_uid = t_cloaked_95mcp_r200300_l_il_repeated.groupby(['uid', 'cloaking_method'])['info_loss'].median().reset_index()
+il_median_by_uid.rename(columns={'info_loss': f'median_infoloss_rep{r}'}, inplace=True)
+il_median_by_uid
 
+#############################################
+
+# %%
