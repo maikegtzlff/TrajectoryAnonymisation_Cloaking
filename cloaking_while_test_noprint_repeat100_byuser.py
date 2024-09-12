@@ -254,6 +254,14 @@ plt.show()
 ##################################################
 ############## Radius of Gyration ################
 ##################################################
+#%%
+#%% split into separate columns based on _
+cloaking_info_rog = t_cloaked_95mcp_r200300_RoG_repeated10['cloaking_method'].str.split('_', expand=True)
+cloaking_info_rog.columns = ['sigLoc', 'og_cloakingRange']
+t_cloaked_95mcp_r200300_RoG_repeated10 = pd.concat([t_cloaked_95mcp_r200300_RoG_repeated10, cloaking_info], axis=1)
+t_cloaked_95mcp_r200300_RoG_repeated10['sigLoc_int'] = t_cloaked_95mcp_r200300_RoG_repeated10['sigLoc'].str.split('sigLoc').str[0].astype(int)
+t_cloaked_95mcp_r200300_RoG_repeated10.head()
+
 #%% visualise change in radius of gyration
 sns.boxplot(x='cloaking_method', y='per_change_RoG', hue= 'sigLoc_int', data=t_cloaked_95mcp_r200300_RoG_repeated10)
 
