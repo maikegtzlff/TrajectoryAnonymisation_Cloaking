@@ -595,8 +595,8 @@ for i in clking_repetition:
 # ImportError: Missing optional dependency 'pyarrow.parquet'. pyarrow is required for Parquet support.  "
 #import pyarrow as pa
 #import pyarrow.parquet as pq
-t_cloaked_95mcp_r200300_l[0][0].to_parquet('E:/DataProcessing/CloakingTrajectories/output/UberNear/cloaking/cloaking_traj_points/cloaked_traj/after100r/t_cloaked_95mcp_r200300_100repeated.parquet')
-
+#t_cloaked_95mcp_r200300_l[0][0].to_parquet('E:/DataProcessing/CloakingTrajectories/output/UberNear/cloaking/cloaking_traj_points/cloaked_traj/after100r/t_cloaked_95mcp_r200300_100repeated.parquet')
+t_cloaked_95mcp_r200300_l[0][0].to_csv('E:/DataProcessing/CloakingTrajectories/output/UberNear/cloaking/cloaking_traj_points/cloaked_traj/after100r/t_cloaked_95mcp_r200300_100repeated.csv', index=False)
 
 ### median information loss
 #%% get median information loss per user over all repetitions
@@ -606,6 +606,13 @@ r = t_cloaked_95mcp_r200300_l_il_repeated.repetition.max()
 il_median_by_uid = t_cloaked_95mcp_r200300_l_il_repeated.groupby(['uid', 'cloaking_method'])['info_loss'].median().reset_index()
 il_median_by_uid.rename(columns={'info_loss': f'median_infoloss_rep{r}'}, inplace=True)
 il_median_by_uid
+#%%
+#%% fix information loss calculation 
+# number of points remaining after cloaking, not cloaked points (aka removed points)
+il_median_by_uid.rename(columns={'median_infoloss_rep99':'median_percentage_pts_remaining'}, errors='raise', inplace='True')
+il_median_by_uid['median_percentage_pts_remaining'] = il_median_by_uid['median_percentage_pts_remaining']*-1
+il_median_by_uid['median_infoloss_rep99'] = 100 - il_median_by_uid['median_percentage_pts_remaining']
+il_median_by_uid.head()
 #%% save information loss to parquet
 #import pyarrow as pa
 #import pyarrow.parquet as pq
@@ -613,14 +620,6 @@ il_median_by_uid
 import fastparquet
 il_median_by_uid.to_parquet('E:/DataProcessing/CloakingTrajectories/output/UberNear/cloaking/cloaking_traj_points/cloaked_traj/after100r/metrics/t_cloaked_95mcp_r200300__median_il_100repeated.parquet', engine='fastparquet')
 il_median_by_uid.to_csv('E:/DataProcessing/CloakingTrajectories/output/UberNear/cloaking/cloaking_traj_points/cloaked_traj/after100r/metrics/t_cloaked_95mcp_r200300__median_il_100repeated.csv', index=False)
-
-#%% look at information loss
-#%% fix information loss calculation 
-# number of points remaining after cloaking, not cloaked points (aka removed points)
-il_median_by_uid.rename(columns={'median_infoloss_rep99':'median_percentage_pts_remaining'}, errors='raise', inplace='True')
-il_median_by_uid['median_percentage_pts_remaining'] = il_median_by_uid['median_percentage_pts_remaining']*-1
-il_median_by_uid['median_infoloss_rep99'] = 100 - il_median_by_uid['median_percentage_pts_remaining']
-il_median_by_uid.head()
 
 #%% split into separate columns based on _
 cloaking_info = il_median_by_uid['cloaking_method'].str.split('_', expand=True)
@@ -654,6 +653,151 @@ plt.show()
 
 #%%
 ### change in radius of gyration
+print(type(t_cloaked_95mcp_r200300_l[0][0])) # geopandas
+
+
+
+
+
+##################################################
+##################################################
+#%% 
+#import gc
+#gc.enable()
+#%% 
+import os
+import geopandas as gpd
+import shapely
+from shapely import Point
+import pandas as pd
+import math
+import random
+
+#%% reading files from
+# set wd
+os.chdir('D:/DataProcessing/CloakingTrajectories/')
+
+# writing files to
+# "E:/DataProcessing/CloakingTrajectories'
+#%% radius of gyration for noise filtered trajectories
+import skmob
+from skmob.measures.individual import radius_of_gyration
+#%%
+#%% load noise filtered trajectoires - ~ 3min
+%%time
+# noise filtered trajectories
+traj_df_nf_a = pd.read_csv('output/UberNear/preprocessing/280824_230524_150524_maike_test_all_noisefiltered_droppedDuplicatesUidLatLngUnix.csv')
+traj_gdf_nf_a = gpd.GeoDataFrame(traj_df_nf_a, geometry = gpd.points_from_xy(traj_df_nf_a.lng, traj_df_nf_a.lat), crs='EPSG:4326') 
+traj_gdf_nf_a_2193 = traj_gdf_nf_a.to_crs(2193)
+print(traj_gdf_nf_a_2193.crs)
+
+del traj_df_nf_a
+del traj_gdf_nf_a
+# ~15GB out of 64
+#%% remove columns to minimise memory?
+%%time
+traj_gdf_nf_a_2193_r = traj_gdf_nf_a_2193[['uid', 'lat', 'lng', 'datetime_gmt']].copy()
+del traj_gdf_nf_a_2193
+# 8GB out of 64GB
+#%% get radius of gyration for trajectories before cloaking - 12 seconds
+%%time
+tdf = skmob.TrajDataFrame(traj_gdf_nf_a_2193_r, latitude='lat', longitude='lng', datetime='datetime_gmt', user_id='uid')
+# datetime column --> ValueError: Tz-aware datetime.datetime cannot be converted to datetime64 unless utc=True, at position 5573
+del traj_gdf_nf_a_2193_r
+# 8 GB
+#%% get rog
+%%time
+rg_df = radius_of_gyration(tdf)
+rg_df
+# 8GB 
+#%%
+del tdf
+# 7.2GB
+#%% prep for merge: rename rog column
+rg_df.rename(columns={'radius_of_gyration':'nf_radius_of_gyration'}, errors='raise', inplace='True')
+rg_df.head()
+#%% write RoG to csv
+%%time
+import fastparquet
+rg_df.to_parquet('E:/DataProcessing/CloakingTrajectories/output/UberNear/cloaking/cloaking_traj_points/cloaked_traj/after100r/metrics/RoG_280824_230524_150524_maike_test_all_noisefiltered_droppedDuplicatesUidLatLngUnix.parquet', engine='fastparquet')
+rg_df.to_csv('E:/DataProcessing/CloakingTrajectories/output/UberNear/cloaking/cloaking_traj_points/cloaked_traj/after100r/metrics/RoG_280824_230524_150524_maike_test_all_noisefiltered_droppedDuplicatesUidLatLngUnix.csv', index=False)
+
+#%% read a cloaked df to test function - 2 min 32s
+%%time
+t_cloaked_95mcp_r200300_5 = pd.read_csv('E:/DataProcessing/CloakingTrajectories/output/UberNear/cloaking/cloaking_traj_points/cloaked_traj/t_cloaked_95mcp_r200300_5.csv')
+t_cloaked_95mcp_r200300_5_gdf = gpd.GeoDataFrame(t_cloaked_95mcp_r200300_5, geometry = gpd.points_from_xy(t_cloaked_95mcp_r200300_5.lng, t_cloaked_95mcp_r200300_5.lat), crs='EPSG:4326') 
+t_cloaked_95mcp_r200300_5_gdf_2193= t_cloaked_95mcp_r200300_5_gdf.to_crs(2193)
+print(t_cloaked_95mcp_r200300_5_gdf_2193.crs)
+
+del t_cloaked_95mcp_r200300_5
+del t_cloaked_95mcp_r200300_5_gdf
+# 11 to 12GB out of 64GB
+
+
+#%% read rog of nf traj
+rg_df = pd.read_csv('E:/DataProcessing/CloakingTrajectories/output/UberNear/cloaking/cloaking_traj_points/cloaked_traj/after100r/metrics/RoG_280824_230524_150524_maike_test_all_noisefiltered_droppedDuplicatesUidLatLngUnix.csv')
+
+#%% 
+def get_change_in_rog_ckld(clkd_gdf, tnf_rog):
+    # (1) calculate rog 
+    tdf_c = skmob.TrajDataFrame(clkd_gdf, latitude='lat', longitude='lng', datetime='datetime_gmt', user_id='uid')
+    rg_df_c = radius_of_gyration(tdf_c)
+    rg_df_c.rename(columns={'radius_of_gyration':'c_radius_of_gyration'}, errors='raise', inplace='True')
+    print('calculated RoG')
+
+    # (2) get difference in rog
+    # merge rog based on uid
+    rg_df = tnf_rog.merge(rg_df_c, on='uid')
+    rg_df['dif_RoG_km'] = rg_df['c_radius_of_gyration'] - rg_df['nf_radius_of_gyration']
+    print('calculated difference in RoG')
+    # get dif in percentage
+    rg_df['per_change_RoG'] = (rg_df['dif_RoG_km'] / rg_df['nf_radius_of_gyration']) * 100
+
+    return(rg_df)
+
+
+#%%
+#%% test how much meomory does the cloaked verison require to be stored as tdf
+t_cloaked_95mcp_r200300_5_gdf_2193_r = t_cloaked_95mcp_r200300_5_gdf_2193[['uid', 'lat', 'lng', 'datetime_gmt']].copy()
+del t_cloaked_95mcp_r200300_5_gdf_2193
+# 6.2GB instead of ~ 13GB
+
+#%% get change in rog - 35 sec
+%%time
+c_rog = get_change_in_rog_ckld(t_cloaked_95mcp_r200300_5_gdf_2193_r, rg_df)
+c_rog
+# 6.3GB out of 64GB
+
+#%% visualise change in radius of gyration
+import seaborn as sns
+import matplotlib.pyplot as plt
+
+c_rog['og_cloakingRange'] = 'range(200, 301)'
+c_rog['sigLoc_int'] = 5
+
+plt.style.use('ggplot')
+sns.set(style='whitegrid')
+plt.figure(figsize=(8, 6)) 
+
+sns.boxplot(x='og_cloakingRange', y='per_change_RoG', hue= 'sigLoc_int',data=c_rog)
+
+#plt.gca().invert_yaxis()
+#plt.title('Information loss after repeating cloaking 100 times')
+plt.xlabel('Cloaking radius (m)')
+plt.ylabel('change in Radius of Gyration (%) by user')
+plt.legend(title = 'level of significance cloaked', bbox_to_anchor=(1.05, 1.0), loc='upper left')
+
+plt.savefig('E:/DataProcessing/CloakingTrajectories/output/UberNear/cloaking/cloaking_traj_points/cloaked_traj/after100r/metrics/change_RoG_by_uid_t_cloaked_95mcp_r200300_sig5.png', dpi=300, transparent=True)
+
+plt.show()
+
+
+#%%
+
+
+#%%
+##### change in trajctory length - by TID
+
 
 
 #############################################
