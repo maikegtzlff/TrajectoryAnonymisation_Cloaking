@@ -166,23 +166,15 @@ def get_cloaking_metrics(traj_u, c_dist_stp_r10_u, mcp95_gdf, clking_range, rg_d
     t_cloaked_95mcp_df_il = pd.concat(t_cloaked_95mcp_l_il)
     t_cloaked_95mcp_df_cRoG = pd.concat(t_cloaked_95mcp_l_cRoG)
     
-    return(t_cloaked_95mcp_df, t_cloaked_95mcp_df_il, t_cloaked_95mcp_l_cRoG)
+    return(t_cloaked_95mcp_df, t_cloaked_95mcp_df_il, t_cloaked_95mcp_df_cRoG)
 
 #%% TEST FOR ONE USER
-u_t = traj_gdf_nf_a_2193_u_random_s.uid.unique()[0]
-traj_u = traj_gdf_nf_a_2193_u_random_s[traj_gdf_nf_a_2193_u_random_s['uid']==u_t]
-traj_u.head()
-#%%
 %%time
 clked_t, il_t, rog_t = get_cloaking_metrics(traj_u, c_dist_stp_r10, mcp95_gdf, range(200,301), rg_df= rg_df, clking_repetition = range(2), siglevel_l = [2, 5])
 #%%
-
 print(type(rog_t))
 print(len(rog_t))
 
-#%%
-print(len(il_t)) # expected 2, one for each cloaking methods
-il_t.cloaking_method.unique() # only stored last sig loc, not previous
 
 #%% apply function to multiple users
 # create sample of multiple users
