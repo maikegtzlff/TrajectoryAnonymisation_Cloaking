@@ -1,0 +1,408 @@
+# import libraries
+import geopandas as gpd
+import shapely
+from shapely import Point
+import pandas as pd
+import math
+import random
+
+# # Grant's final randpoint function
+# https://github.com/ptal-io/locationprivacy/blob/main/notebooks/Geomasking.ipynb
+# This function expects a Shapely Point geometry and Buffer radius as input.
+def randPoint(row):
+    # maximum displacement = half the widest length of the mcp
+    # maximum displacement = half the widest length of the mcp
+    # gdf.geometry.name
+    pt = row['mcp_centroid_geometry']
+    maxdisplcmnt=row['length_ll_m']/2
+    mindisplcmnt = 0
+    
+    # Determine radius as the buffer multiplied by a random decimal value between 0 and 1
+    r = (maxdisplcmnt-mindisplcmnt) * random.random() + mindisplcmnt    
+
+    # Generate a random angle (in radians)
+    theta = math.degrees(random.random() * 2 * math.pi)
+    
+    # The random longitude and latitude can then be calculated
+    long_rand = pt.x + r * math.cos(theta)
+    lat_rand = pt.y + r * math.sin(theta)
+    
+    # Return the random Point geometry
+    #print('generated random point')
+    return pd.Series({'rndpt': Point(long_rand, lat_rand)})
+
+
+# 
+def get_polygon_width(polygon):
+    if polygon.is_empty:
+        return 0
+    minx, miny, maxx, maxy = polygon.bounds
+    return(maxx - minx)
+
+# function for buffer based on displaced centroid
+def get_cloakingbuffer_range(mcp_cntrid, cloakingdist: range): #, maxdisplcmnt, mindisplcmnt):
+    # check crs, must be in m for random point generation and buffering
+    #print('input crs', mcp_cntrid.crs)
+    if mcp_cntrid.crs != 'epsg:2193':
+        mcp_cntrid = mcp_cntrid.to_crs('EPSG:2193') 
+        #print('set crs to 2193 to process distances in meters')    
+
+    # already proivded as input
+    # A get centroid and longest line of MCP
+    #cp_gdf_u_c = get_mcp_info(gdf)
+    #print(cp_gdf_u_c.geometry.name)
+
+    # B displace centroid of clustered stop points
+    mcp_cntrid['randPoint_2193'] = mcp_cntrid.apply(randPoint, axis=1) # axis=1 to apply function row-wise
+    mcp_cntrid_rndm = mcp_cntrid.set_geometry('randPoint_2193', crs='EPSG:2193')
+
+
+    # C buffer displaced centroid and assign geometry to gdf
+    # aim: different buffer distance for each MCP = each row in the gdf
+    # apply function row-wise
+    mcp_cntrid_rndm['cloaking_geometry'] = mcp_cntrid_rndm['randPoint_2193'].apply(lambda geom: geom.buffer(random.choice(cloakingdist)))
+    mcp_cntrid_clk = mcp_cntrid_rndm.set_geometry('cloaking_geometry', crs='EPSG:2193')
+    
+    #gdf.to_crs(epsg=4326, inplace=True)
+    #print('output crs', mcp_cntrid_clk.crs)
+
+    # add info on buffer distance to gdf
+    mcp_cntrid_clk['range_cloaking_distance_m'] = str(cloakingdist)
+    mcp_cntrid_clk['cloaking_distance_m'] = (mcp_cntrid_clk['cloaking_geometry'].apply(get_polygon_width))/2
+    #print('generated cloaking geometry')
+
+    return(mcp_cntrid_clk)
+
+
+
+# function to check whether cloaking area fully coveres MCP
+def check_mcp_fullycloaked(row):
+    mcp_geom = row['mcp_geometry']
+    cloaking_geom = row['cloaking_geometry']
+    contains = cloaking_geom.contains(mcp_geom)
+    return pd.Series({'mcp_covered': contains})
+
+
+######
+
+#%% functions to cloak one user 
+def get_cloaking_mcp_iteration(gdf_mcp, cloakingdist_m, n_iteration = 500): 
+    
+    # (1) generate buffered random point aka 'cloaking_geometry'
+    gdf_cloakingarea = get_cloakingbuffer_range(gdf_mcp, cloakingdist_m)
+
+    # (2) ensure mcp is fully covered by cloaking area
+    gdf_cloakingarea['mcp_covered'] = gdf_cloakingarea.apply(check_mcp_fullycloaked, axis=1)
+    # subset mcp's fully covered by cloaking area
+    gdf_cloakingarea_covered = gdf_cloakingarea[gdf_cloakingarea['mcp_covered'] == True]
+    gdf_cloakingarea_covered['mcp_covered_loop'] = 0
+
+    #print('number of MCPs covered in first try:', len(gdf_cloakingarea_covered))
+
+    gdf_cloakingarea_refresh = gdf_cloakingarea[gdf_cloakingarea['mcp_covered'] != True]
+    #print('number of MCPs not covered in first try: ', len(gdf_cloakingarea_refresh))
+    #print(' ')
+    # drop clusters with no MCP
+    gdf_cloakingarea_refresh.dropna(subset=['cluster_id'], inplace=True)
+
+    # for some users/trajectories, the first random cloaking area might cover all MCPs
+    # for others, colarking areas have to be generated again
+    if not gdf_cloakingarea_refresh.empty:
+        #print('not all MCPs covered by random cloaking area, re-try up to 500 times')
+        # (3) genereate cloaking area until MCP is covered
+        i_loop = 0
+        covered_arefresh = []
+        while i_loop <= n_iteration and not gdf_cloakingarea_refresh['mcp_covered'].all():
+          # The loop will terminate when either i_loop reaches 500 or all values in 'mcp_covered' are True
+          i_loop = i_loop + 1
+          #print(f'iteration: {i_loop}')
+          # (1a) generate random cloaking area
+          gdf_cloakingarea_refresh = get_cloakingbuffer_range(gdf_cloakingarea_refresh, cloakingdist_m)
+          # (2a) make sure condition is met
+          gdf_cloakingarea_refresh['mcp_covered'] = gdf_cloakingarea_refresh.apply(check_mcp_fullycloaked, axis=1)
+          # store and remove MCPs that are covered
+          gdf_cloakingarea_coveredarefresh = gdf_cloakingarea_refresh[gdf_cloakingarea_refresh['mcp_covered'] == True]
+          gdf_cloakingarea_coveredarefresh['mcp_covered_loop'] = i_loop
+          covered_arefresh.append(gdf_cloakingarea_coveredarefresh)
+          #print(f'number of MCPs covered in {i_loop}th try:', len(gdf_cloakingarea_coveredarefresh))
+          gdf_cloakingarea_refresh = gdf_cloakingarea_refresh[gdf_cloakingarea_refresh['mcp_covered'] != True]
+
+          #print('mcp covered', gdf_cloakingarea_refresh['mcp_covered'].all())
+          #print(' ')
+          #if i_loop == n_iteration:
+          #     print(f'stopped while loop after {i_loop}th iteration')
+
+        # add MCPs covered in while loop to df
+        covered_arefresh_df = pd.concat(covered_arefresh, ignore_index=True)
+        gdf_cloakingarea_covered_final = pd.concat([gdf_cloakingarea_covered, covered_arefresh_df], ignore_index=True)
+        gdf_cloakingarea_covered_final['mcp_covered_witin_input_range'] = True
+    else:
+        #print('all MCPs covered on first try')
+        gdf_cloakingarea_covered_final = gdf_cloakingarea_covered.copy()
+        gdf_cloakingarea_covered_final['mcp_covered_witin_input_range'] = True
+
+    return(gdf_cloakingarea_covered_final, gdf_cloakingarea_refresh)
+
+
+#%% increase cloaking distance if needed
+def get_cloaking_mcp_covered(gdf_mcp: gpd.GeoDataFrame, cloakingdist_m, n_increase = 51, n_iteration = 500):
+    
+    gdf_cloakingarea_covered_final, gdf_cloakingarea_refresh = get_cloaking_mcp_iteration(gdf_mcp, cloakingdist_m, n_iteration)
+    #print('inital buffering done')
+        
+    # (4) increase cloaking distance after 500 iterations
+    if not gdf_cloakingarea_refresh.empty:
+        #print('must increase buffer distance to cover MCP')
+        #print(f'increasing by {n_increase}m')
+        # keep increasing until all MCP are covered
+        # while - must be covered at some point, right?
+        mcp_covered = []
+        og_cloakingdist_m = cloakingdist_m
+
+        while not gdf_cloakingarea_refresh['mcp_covered'].all():
+            #print(f'mcp not covered by input cloaking distance, creating new random cloaking distance within range and increasing by {n_increase}m')
+            # increase the maximum input range to the new minimum, add n_increase (i.e., 50m) as the new maximum
+            min_cloakingdist =  max(cloakingdist_m) 
+            max_cloakingdist =  min_cloakingdist + n_increase
+            cloakingdist_m = range(min_cloakingdist, max_cloakingdist)
+            #print('range of increased cloaking distance', cloakingdist_m)
+            # range not updating as acpected, stays at 
+
+            # check whether MCP is covered by buffer
+            gdf_cloakingarea_covered_final_increased, gdf_cloakingarea_refresh = get_cloaking_mcp_iteration(gdf_cloakingarea_refresh, cloakingdist_m, n_iteration)
+            #print('mcps now covered', len(gdf_cloakingarea_covered_final_increased))
+            gdf_cloakingarea_covered_final_increased['mcp_covered_witin_input_range'] = False
+            mcp_covered.append(gdf_cloakingarea_covered_final_increased)
+            #print('mcps that require increased cloaking range', len(gdf_cloakingarea_refresh))
+
+        mcp_covered_increased = pd.concat(mcp_covered, ignore_index=True)
+
+        gdf_cloakingarea_covered_final = pd.concat([gdf_cloakingarea_covered_final, mcp_covered_increased], ignore_index=True)
+        gdf_cloakingarea_covered_final['og_input_range'] = str(og_cloakingdist_m)
+    
+    else:
+        #print('NO need to increase buffer distance')
+        gdf_cloakingarea_covered_final['og_input_range'] = str(cloakingdist_m)
+
+    return(gdf_cloakingarea_covered_final)
+
+
+
+#%% next: cloaking aka point in polygon
+def get_cloaked_traj(gdf_traj_nf: gpd.GeoDataFrame, gdf_mcp: gpd.GeoDataFrame, cloakingdist_m, n_increase = 51, n_iteration = 500):
+ 
+    # (1) generate buffer (within range) around randomly displaced MCP centroid
+    cloakingarea_covered  = get_cloaking_mcp_covered(gdf_mcp=gdf_mcp, cloakingdist_m=cloakingdist_m,  n_increase = n_increase, n_iteration = n_iteration)
+
+    # (1) cloaking: point in polygon
+    # identify points to remove from trajectory
+    points_intersect = gpd.sjoin(gdf_traj_nf, cloakingarea_covered, predicate='intersects') 
+    #print('points to remove:', type(points_intersect))
+    # removing points from trajectory
+    cloaked_t = gdf_traj_nf[~gdf_traj_nf.point_id.isin(points_intersect.point_id.unique())]
+
+    # want to keep information on how many trajectories/MCPs have been cloaked at an increased ranged
+
+    return(cloaked_t, points_intersect)
+
+#%% get maxium length of mcp
+# https://gis.stackexchange.com/questions/370394/getting-maximum-length-inside-polygon-using-geopandas
+# BERA Aug 3, 2020
+#import geopandas as gpd
+from shapely import LineString, segmentize
+from itertools import combinations
+
+def get_longestline(polygongeometry):
+    """A function which finds the approximate longest line in an input polygon geometry"""
+    #List all coordinates in the polygon exterior
+    all_vertex_coordinates = list(polygongeometry.exterior.coords)
+    #Create line between all combinations of them
+    all_lines = [LineString(vertexpair) for vertexpair in combinations(all_vertex_coordinates, 2)]
+    #Intersect/clip each of them with the input polygon geometry
+    clipped = [polygongeometry.intersection(line) for line in all_lines]
+    #Extract the lines, other possible intersection outputs can be geometry collections and points
+    clipped = [line for line in clipped if isinstance(line, LineString)]
+    #Find the longest line    
+    longest_line = max(clipped, key=lambda x: x.length)
+    return longest_line    
+
+#%% update get info on mcp function
+def get_mcp_info_f(mcp_gdf):
+    # remove MCP where area is 0 (geometry problems)
+    mcp_gdf_d = mcp_gdf.drop(mcp_gdf[mcp_gdf['area'] == 0].index) # dropping clusters because their MCP is 0
+    #print('number of mcp with 0m2 removed:', len(mcp_gdf) - len(mcp_gdf_d))
+
+    # Create a column of densified geometry (vertices inserted every x distance).
+    # Shorter length = more accurate longest line but longer computation time. Start with a high value and lower it,
+    # until the accuracy of the longest line is acceptable. Otherwise the script will be very slow for large datasets.
+    mcp_gdf_d['densified_geometry'] = mcp_gdf_d.apply(
+        lambda x: shapely.segmentize(geometry=x.geometry, max_segment_length=100), axis=1) #Insert extra vertices every 100 m.
+    mcp_gdf_d['longestline'] = mcp_gdf_d.densified_geometry.apply(get_longestline) #Apply the function
+    # get length of longest line
+    mcp_gdf_d['length_ll_m'] = mcp_gdf_d['longestline'].length
+    
+    # not needed as we dropped the id column
+    # rename columns to match other df
+    # mcp_gdf_d.rename(columns={'id':'cluster_id'}, errors='raise', inplace='True')
+    
+    # get info on mcp type
+    mcp_gdf_d['centroid_type']= mcp_gdf.MCP_type.unique()[0] 
+
+    # get centroid of mcp and set geometry to centroid
+    mcp_gdf_d['mcp_centroid_geometry'] = mcp_gdf_d.centroid
+    mcp_gdf_d.rename(columns={'geometry':'mcp_geometry'}, inplace=True) # rename original geometry colums
+    mcp_gdf_d.set_geometry('mcp_centroid_geometry', inplace=True)
+
+    return(mcp_gdf_d)
+
+
+#%% function to apply cloaking to each users individually
+def get_cloaked_traj_final(gdf_traj_nf: gpd.GeoDataFrame, 
+                           gdf_mcp: gpd.GeoDataFrame, clustered_ranked, siglvl, 
+                           cloakingdist_m, n_increase = 51, n_iteration = 500, 
+                           expected_crs=2193):
+    
+    # (0) check input requirements
+    # trajectory must be a gdf in 2193
+    if gdf_traj_nf.crs != expected_crs or gdf_mcp.crs != expected_crs: 
+        #print(f'gdf must be in {expected_crs}, but got {gdf_traj_nf.crs} for gdf_traj_nf, {gdf_mcp.crs} for gdf_mcp') 
+        #print('transforming crs')
+        gdf_traj_nf.to_crs(expected_crs, inplace=True)
+        #print(gdf_traj_nf.crs)
+        gdf_mcp.to_crs(expected_crs, inplace=True)
+        #print(gdf_mcp.crs)
+        #print(' ')
+
+    # (1a) prep clusters for merging
+    # drop duplicate clusters, only interested in one point represneting the cluster centroid and rank
+    clustered_ranked_centroid = clustered_ranked.drop_duplicates(subset=['cluster_id'])
+    # set geometry to centroid
+    clustered_ranked_centroid['cluster_centroid_geom_2193'] = clustered_ranked_centroid.apply(lambda row: Point(row['centroid_lng_2193'], row['centroid_lat_2193']), axis=1)
+    clustered_ranked_centroid.set_geometry('cluster_centroid_geom_2193')
+    # clean up df
+    # remove columns linked to individual stop points
+    clustered_ranked_centroid.drop(columns=['stop_id', 'geometry_stoppoint', 'start_time', 'end_time','traj_id', 'duration_s', 'lng', 'lat', 'cluster', 'lng_2193', 'lat_2193'], inplace=True)
+    clustered_ranked_centroid['centroid_type']='cluster_centroid'
+
+    # (1b) link MCP back to clusters to get info on cluster rank etc
+    # left join to maintain MCP geometry - aka point geometry of centroid
+    # left join to only maintain info on clusters with an MCP
+    # rename geometry column, so that geometry of MCP remains as geometry for gpd after merge
+    clustered_ranked_centroid.rename(columns={'geometry': 'cluster_geometry'}, inplace=True)
+    mcp_ranked = gdf_mcp.merge(clustered_ranked_centroid,  left_on='id', right_on='cluster_id', how='left')
+    #print(type(gdf_mcp))
+    #print(type(clustered_ranked_centroid))
+    #print(type(mcp_ranked))
+
+
+    # (1c) subset MCPs based on level of significance
+    mcp_sig = mcp_ranked.loc[mcp_ranked['rank'] <= siglvl].reset_index(drop=True)
+
+    # tidy up df
+    #print(mcp_sig['id'].equals(mcp_sig['cluster_id']), 'expected True')
+    if mcp_sig['id'].equals(mcp_sig['cluster_id']):
+        mcp_sig.drop(columns=['id'], inplace=True)
+    mcp_sig.rename(columns={'centroid_type_x':'MCP_type'}, errors='raise', inplace='True')
+    mcp_sig.drop(columns=['centroid_type_y'], inplace=True)
+
+    # (1d) pre-process MCPs (find width and centroid)
+    l_mcp_u_info = get_mcp_info_f(mcp_sig)
+    #print('l_mcp_u_info: ', l_mcp_u_info.columns[l_mcp_u_info.columns.str.startswith('uid')]) # uid
+    #print('got MCP length and centroid')
+    #print('')
+
+
+    # (2) apply cloaking by user
+    #print('now cloaking')
+    t_cloaked_list = [] # empty list for cloaked trajectories
+    t_ptsintersect_list = [] # empty list for cloaked points
+
+    grouped = gdf_traj_nf.groupby('uid')
+    
+    # 'subset' trajectories by user
+    for u, t_u in grouped:
+        #print('uid:', u) # uid
+        #print('number of points by user ', len(t_u))
+
+        # select mcp for this user
+        cloakingarea_u = l_mcp_u_info.loc[l_mcp_u_info['uid'] == u].reset_index(drop=True)
+        #print('cloakingarea_u: ', cloakingarea_u.columns[cloakingarea_u.columns.str.startswith('uid')]) # uid
+        #UnboundLocalError: cannot access local variable 'points_intersect_u' where it is not associated with a value
+
+        # CLOAKING
+        cloaked_t_u, points_intersect_u = get_cloaked_traj(t_u, cloakingarea_u, cloakingdist_m, n_increase, n_iteration)
+        #print('cloaked points: ', points_intersect_u.columns[points_intersect_u.columns.str.startswith('uid')]) #'uid_left', 'uid_right'
+
+        # add info on significance level cloaked
+        cloaked_t_u['sig_rank_cloaked'] = siglvl
+        cloaked_t_u['og_cloaking_range'] = str(cloakingdist_m)
+        points_intersect_u['sig_rank_cloaked'] = siglvl
+
+        # appending to list
+        t_cloaked_list.append(cloaked_t_u)
+        t_ptsintersect_list.append(points_intersect_u)
+
+    cloaked_t_gdf = pd.concat(t_cloaked_list)
+    ptscloaked_gdf = pd.concat(t_ptsintersect_list)
+
+    # add information on cloaking method
+    cloaked_t_gdf['cloaking_method'] = cloaked_t_gdf['sig_rank_cloaked'].astype(str) + 'sigLoc_' + cloaked_t_gdf['og_cloaking_range'].str.strip()
+    # no info on MCP
+    ptscloaked_gdf['cloaking_method'] = ptscloaked_gdf['sig_rank_cloaked'].astype(str) + 'sigLoc_' + ptscloaked_gdf['og_input_range'].str.strip() + '_' + ptscloaked_gdf['MCP_type']
+
+
+    # tidy up uid column
+    #print('cloaked points df: ', ptscloaked_gdf.columns[ptscloaked_gdf.columns.str.startswith('uid')]) #'uid_left', 'uid_right'
+    #print('uid the same: ', ptscloaked_gdf['uid_left'].equals(ptscloaked_gdf['uid_right']))
+    if ptscloaked_gdf['uid_left'].equals(ptscloaked_gdf['uid_right']):
+        ptscloaked_gdf.rename(columns={'uid_left':'uid'}, errors='raise', inplace='True')
+        ptscloaked_gdf.drop(columns=['uid_right'], inplace=True)
+    #print('cloaked points df: ', ptscloaked_gdf.columns[ptscloaked_gdf.columns.str.startswith('uid')]) #'uid'
+
+
+    return(cloaked_t_gdf, ptscloaked_gdf)
+
+# broken into smaller chuncks
+def get_cloaked_siglevels(traj_gdf, mcp_gdf, clusters_ranked, clk_range, siglevel = [2, 4, 5, 10]):
+    
+    #empty lists
+    l_t_cloaked_t_gdf = []
+    l_t_ptscloaked_gdf = []
+    
+    #cloak trajectories
+    for s in siglevel:
+        #print('number of signicicant locations cloaked', s)
+        t_cloaked_t_gdf, t_ptscloaked_gdf = get_cloaked_traj_final(traj_gdf, mcp_gdf, clusters_ranked, s, clk_range)
+        l_t_cloaked_t_gdf.append(t_cloaked_t_gdf)
+        l_t_ptscloaked_gdf.append(t_ptscloaked_gdf)
+        print(f'cloaked at {clk_range} and significance level up to {s}')
+    
+    return(l_t_cloaked_t_gdf, l_t_ptscloaked_gdf)
+
+# function to write lists of df to csv
+# file_name = t_cloaked_95mcp_r200300  - same as df name
+# trajOrPoi either cloaked_traj or points_cloaked
+
+def df_l_to_csv(l_df: list, file_name: str, trajOrPoi: Literal['cloaked_traj', 'points_cloaked'], output_path = 'E:/DataProcessing/CloakingTrajectories/output/UberNear/cloaking/cloaking_traj_points/'):
+    for i in range(0, len(l_df)):
+        sig_level = l_df[i].sig_rank_cloaked.unique()[0]
+        l_df[i].to_csv(f'{output_path}{trajOrPoi}/{file_name}_{sig_level}.csv', index=False)
+        print(f'saved to csv {trajOrPoi}/{file_name}_{sig_level}.csv')
+
+
+# change function - not interested in cloaked points
+def get_cloaked_siglevels_t(traj_gdf, mcp_gdf, clusters_ranked, clk_range, siglevel = [2, 4, 5, 10]):
+    
+    #empty lists
+    l_t_cloaked_t_gdf = []
+    l_t_ptscloaked_gdf = []
+    
+    #cloak trajectories
+    for s in siglevel:
+        #print('number of signicicant locations cloaked', s)
+        t_cloaked_t_gdf, t_ptscloaked_gdf = get_cloaked_traj_final(traj_gdf, mcp_gdf, clusters_ranked, s, clk_range)
+        l_t_cloaked_t_gdf.append(t_cloaked_t_gdf)
+        l_t_ptscloaked_gdf.append(t_ptscloaked_gdf)
+        print(f'cloaked at {clk_range} and significance level up to {s}')
+    
+    return(l_t_cloaked_t_gdf) #, l_t_ptscloaked_gdf)
