@@ -125,7 +125,7 @@ t_cloaked_95mcp_r200300_l = []
 t_cloaked_95mcp_r200300_l_il = []
 t_cloaked_95mcp_r200300_l_cRoG = []
 
-clking_repetition = range(100)
+clking_repetition = range(10)
 siglevel_l = [2, 4, 5, 10]
 
 for i in clking_repetition:
@@ -146,6 +146,8 @@ for i in clking_repetition:
         # for rog - skmob trajectory format:
         t_cloaked_95mcp_r200300_r = t_cloaked_95mcp_r200300[i_sig][['uid', 'lat', 'lng', 'datetime_gmt']].copy()
         cRoG = cmetrcs.get_change_in_rog_ckld(t_cloaked_95mcp_r200300_r, rg_df)
+        # add info on sig level
+        cRoG['cloaking_method'] = t_cloaked_95mcp_r200300[i_sig].cloaking_method.unique()[0]
         cRoG['repetition'] = i
         t_cloaked_95mcp_r200300_l_cRoG.append(cRoG)
 
@@ -159,14 +161,19 @@ for i in clking_repetition:
 
 
 #%% look at output
-print(len(t_cloaked_95mcp_r200300_l_il))
-print(len(t_cloaked_95mcp_r200300_l_cRoG))
-print(len(t_cloaked_95mcp_r200300_l))
+# RAM after running for loop for one user, cloaking 10 times at all sig levels for that range: 6GB, before 5.7
+# cloaking 10 times for one user: 1 min 23
+print(len(t_cloaked_95mcp_r200300_l_il)) # 40: cloaked at sig level 2, 4, 5, 10 - repeat 10 times
+print(len(t_cloaked_95mcp_r200300_l_cRoG)) # 40
+print(len(t_cloaked_95mcp_r200300_l)) # 1 cloaked trajectory
+
+#%% look at information loss
+t_cloaked_95mcp_r200300_l_cRoG[4]
 
 
 
-
-
+#%% 
+t_cloaked_95mcp_r200300_l[0][0].cloaking_method.unique()[0]
 
 
 
