@@ -32,6 +32,9 @@ def get_informationloss(clkd_gdf, raw_gdf):
 
     # return information loss
     return(counts)
+
+
+    
 #%% change in Radius of Gyration
 def get_change_in_rog_ckld(clkd_gdf, tnf_rog):
     # (1) calculate rog 

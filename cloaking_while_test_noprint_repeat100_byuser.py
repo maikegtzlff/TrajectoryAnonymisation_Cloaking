@@ -1,0 +1,287 @@
+#%% 
+#import gc
+#gc.enable()
+#%% 
+import numpy as np
+import geopandas as gpd
+import shapely
+from shapely import Point
+import pandas as pd
+import math
+import random
+
+from typing import Literal
+
+import warnings
+warnings.filterwarnings("ignore")
+#warnings.filterwarnings("default")
+
+#%% 
+import c_cloaking_functions as clk
+import c_metrics as cmetrcs
+#%%
+from importlib import reload
+reload(clk)
+
+
+#%% reading files from
+# set wd
+# reading files from 
+# os.chdir('D:/DataProcessing/CloakingTrajectories/')
+
+# writing files to
+os.chdir('E:/DataProcessing/CloakingTrajectories/')
+
+
+#%% load data - input for cloaking
+#%% noise filtered trajectories
+%%time
+traj_df_nf_a = pd.read_csv('D:/DataProcessing/CloakingTrajectories/output/UberNear/preprocessing/280824_230524_150524_maike_test_all_noisefiltered_droppedDuplicatesUidLatLngUnix.csv')
+traj_gdf_nf_a = gpd.GeoDataFrame(traj_df_nf_a, geometry = gpd.points_from_xy(traj_df_nf_a.lng, traj_df_nf_a.lat), crs='EPSG:4326') 
+traj_gdf_nf_a_2193 = traj_gdf_nf_a.to_crs(2193)
+traj_gdf_nf_a_2193.crs
+
+del traj_df_nf_a
+del traj_gdf_nf_a
+# 14.69/64 GB
+#%% columns to remove to reduce memory usage?
+traj_gdf_nf_a_2193.head()
+traj_gdf_nf_a_2193.drop(['date', 'hour', 's_to_previous_point'], axis=1, inplace=True)
+# 14.4GB/64GB
+
+
+#%% ranked clusteres of stopped
+c_dist_stp_r10 = pd.read_csv('D:/DataProcessing/CloakingTrajectories/output/UberNear/displacement/mcp/c_dist_stp_r10.csv')
+c_dist_stp_r10 = gpd.GeoDataFrame(c_dist_stp_r10, geometry = gpd.points_from_xy(c_dist_stp_r10.lng_2193, c_dist_stp_r10.lat_2193), crs='EPSG:2193') 
+#%% columns to remove to reduce memory usage?
+c_dist_stp_r10.head()
+# only interested in rank and geometry?
+# used to drop duplicates and remove columns in get_cloaked_traj_final function, can also drop them now to reduce memory
+# drop duplicate clusters, only interested in one point represneting the cluster centroid and rank
+c_dist_stp_r10 = c_dist_stp_r10.drop_duplicates(subset=['cluster_id'])
+# remove columns linked to individual stop points
+c_dist_stp_r10.drop(columns=['stop_id', 'geometry_stoppoint', 'start_time', 'end_time','traj_id', 'duration_s', 'lng', 'lat', 'cluster', 'lng_2193', 'lat_2193'], inplace=True)
+# RAM usage stays the same
+
+#%% MCP (90,95, or 99%)
+# 95% MCP
+mcp95_gdf = gpd.read_file('D:/DataProcessing/CloakingTrajectories/output/UberNear/displacement/mcp/sfdf_cp_2.gpkg')
+mcp95_gdf['centroid_type']='95mcp_centroid'
+
+print(mcp95_gdf.crs)
+print(mcp95_gdf.geometry)
+# look at number of clusters
+print(len(c_dist_stp_r10)) # 840
+print(mcp95_gdf.id.nunique()) # 828, lost some clusters because minimum number of points was not met *i.e.,at least 5 points
+# same RAM usage as before (14.44GB)
+# columns to remove to reduce memory usage? - none
+
+
+#%% radius of gyration for noise filtered trajectories
+# traj_gdf_nf_a_2193_r = traj_gdf_nf_a_2193[['uid', 'lat', 'lng', 'datetime_gmt']].copy()
+# del traj_gdf_nf_a_2193
+# tdf = skmob.TrajDataFrame(traj_gdf_nf_a_2193_r, latitude='lat', longitude='lng', datetime='datetime_gmt', user_id='uid')
+# del traj_gdf_nf_a_2193_r
+# get rog
+# rg_df = radius_of_gyration(tdf)
+# prep for merge: rename rog column
+# rg_df.rename(columns={'radius_of_gyration':'nf_radius_of_gyration'}, errors='raise', inplace='True')
+# rg_df
+
+#import fastparquet
+#rg_df.to_parquet('E:/DataProcessing/CloakingTrajectories/output/UberNear/cloaking/cloaking_traj_points/cloaked_traj/after100r/metrics/RoG_280824_230524_150524_maike_test_all_noisefiltered_droppedDuplicatesUidLatLngUnix.parquet', engine='fastparquet')
+#rg_df.to_csv('E:/DataProcessing/CloakingTrajectories/output/UberNear/cloaking/cloaking_traj_points/cloaked_traj/after100r/metrics/RoG_280824_230524_150524_maike_test_all_noisefiltered_droppedDuplicatesUidLatLngUnix.csv', index=False)
+
+rg_df = pd.read_csv('E:/DataProcessing/CloakingTrajectories/output/UberNear/cloaking/cloaking_traj_points/cloaked_traj/after100r/metrics/RoG_280824_230524_150524_maike_test_all_noisefiltered_droppedDuplicatesUidLatLngUnix.csv')
+rg_df.head()
+# same RAM - 14.4GB
+
+#%%
+#############################################
+########## repeat cloaking 100 times ########
+### only interested in cloaked trajectory ###
+#############################################
+
+#%% look at one user only
+# noise filtered trajectories
+# pick random user
+u_random = np.random.choice(traj_gdf_nf_a_2193['uid'])
+print(u_random)
+
+# subset nf trajectories for user
+traj_gdf_nf_a_2193_u_random = traj_gdf_nf_a_2193[traj_gdf_nf_a_2193['uid'] == u_random]
+# subset ranked clusters for user
+c_dist_stp_r10_u_random = c_dist_stp_r10[c_dist_stp_r10['uid'] == u_random]
+
+del c_dist_stp_r10
+del traj_gdf_nf_a_2193
+del u_random
+# 5.7GB/64GB instead of 14.48GB
+
+#%% cloaking range 200 to 300m , all significance level (i.e., up to 2, up to 4, up to 5, up to 10)
+%%time
+# ram before for loop: 5.72 out of 64GB - looking at one user
+t_cloaked_95mcp_r200300_l = []
+t_cloaked_95mcp_r200300_l_il = []
+t_cloaked_95mcp_r200300_l_cRoG = []
+
+clking_repetition = range(100)
+siglevel_l = [2, 4, 5, 10]
+
+for i in clking_repetition:
+    print(f'cloaking round {i}')
+    t_cloaked_95mcp_r200300 = clk.get_cloaked_siglevels_t(traj_gdf_nf_a_2193_u_random, mcp95_gdf, c_dist_stp_r10_u_random, range(200,301), siglevel = siglevel_l)
+    for i_sig in range(len(siglevel_l)):
+        t_cloaked_95mcp_r200300[i_sig]['repetition'] = i
+    
+    # calculating information loss for each repetition
+    print('calculating metrics')
+    for i_sig in range(len(siglevel_l)):
+        # information loss
+        il = cmetrcs.get_informationloss(t_cloaked_95mcp_r200300[i_sig], traj_gdf_nf_a_2193_u_random)
+        t_cloaked_95mcp_r200300_l_il.append(il)
+        print('calculated information loss')
+        # change in radius of gyration
+        # cloaking function - what columms are needed for output? aim: reduce memory usage
+        # for rog - skmob trajectory format:
+        t_cloaked_95mcp_r200300_r = t_cloaked_95mcp_r200300[i_sig][['uid', 'lat', 'lng', 'datetime_gmt']].copy()
+        cRoG = cmetrcs.get_change_in_rog_ckld(t_cloaked_95mcp_r200300_r, rg_df)
+        cRoG['repetition'] = i
+        t_cloaked_95mcp_r200300_l_cRoG.append(cRoG)
+
+        # change in trajectory length
+  
+    # only keep last cloaking version (or first, or a random?)
+    if i == max(clking_repetition):
+        print(f'appending {i}th cloaked version to list')
+        t_cloaked_95mcp_r200300_l.append(t_cloaked_95mcp_r200300)
+
+
+
+#%% look at output
+print(len(t_cloaked_95mcp_r200300_l_il))
+print(len(t_cloaked_95mcp_r200300_l_cRoG))
+print(len(t_cloaked_95mcp_r200300_l))
+
+
+
+
+
+
+
+
+
+
+#%% save cloaked trajectory to parquet
+%%time
+# ImportError: Missing optional dependency 'pyarrow.parquet'. pyarrow is required for Parquet support.  "
+#import pyarrow as pa
+#import pyarrow.parquet as pq
+#t_cloaked_95mcp_r200300_l[0][0].to_parquet('E:/DataProcessing/CloakingTrajectories/output/UberNear/cloaking/cloaking_traj_points/cloaked_traj/after100r/t_cloaked_95mcp_r200300_100repeated.parquet')
+t_cloaked_95mcp_r200300_l[0][0].to_csv('E:/DataProcessing/CloakingTrajectories/output/UberNear/cloaking/cloaking_traj_points/cloaked_traj/after100r/t_cloaked_95mcp_r200300_100repeated.csv', index=False)
+
+
+
+
+##################################################
+############## median Information Loss ###########
+##################################################
+#%% get median information loss per user over all repetitions
+t_cloaked_95mcp_r200300_l_il_repeated = pd.concat(t_cloaked_95mcp_r200300_l_il)
+# get number of repetitions for column names
+r = t_cloaked_95mcp_r200300_l_il_repeated.repetition.max()
+il_median_by_uid = t_cloaked_95mcp_r200300_l_il_repeated.groupby(['uid', 'cloaking_method'])['info_loss'].median().reset_index()
+il_median_by_uid.rename(columns={'info_loss': f'median_infoloss_rep{r}'}, inplace=True)
+il_median_by_uid
+#%%
+#%% fix information loss calculation 
+# number of points remaining after cloaking, not cloaked points (aka removed points)
+il_median_by_uid.rename(columns={'median_infoloss_rep99':'median_percentage_pts_remaining'}, errors='raise', inplace='True')
+il_median_by_uid['median_percentage_pts_remaining'] = il_median_by_uid['median_percentage_pts_remaining']*-1
+il_median_by_uid['median_infoloss_rep99'] = 100 - il_median_by_uid['median_percentage_pts_remaining']
+il_median_by_uid.head()
+#%% save information loss to parquet
+#import pyarrow as pa
+#import pyarrow.parquet as pq
+# ImportError: DLL load failed while importing lib: The specified procedure could not be found.
+import fastparquet
+il_median_by_uid.to_parquet('E:/DataProcessing/CloakingTrajectories/output/UberNear/cloaking/cloaking_traj_points/cloaked_traj/after100r/metrics/t_cloaked_95mcp_r200300__median_il_100repeated.parquet', engine='fastparquet')
+il_median_by_uid.to_csv('E:/DataProcessing/CloakingTrajectories/output/UberNear/cloaking/cloaking_traj_points/cloaked_traj/after100r/metrics/t_cloaked_95mcp_r200300__median_il_100repeated.csv', index=False)
+
+#%% split into separate columns based on _
+cloaking_info = il_median_by_uid['cloaking_method'].str.split('_', expand=True)
+cloaking_info.columns = ['sigLoc', 'og_cloakingRange']
+il_median_by_uid = pd.concat([il_median_by_uid, cloaking_info], axis=1)
+il_median_by_uid = il_median_by_uid.copy()
+il_median_by_uid['sigLoc_int'] = il_median_by_uid['sigLoc'].str.split('sigLoc').str[0].astype(int)
+il_median_by_uid.head()
+
+#%% boxplot for information loss
+import seaborn as sns
+import matplotlib.pyplot as plt
+plt.style.use('ggplot')
+sns.set(style='whitegrid')
+plt.figure(figsize=(8, 6)) 
+
+sns.boxplot(x='og_cloakingRange', y='median_infoloss_rep99', hue= 'sigLoc_int',data=il_median_by_uid)
+
+#plt.gca().invert_yaxis()
+#plt.title('Information loss after repeating cloaking 100 times')
+plt.xlabel('Cloaking radius (m)')
+plt.ylabel('median information loss (%) by user')
+plt.legend(title = 'level of significance cloaked', bbox_to_anchor=(1.05, 1.0), loc='upper left')
+
+plt.savefig('E:/DataProcessing/CloakingTrajectories/output/UberNear/cloaking/cloaking_traj_points/cloaked_traj/after100r/metrics/il_median_by_uid_t_cloaked_95mcp_r200300_repeated100.png', dpi=300, transparent=True)
+
+plt.show()
+
+
+
+
+
+
+
+#%%
+##################################################
+############## test: Radius of Gyration ##########
+##################################################
+#%% get change in rog - 35 sec
+%%time
+c_rog = get_change_in_rog_ckld(t_cloaked_95mcp_r200300_5_gdf_2193_r, rg_df)
+c_rog
+# 6.3GB out of 64GB
+
+#%% visualise change in radius of gyration
+import seaborn as sns
+import matplotlib.pyplot as plt
+
+c_rog['og_cloakingRange'] = 'range(200, 301)'
+c_rog['sigLoc_int'] = 5
+
+plt.style.use('ggplot')
+sns.set(style='whitegrid')
+plt.figure(figsize=(8, 6)) 
+
+sns.boxplot(x='og_cloakingRange', y='per_change_RoG', hue= 'sigLoc_int',data=c_rog)
+
+#plt.gca().invert_yaxis()
+#plt.title('Information loss after repeating cloaking 100 times')
+plt.xlabel('Cloaking radius (m)')
+plt.ylabel('change in Radius of Gyration (%) by user')
+plt.legend(title = 'level of significance cloaked', bbox_to_anchor=(1.05, 1.0), loc='upper left')
+
+plt.savefig('E:/DataProcessing/CloakingTrajectories/output/UberNear/cloaking/cloaking_traj_points/cloaked_traj/after100r/metrics/change_RoG_by_uid_t_cloaked_95mcp_r200300_sig5.png', dpi=300, transparent=True)
+
+plt.show()
+
+
+
+
+
+#%%
+##################################################
+##### change in trajctory length - by TID? #######
+##################################################
+
+
+

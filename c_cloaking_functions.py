@@ -6,6 +6,8 @@ import pandas as pd
 import math
 import random
 
+
+
 # # Grant's final randpoint function
 # https://github.com/ptal-io/locationprivacy/blob/main/notebooks/Geomasking.ipynb
 # This function expects a Shapely Point geometry and Buffer radius as input.
@@ -258,7 +260,7 @@ def get_mcp_info_f(mcp_gdf):
 
 #%% function to apply cloaking to each users individually
 def get_cloaked_traj_final(gdf_traj_nf: gpd.GeoDataFrame, 
-                           gdf_mcp: gpd.GeoDataFrame, clustered_ranked, siglvl, 
+                           gdf_mcp: gpd.GeoDataFrame, clustered_ranked_centroid, siglvl, 
                            cloakingdist_m, n_increase = 51, n_iteration = 500, 
                            expected_crs=2193):
     
@@ -275,13 +277,13 @@ def get_cloaked_traj_final(gdf_traj_nf: gpd.GeoDataFrame,
 
     # (1a) prep clusters for merging
     # drop duplicate clusters, only interested in one point represneting the cluster centroid and rank
-    clustered_ranked_centroid = clustered_ranked.drop_duplicates(subset=['cluster_id'])
+    #clustered_ranked_centroid = clustered_ranked.drop_duplicates(subset=['cluster_id'])
     # set geometry to centroid
     clustered_ranked_centroid['cluster_centroid_geom_2193'] = clustered_ranked_centroid.apply(lambda row: Point(row['centroid_lng_2193'], row['centroid_lat_2193']), axis=1)
     clustered_ranked_centroid.set_geometry('cluster_centroid_geom_2193')
     # clean up df
     # remove columns linked to individual stop points
-    clustered_ranked_centroid.drop(columns=['stop_id', 'geometry_stoppoint', 'start_time', 'end_time','traj_id', 'duration_s', 'lng', 'lat', 'cluster', 'lng_2193', 'lat_2193'], inplace=True)
+    #clustered_ranked_centroid.drop(columns=['stop_id', 'geometry_stoppoint', 'start_time', 'end_time','traj_id', 'duration_s', 'lng', 'lat', 'cluster', 'lng_2193', 'lat_2193'], inplace=True)
     clustered_ranked_centroid['centroid_type']='cluster_centroid'
 
     # (1b) link MCP back to clusters to get info on cluster rank etc
@@ -382,6 +384,7 @@ def get_cloaked_siglevels(traj_gdf, mcp_gdf, clusters_ranked, clk_range, sigleve
 # function to write lists of df to csv
 # file_name = t_cloaked_95mcp_r200300  - same as df name
 # trajOrPoi either cloaked_traj or points_cloaked
+from typing import Literal
 
 def df_l_to_csv(l_df: list, file_name: str, trajOrPoi: Literal['cloaked_traj', 'points_cloaked'], output_path = 'E:/DataProcessing/CloakingTrajectories/output/UberNear/cloaking/cloaking_traj_points/'):
     for i in range(0, len(l_df)):
