@@ -119,44 +119,57 @@ del u_random
 # 5.7GB/64GB instead of 14.48GB
 
 #%% cloaking range 200 to 300m , all significance level (i.e., up to 2, up to 4, up to 5, up to 10)
-%%time
-# ram before for loop: 5.72 out of 64GB - looking at one user
-t_cloaked_95mcp_r200300_l = []
-t_cloaked_95mcp_r200300_l_il = []
-t_cloaked_95mcp_r200300_l_cRoG = []
 
-clking_repetition = range(10)
-siglevel_l = [2, 4, 5, 10]
+# clking_repetition = range(10)
+# siglevel_l = [2, 4, 5, 10]
+# clking_range = range(200,301)
 
-for i in clking_repetition:
-    print(f'cloaking round {i}')
-    t_cloaked_95mcp_r200300 = clk.get_cloaked_siglevels_t(traj_gdf_nf_a_2193_u_random, mcp95_gdf, c_dist_stp_r10_u_random, range(200,301), siglevel = siglevel_l)
-    for i_sig in range(len(siglevel_l)):
-        t_cloaked_95mcp_r200300[i_sig]['repetition'] = i
+
+def get_cloaking_metrics(traj_u, c_dist_stp_r10_u, mcp95_gdf, clking_range, rg_df, clking_repetition = range(100), siglevel_l = [2, 4, 5, 10]):
+    t_cloaked_95mcp_l = []
+    t_cloaked_95mcp_l_il = []
+    t_cloaked_95mcp_l_cRoG = []
     
-    # calculating information loss for each repetition
-    print('calculating metrics')
-    for i_sig in range(len(siglevel_l)):
-        # information loss
-        il = cmetrcs.get_informationloss(t_cloaked_95mcp_r200300[i_sig], traj_gdf_nf_a_2193_u_random)
-        t_cloaked_95mcp_r200300_l_il.append(il)
-        print('calculated information loss')
-        # change in radius of gyration
-        # cloaking function - what columms are needed for output? aim: reduce memory usage
-        # for rog - skmob trajectory format:
-        t_cloaked_95mcp_r200300_r = t_cloaked_95mcp_r200300[i_sig][['uid', 'lat', 'lng', 'datetime_gmt']].copy()
-        cRoG = cmetrcs.get_change_in_rog_ckld(t_cloaked_95mcp_r200300_r, rg_df)
-        # add info on sig level
-        cRoG['cloaking_method'] = t_cloaked_95mcp_r200300[i_sig].cloaking_method.unique()[0]
-        cRoG['repetition'] = i
-        t_cloaked_95mcp_r200300_l_cRoG.append(cRoG)
+    for i in clking_repetition:
+        print(f'cloaking round {i}')
+        t_cloaked_95mcp = clk.get_cloaked_siglevels_t(traj_u, mcp95_gdf, c_dist_stp_r10_u, clking_range, siglevel = siglevel_l)
+        for i_sig in range(len(siglevel_l)):
+            t_cloaked_95mcp[i_sig]['repetition'] = i
+            
+        # calculating information loss for each repetition
+        print('calculating metrics')
+        for i_sig in range(len(siglevel_l)):
+            # information loss
+            il = cmetrcs.get_informationloss(t_cloaked_95mcp[i_sig], traj_u)
+            t_cloaked_95mcp_l_il.append(il)
+            print('calculated information loss')
+                
+            # change in radius of gyration
+            # cloaking function - what columms are needed for output? aim: reduce memory usage
+            # for rog - skmob trajectory format:
+            t_cloaked_95mcp_r = t_cloaked_95mcp[i_sig][['uid', 'lat', 'lng', 'datetime_gmt']].copy()
+            cRoG = cmetrcs.get_change_in_rog_ckld(t_cloaked_95mcp_r, rg_df)
+            # add info on sig level
+            cRoG['cloaking_method'] = t_cloaked_95mcp[i_sig].cloaking_method.unique()[0]
+            cRoG['repetition'] = i
+            t_cloaked_95mcp_l_cRoG.append(cRoG)
+                
+            # change in trajectory length
 
-        # change in trajectory length
-  
-    # only keep last cloaking version (or first, or a random?)
-    if i == max(clking_repetition):
-        print(f'appending {i}th cloaked version to list')
-        t_cloaked_95mcp_r200300_l.append(t_cloaked_95mcp_r200300)
+        # only keep last cloaking version (or first, or a random?)
+        if i == max(clking_repetition):
+            print(f'appending {i}th cloaked version to list')
+            t_cloaked_95mcp_l.append(t_cloaked_95mcp_r200300)
+    
+    return(t_cloaked_95mcp_l, t_cloaked_95mcp_l_il, t_cloaked_95mcp_l_cRoG)
+
+#%% test function
+%%time
+t_cloaked_95mcp_l_r200300, t_cloaked_95mcp_l_il_r200300, t_cloaked_95mcp_l_cRoG_r200300 = get_cloaking_metrics(traj_gdf_nf_a_2193_u_random, c_dist_stp_r10_u_random, mcp95_gdf, range(200,301), rg_df= rg_df, clking_repetition = range(10), siglevel_l = [2, 4, 5, 10])
+
+print(len(t_cloaked_95mcp_l_r200300))
+print(len(t_cloaked_95mcp_l_il_r200300))
+print(len(t_cloaked_95mcp_l_cRoG_r200300))
 
 
 
@@ -263,7 +276,7 @@ t_cloaked_95mcp_r200300_RoG_repeated10['sigLoc_int'] = t_cloaked_95mcp_r200300_R
 t_cloaked_95mcp_r200300_RoG_repeated10.head()
 
 #%% visualise change in radius of gyration
-sns.boxplot(x='cloaking_method', y='per_change_RoG', hue= 'sigLoc_int', data=t_cloaked_95mcp_r200300_RoG_repeated10)
+sns.boxplot(x='og_cloakingRange', y='per_change_RoG', hue= 'sigLoc_int', data=t_cloaked_95mcp_r200300_RoG_repeated10)
 
 #plt.gca().invert_yaxis()
 #plt.title('Information loss after repeating cloaking 100 times')
