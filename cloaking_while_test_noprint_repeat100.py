@@ -562,7 +562,7 @@ def get_informationloss(clkd_gdf, raw_gdf):
 # can delete all other variables to free up memory
 # del traj_df_nf_a
 # del traj_gdf_nf_a
-
+##################### CLOAKING 100 times ###############################
 #%% cloaking range 200 to 300m , all significance level (i.e., up to 2, up to 4, up to 5, up to 10)
 %%time
 
@@ -589,6 +589,16 @@ for i in clking_repetition:
         print(f'appending {i}th cloaked version to list')
         t_cloaked_95mcp_r200300_l.append(t_cloaked_95mcp_r200300)
 
+
+#%% save cloaked trajectory to parquet
+%%time
+# ImportError: Missing optional dependency 'pyarrow.parquet'. pyarrow is required for Parquet support.  "
+#import pyarrow as pa
+#import pyarrow.parquet as pq
+t_cloaked_95mcp_r200300_l[0][0].to_parquet('E:/DataProcessing/CloakingTrajectories/output/UberNear/cloaking/cloaking_traj_points/cloaked_traj/after100r/t_cloaked_95mcp_r200300_100repeated.parquet')
+
+
+### median information loss
 #%% get median information loss per user over all repetitions
 t_cloaked_95mcp_r200300_l_il_repeated = pd.concat(t_cloaked_95mcp_r200300_l_il)
 # get number of repetitions for column names
@@ -605,8 +615,6 @@ il_median_by_uid.to_parquet('E:/DataProcessing/CloakingTrajectories/output/UberN
 il_median_by_uid.to_csv('E:/DataProcessing/CloakingTrajectories/output/UberNear/cloaking/cloaking_traj_points/cloaked_traj/after100r/metrics/t_cloaked_95mcp_r200300__median_il_100repeated.csv', index=False)
 
 #%% look at information loss
-
-
 #%% fix information loss calculation 
 # number of points remaining after cloaking, not cloaked points (aka removed points)
 il_median_by_uid.rename(columns={'median_infoloss_rep99':'median_percentage_pts_remaining'}, errors='raise', inplace='True')
@@ -637,23 +645,15 @@ plt.xlabel('Cloaking radius (m)')
 plt.ylabel('median information loss (%) by user')
 plt.legend(title = 'level of significance cloaked', bbox_to_anchor=(1.05, 1.0), loc='upper left')
 
+plt.savefig('E:/DataProcessing/CloakingTrajectories/output/UberNear/cloaking/cloaking_traj_points/cloaked_traj/after100r/metrics/il_median_by_uid_t_cloaked_95mcp_r200300_repeated100.png', dpi=300, transparent=True)
+
 plt.show()
 
 
 
 
-
-#%% save cloaked trajectory to parquet
-print(len(t_cloaked_95mcp_r200300_l)) # only one cloaked df - as expected
-t_cloaked_95mcp_r200300_l[0][0].head()
 #%%
-%%time
-# ImportError: Missing optional dependency 'pyarrow.parquet'. pyarrow is required for Parquet support.  "
-#import pyarrow as pa
-#import pyarrow.parquet as pq
-t_cloaked_95mcp_r200300_l[0][0].to_parquet('E:/DataProcessing/CloakingTrajectories/output/UberNear/cloaking/cloaking_traj_points/cloaked_traj/after100r/t_cloaked_95mcp_r200300_100repeated.parquet')
-
-
+### change in radius of gyration
 
 
 #############################################
