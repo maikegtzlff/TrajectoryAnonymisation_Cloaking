@@ -167,14 +167,30 @@ print(len(t_cloaked_95mcp_r200300_l_il)) # 40: cloaked at sig level 2, 4, 5, 10 
 print(len(t_cloaked_95mcp_r200300_l_cRoG)) # 40
 print(len(t_cloaked_95mcp_r200300_l)) # 1 cloaked trajectory
 
-#%% look at information loss
-t_cloaked_95mcp_r200300_l_cRoG[4]
+#%% look at difference in information loss
+t_cloaked_95mcp_r200300_il_repeated10 = pd.concat(t_cloaked_95mcp_r200300_l_il)
+t_cloaked_95mcp_r200300_il_repeated10.sort_values(by=['cloaking_method', 'repetition'], ascending=True)
+# groupby cloaking method, look at standard deviation of change
+# get number of repetitions for column names
+r = t_cloaked_95mcp_r200300_il_repeated10.repetition.max() + 1
+t_cloaked_95mcp_r200300_il_repeated10.groupby('cloaking_method').agg({'percentage_pts_lst': ['min', 'max', 'median', 'std']}).reset_index().rename(columns={'percentage_pts_lst': f'median_infoloss_rep{r}'})
 
 
 
-#%% 
-t_cloaked_95mcp_r200300_l[0][0].cloaking_method.unique()[0]
+#%% look at difference in radius of gyration
+t_cloaked_95mcp_r200300_RoG_repeated10 = pd.concat(t_cloaked_95mcp_r200300_l_cRoG)
+t_cloaked_95mcp_r200300_RoG_repeated10.sort_values(by=['cloaking_method', 'repetition'], ascending=True)
+# groupby cloaking method, look at standard deviation of change
+t_cloaked_95mcp_r200300_RoG_repeated10.groupby('cloaking_method').agg({'per_change_RoG': ['min', 'max', 'median', 'std']}).reset_index().rename(columns={'per_change_RoG': f'median_per_change_RoG_rep{r}'})
 
+
+#%% saved cloaked trajectory
+t_cloaked_95mcp_r200300_l[0][0].cloaking_method.unique() # ['2sigLoc_range(200, 301)'] - what about sig level 4, 5, and 10?
+# other significance levels are here
+print(t_cloaked_95mcp_r200300_l[0][0].cloaking_method.unique()[0])
+print(t_cloaked_95mcp_r200300_l[0][1].cloaking_method.unique()[0])
+print(t_cloaked_95mcp_r200300_l[0][2].cloaking_method.unique()[0])
+print(t_cloaked_95mcp_r200300_l[0][3].cloaking_method.unique()[0])
 
 
 
@@ -193,35 +209,21 @@ t_cloaked_95mcp_r200300_l[0][0].to_csv('E:/DataProcessing/CloakingTrajectories/o
 ##################################################
 ############## median Information Loss ###########
 ##################################################
-#%% get median information loss per user over all repetitions
-t_cloaked_95mcp_r200300_l_il_repeated = pd.concat(t_cloaked_95mcp_r200300_l_il)
-# get number of repetitions for column names
-r = t_cloaked_95mcp_r200300_l_il_repeated.repetition.max()
-il_median_by_uid = t_cloaked_95mcp_r200300_l_il_repeated.groupby(['uid', 'cloaking_method'])['info_loss'].median().reset_index()
-il_median_by_uid.rename(columns={'info_loss': f'median_infoloss_rep{r}'}, inplace=True)
-il_median_by_uid
-#%%
-#%% fix information loss calculation 
-# number of points remaining after cloaking, not cloaked points (aka removed points)
-il_median_by_uid.rename(columns={'median_infoloss_rep99':'median_percentage_pts_remaining'}, errors='raise', inplace='True')
-il_median_by_uid['median_percentage_pts_remaining'] = il_median_by_uid['median_percentage_pts_remaining']*-1
-il_median_by_uid['median_infoloss_rep99'] = 100 - il_median_by_uid['median_percentage_pts_remaining']
-il_median_by_uid.head()
+
 #%% save information loss to parquet
 #import pyarrow as pa
 #import pyarrow.parquet as pq
 # ImportError: DLL load failed while importing lib: The specified procedure could not be found.
 import fastparquet
-il_median_by_uid.to_parquet('E:/DataProcessing/CloakingTrajectories/output/UberNear/cloaking/cloaking_traj_points/cloaked_traj/after100r/metrics/t_cloaked_95mcp_r200300__median_il_100repeated.parquet', engine='fastparquet')
-il_median_by_uid.to_csv('E:/DataProcessing/CloakingTrajectories/output/UberNear/cloaking/cloaking_traj_points/cloaked_traj/after100r/metrics/t_cloaked_95mcp_r200300__median_il_100repeated.csv', index=False)
+t_cloaked_95mcp_r200300_il_repeated10.to_parquet('E:/DataProcessing/CloakingTrajectories/output/UberNear/cloaking/cloaking_traj_points/cloaked_traj/after100r/metrics/t_cloaked_95mcp_r200300__median_il_100repeated.parquet', engine='fastparquet')
+t_cloaked_95mcp_r200300_il_repeated10.to_csv('E:/DataProcessing/CloakingTrajectories/output/UberNear/cloaking/cloaking_traj_points/cloaked_traj/after100r/metrics/t_cloaked_95mcp_r200300__median_il_100repeated.csv', index=False)
 
 #%% split into separate columns based on _
-cloaking_info = il_median_by_uid['cloaking_method'].str.split('_', expand=True)
+cloaking_info = t_cloaked_95mcp_r200300_il_repeated10['cloaking_method'].str.split('_', expand=True)
 cloaking_info.columns = ['sigLoc', 'og_cloakingRange']
-il_median_by_uid = pd.concat([il_median_by_uid, cloaking_info], axis=1)
-il_median_by_uid = il_median_by_uid.copy()
-il_median_by_uid['sigLoc_int'] = il_median_by_uid['sigLoc'].str.split('sigLoc').str[0].astype(int)
-il_median_by_uid.head()
+t_cloaked_95mcp_r200300_il_repeated10 = pd.concat([t_cloaked_95mcp_r200300_il_repeated10, cloaking_info], axis=1)
+t_cloaked_95mcp_r200300_il_repeated10['sigLoc_int'] = t_cloaked_95mcp_r200300_il_repeated10['sigLoc'].str.split('sigLoc').str[0].astype(int)
+t_cloaked_95mcp_r200300_il_repeated10.head()
 
 #%% boxplot for information loss
 import seaborn as sns
@@ -230,15 +232,15 @@ plt.style.use('ggplot')
 sns.set(style='whitegrid')
 plt.figure(figsize=(8, 6)) 
 
-sns.boxplot(x='og_cloakingRange', y='median_infoloss_rep99', hue= 'sigLoc_int',data=il_median_by_uid)
+sns.boxplot(x='og_cloakingRange', y='percentage_pts_lst', hue= 'sigLoc_int',data=t_cloaked_95mcp_r200300_il_repeated10)
 
 #plt.gca().invert_yaxis()
 #plt.title('Information loss after repeating cloaking 100 times')
 plt.xlabel('Cloaking radius (m)')
-plt.ylabel('median information loss (%) by user')
+plt.ylabel('information loss (%) by user')
 plt.legend(title = 'level of significance cloaked', bbox_to_anchor=(1.05, 1.0), loc='upper left')
 
-plt.savefig('E:/DataProcessing/CloakingTrajectories/output/UberNear/cloaking/cloaking_traj_points/cloaked_traj/after100r/metrics/il_median_by_uid_t_cloaked_95mcp_r200300_repeated100.png', dpi=300, transparent=True)
+plt.savefig('E:/DataProcessing/CloakingTrajectories/output/UberNear/cloaking/cloaking_traj_points/cloaked_traj/after100r/metrics/il_by_uid_t_cloaked_95mcp_r200300_repeated10.png', dpi=300, transparent=True)
 
 plt.show()
 
@@ -250,26 +252,10 @@ plt.show()
 
 #%%
 ##################################################
-############## test: Radius of Gyration ##########
+############## Radius of Gyration ################
 ##################################################
-#%% get change in rog - 35 sec
-%%time
-c_rog = get_change_in_rog_ckld(t_cloaked_95mcp_r200300_5_gdf_2193_r, rg_df)
-c_rog
-# 6.3GB out of 64GB
-
 #%% visualise change in radius of gyration
-import seaborn as sns
-import matplotlib.pyplot as plt
-
-c_rog['og_cloakingRange'] = 'range(200, 301)'
-c_rog['sigLoc_int'] = 5
-
-plt.style.use('ggplot')
-sns.set(style='whitegrid')
-plt.figure(figsize=(8, 6)) 
-
-sns.boxplot(x='og_cloakingRange', y='per_change_RoG', hue= 'sigLoc_int',data=c_rog)
+sns.boxplot(x='cloaking_method', y='per_change_RoG', hue= 'sigLoc_int', data=t_cloaked_95mcp_r200300_RoG_repeated10)
 
 #plt.gca().invert_yaxis()
 #plt.title('Information loss after repeating cloaking 100 times')
@@ -277,7 +263,7 @@ plt.xlabel('Cloaking radius (m)')
 plt.ylabel('change in Radius of Gyration (%) by user')
 plt.legend(title = 'level of significance cloaked', bbox_to_anchor=(1.05, 1.0), loc='upper left')
 
-plt.savefig('E:/DataProcessing/CloakingTrajectories/output/UberNear/cloaking/cloaking_traj_points/cloaked_traj/after100r/metrics/change_RoG_by_uid_t_cloaked_95mcp_r200300_sig5.png', dpi=300, transparent=True)
+plt.savefig('E:/DataProcessing/CloakingTrajectories/output/UberNear/cloaking/cloaking_traj_points/cloaked_traj/after100r/metrics/change_RoG_by_uid_t_cloaked_95mcp_r200300.png', dpi=300, transparent=True)
 
 plt.show()
 
