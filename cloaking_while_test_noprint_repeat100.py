@@ -562,14 +562,15 @@ def get_informationloss(clkd_gdf, raw_gdf):
 # can delete all other variables to free up memory
 # del traj_df_nf_a
 # del traj_gdf_nf_a
+
 #%% cloaking range 200 to 300m , all significance level (i.e., up to 2, up to 4, up to 5, up to 10)
 %%time
 
 t_cloaked_95mcp_r200300_l = []
 t_cloaked_95mcp_r200300_l_il = []
 
-clking_repetition = range(3)
-siglevel_l = [2, 5]
+clking_repetition = range(100)
+siglevel_l = [2, 4, 5, 10]
 
 for i in clking_repetition:
     print(f'cloaking round {i}')
@@ -595,10 +596,83 @@ r = t_cloaked_95mcp_r200300_l_il_repeated.repetition.max()
 il_median_by_uid = t_cloaked_95mcp_r200300_l_il_repeated.groupby(['uid', 'cloaking_method'])['info_loss'].median().reset_index()
 il_median_by_uid.rename(columns={'info_loss': f'median_infoloss_rep{r}'}, inplace=True)
 il_median_by_uid
+#%% save information loss to parquet
+#import pyarrow as pa
+#import pyarrow.parquet as pq
+# ImportError: DLL load failed while importing lib: The specified procedure could not be found.
+import fastparquet
+il_median_by_uid.to_parquet('E:/DataProcessing/CloakingTrajectories/output/UberNear/cloaking/cloaking_traj_points/cloaked_traj/after100r/metrics/t_cloaked_95mcp_r200300__median_il_100repeated.parquet', engine='fastparquet')
+il_median_by_uid.to_csv('E:/DataProcessing/CloakingTrajectories/output/UberNear/cloaking/cloaking_traj_points/cloaked_traj/after100r/metrics/t_cloaked_95mcp_r200300__median_il_100repeated.csv', index=False)
 
+#%% look at information loss
+# split into separate columns based on _
+cloaking_info = il_median_by_uid['cloaking_method'].str.split('_', expand=True)
+cloaking_info.columns = ['sigLoc', 'og_cloakingRange']
+il_median_by_uid = pd.concat([il_median_by_uid, cloaking_info], axis=1)
+il_median_by_uid = il_median_by_uid.copy()
+il_median_by_uid['sigLoc_int'] = il_median_by_uid['sigLoc'].str.split('sigLoc').str[0].astype(int)
+il_median_by_uid.head()
+#%% fix information loss calculation 
+# number of points remaining after cloaking, not cloaked points (aka removed points)
+il_median_by_uid.rename(columns={'median_infoloss_rep99':'median_percentage_pts_remaining'}, errors='raise', inplace='True')
+il_median_by_uid['median_percentage_pts_remaining'] = il_median_by_uid['median_percentage_pts_remaining']*-1
+il_median_by_uid['median_infoloss_rep99'] = 100 - il_median_by_uid['median_percentage_pts_remaining']
+il_median_by_uid.head()
 #%%
-len(t_cloaked_95mcp_r200300_l) # only one cloaked df
 
+
+#%% boxplot for information loss
+import seaborn as sns
+import matplotlib.pyplot as plt
+plt.style.use('ggplot')
+sns.set(style='whitegrid')
+plt.figure(figsize=(8, 6)) 
+
+sns.boxplot(x='og_cloakingRange', y='median_infoloss_rep99', hue= 'sigLoc_int',data=il_median_by_uid)
+
+plt.gca().invert_yaxis()
+#plt.title('Information loss after repeating cloaking 100 times')
+plt.xlabel('Cloaking radius (m)')
+plt.ylabel('median information loss (%) by user')
+plt.legend(title = 'level of significance cloaked', bbox_to_anchor=(1.05, 1.0), loc='upper left')
+
+plt.show()
+
+
+#%% look at info loss
+il = get_informationloss(t_cloaked_95mcp_r200300_l[0][0], traj_gdf_nf_a_2193)
+il
+    
+    
+#%%
+    # difference in number of trajectory points by user before and after cloaking 
+    # (1) get number of trajectory points by user, set this to 100%
+    n_pts_u_raw = raw_gdf.groupby(['uid']).size().reset_index(name='n_pts_u_raw')
+
+    # (2) get number of trajectory points by user after cloaking
+    n_pts_u_clked = clkd_gdf.groupby(['uid', 'cloaking_method', 'repetition']).size().reset_index(name='n_pts_u_a_clkng')
+
+    # (3) calculate information loss: percentage of points lost (1-2)
+    # output: df with uid and information loss, plus info on cloaking method 
+    # merge the counts
+    counts = pd.merge(n_pts_u_clked, n_pts_u_raw, on='uid')
+    counts['percentage_pts_clked'] = (counts['n_pts_u_a_clkng'] / counts['n_pts_u_raw']) * 100
+    counts['info_loss'] = counts['percentage_pts_clked'] * -1
+
+    # return information loss
+    return(counts)
+
+
+
+#%% save cloaked trajectory to parquet
+print(len(t_cloaked_95mcp_r200300_l)) # only one cloaked df - as expected
+t_cloaked_95mcp_r200300_l[0][0].head()
+#%%
+%%time
+# ImportError: Missing optional dependency 'pyarrow.parquet'. pyarrow is required for Parquet support.  "
+#import pyarrow as pa
+#import pyarrow.parquet as pq
+t_cloaked_95mcp_r200300_l[0][0].to_parquet('E:/DataProcessing/CloakingTrajectories/output/UberNear/cloaking/cloaking_traj_points/cloaked_traj/after100r/t_cloaked_95mcp_r200300_100repeated.parquet')
 
 
 
