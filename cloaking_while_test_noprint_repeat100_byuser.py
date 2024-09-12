@@ -168,12 +168,6 @@ def get_cloaking_metrics(traj_u, c_dist_stp_r10_u, mcp95_gdf, clking_range, rg_d
     
     return(t_cloaked_95mcp_df, t_cloaked_95mcp_df_il, t_cloaked_95mcp_df_cRoG)
 
-#%% TEST FOR ONE USER
-%%time
-clked_t, il_t, rog_t = get_cloaking_metrics(traj_u, c_dist_stp_r10, mcp95_gdf, range(200,301), rg_df= rg_df, clking_repetition = range(2), siglevel_l = [2, 5])
-#%%
-print(type(rog_t))
-print(len(rog_t))
 
 
 #%% apply function to multiple users
@@ -220,36 +214,19 @@ for i in range(len(cloaked_t_il)):
     print(cloaked_t_il[i].repetition.unique())
     print(cloaked_t_il[i].cloaking_method.unique())
 
-#%%
 print('')
 print('radius of gyration')
 for i in range(len(cloaked_t_rog)):
-    print('i:',i)
-    print('')
-    print(cloaked_t_rog[0][i].uid.unique())
-    print('repetition:', cloaked_t_rog[0][i].repetition.unique())
-    print('cloaking method:', cloaked_t_rog[0][i].cloaking_method.unique())
-
-    print(cloaked_t_rog[1][i].uid.unique())
-    print(cloaked_t_rog[1][i].repetition.unique())
-    print(cloaked_t_rog[1][i].cloaking_method.unique())
-
-    print(cloaked_t_rog[2][i].uid.unique())
-    print(cloaked_t_rog[2][i].repetition.unique())
-    print(cloaked_t_rog[2][i].cloaking_method.unique())
+    print(cloaked_t_rog[i].uid.unique()) # one df per user, all cloaking methods and repetitions within this one df
+    print(cloaked_t_rog[i].repetition.unique())
+    print(cloaked_t_rog[i].cloaking_method.unique())
+ 
 
 #%%
-for i in range(len(cloaked_t_rog)):
-    print(cloaked_t_rog[0][i].uid.unique())
-    print(cloaked_t_rog[0][i].cloaking_method.unique())
-
-
-    print(cloaked_t_rog[1][i].uid.unique())
-    print(cloaked_t_rog[1][i].cloaking_method.unique())
-
-
-    print(cloaked_t_rog[2][i].uid.unique())
-    print(cloaked_t_rog[2][i].cloaking_method.unique())
+for i in range(len(cloaked_t)):
+    print(cloaked_t[i].uid.unique()) # one df per user, all cloaking methods and repetitions within this one df
+    print(cloaked_t[i].repetition.unique()) # should only be the last repetition
+    print(cloaked_t[i].cloaking_method.unique())
 
     print('')
     # 
