@@ -160,18 +160,104 @@ def get_cloaking_metrics(traj_u, c_dist_stp_r10_u, mcp95_gdf, clking_range, rg_d
         if i == max(clking_repetition):
             print(f'appending {i}th cloaked version to list')
             t_cloaked_95mcp_l.append(t_cloaked_95mcp_r200300)
+
+    t_cloaked_95mcp_df_il = pd.concat(t_cloaked_95mcp_l_il)
+    t_cloaked_95mcp_df_cRoG = pd.concat(t_cloaked_95mcp_l_cRoG)
     
-    return(t_cloaked_95mcp_l, t_cloaked_95mcp_l_il, t_cloaked_95mcp_l_cRoG)
+    return(t_cloaked_95mcp_l, t_cloaked_95mcp_df_il, t_cloaked_95mcp_l_cRoG)
 
 #%% test function
 %%time
-t_cloaked_95mcp_l_r200300, t_cloaked_95mcp_l_il_r200300, t_cloaked_95mcp_l_cRoG_r200300 = get_cloaking_metrics(traj_gdf_nf_a_2193_u_random, c_dist_stp_r10_u_random, mcp95_gdf, range(200,301), rg_df= rg_df, clking_repetition = range(10), siglevel_l = [2, 4, 5, 10])
+t_cloaked_95mcp_l_r200300, t_cloaked_95mcp_l_il_r200300, t_cloaked_95mcp_l_cRoG_r200300 = get_cloaking_metrics(traj_gdf_nf_a_2193_u_random, c_dist_stp_r10_u_random, mcp95_gdf, range(200,301), rg_df= rg_df, clking_repetition = range(5), siglevel_l = [2, 5])
 
 print(len(t_cloaked_95mcp_l_r200300))
 print(len(t_cloaked_95mcp_l_il_r200300))
 print(len(t_cloaked_95mcp_l_cRoG_r200300))
 
+#%% apply function to multiple users
+# create sample of multiple users
+# pick random user
+u_random_s = np.random.choice(traj_gdf_nf_a_2193['uid'], size=3, replace=False)
+print(u_random_s)
 
+#%%
+# subset nf trajectories for user
+traj_gdf_nf_a_2193_u_random_s = traj_gdf_nf_a_2193[traj_gdf_nf_a_2193['uid'].isin(u_random_s)]
+# subset ranked clusters for user
+c_dist_stp_r10_u_random_s = c_dist_stp_r10[c_dist_stp_r10['uid'].isin(u_random_s)]
+
+#%%
+del c_dist_stp_r10
+del traj_gdf_nf_a_2193
+del u_random_s
+
+
+#%% apply cloaking function to 3 users
+
+t_cloaked_95mcp_l_r200300_u_s, t_cloaked_95mcp_l_il_r200300_u_s, t_cloaked_95mcp_l_cRoG_r200300_u_s = get_cloaking_metrics(traj_gdf_nf_a_2193_u_random_s, c_dist_stp_r10_u_random_s, mcp95_gdf, range(200,301), rg_df= rg_df, clking_repetition = range(5), siglevel_l = [2, 5])
+
+print(len(t_cloaked_95mcp_l_r200300_u_s))
+print(len(t_cloaked_95mcp_l_il_r200300_u_s))
+print(len(t_cloaked_95mcp_l_cRoG_r200300_u_s))
+
+#%% apply function user by users
+%%time
+grouped = traj_gdf_nf_a_2193_u_random_s.groupby('uid')
+
+cloaked_t = []
+cloaked_t_il = []
+cloaked_t_rog = []
+
+for u, gdf in grouped:
+    print('uid:', u)
+    t_cloaked_95mcp_l_r200300, t_cloaked_95mcp_l_il_r200300, t_cloaked_95mcp_l_cRoG_r200300 = get_cloaking_metrics(gdf, c_dist_stp_r10, mcp95_gdf, range(200,301), rg_df= rg_df, clking_repetition = range(5), siglevel_l = [2, 5])
+    
+    cloaked_t.append(t_cloaked_95mcp_l_r200300)
+    cloaked_t_il.append(t_cloaked_95mcp_l_il_r200300)
+    cloaked_t_rog.append(t_cloaked_95mcp_l_cRoG_r200300)
+   
+print(len(cloaked_t)) # expected 3, one for each user
+print(len(cloaked_t_il))
+print(len(cloaked_t_rog))
+
+#%% only for one user - different user for cloaked traj and metrics
+print('information loss:')
+for i in range(len(cloaked_t_il)):
+    print(cloaked_t_il[i].uid.unique())
+    print(cloaked_t_il[i].repetition.unique())
+    print(cloaked_t_il[i].cloaking_method.unique())
+
+
+
+print('')
+print('radius of gyration')
+for i in range(len(cloaked_t_rog)):
+    print(cloaked_t_rog[0][i].uid.unique())
+    print(cloaked_t_rog[0][i].repetition.unique())
+    print(cloaked_t_rog[0][i].cloaking_method.unique())
+    print(cloaked_t_rog[1][i].uid.unique())
+    print(cloaked_t_rog[1][i].repetition.unique())
+    print(cloaked_t_rog[1][i].cloaking_method.unique())
+    print(cloaked_t_rog[2][i].uid.unique())
+    print(cloaked_t_rog[2][i].repetition.unique())
+    print(cloaked_t_rog[2][i].cloaking_method.unique())
+
+
+
+
+# look at cloaked_t
+print('')
+print('cloaked traj')
+print(type(cloaked_t))
+for i in range(len(cloaked_t)):
+    print(i)
+    print(cloaked_t[0][0][i].uid.unique())
+    print(cloaked_t[0][0][i].repetition.unique())
+    print(cloaked_t[0][0][i].cloaking_method.unique()) # cloaking method 10 sig loc even though that was not an input
+    # only saved cloaked trajectory for one user (and )
+
+
+################
 
 #%% look at output
 # RAM after running for loop for one user, cloaking 10 times at all sig levels for that range: 6GB, before 5.7
