@@ -41,13 +41,13 @@ def get_change_in_rog_ckld(clkd_gdf, tnf_rog):
     tdf_c = skmob.TrajDataFrame(clkd_gdf, latitude='lat', longitude='lng', datetime='datetime_gmt', user_id='uid')
     rg_df_c = radius_of_gyration(tdf_c)
     rg_df_c.rename(columns={'radius_of_gyration':'c_radius_of_gyration'}, errors='raise', inplace='True')
-    print('calculated RoG')
+    #print('calculated RoG')
 
     # (2) get difference in rog
     # merge rog based on uid
     rg_df = tnf_rog.merge(rg_df_c, on='uid')
     rg_df['dif_RoG_km'] = rg_df['c_radius_of_gyration'] - rg_df['nf_radius_of_gyration']
-    print('calculated difference in RoG')
+    #print('calculated difference in RoG')
     # get dif in percentage
     rg_df['per_change_RoG'] = (rg_df['dif_RoG_km'] / rg_df['nf_radius_of_gyration']) * 100
 
@@ -61,11 +61,11 @@ def get_t_length_km(df):
     tid_n = df.groupby('tid').size().reset_index().rename(columns={0:'n'})
     tid_no1 = tid_n[tid_n['n']>1]
     df_tid_no1 = df[df['tid'].isin(tid_no1.tid.unique())]
-    print('number of tids removed with only one point:', len(df)-len(df_tid_no1))
+    #print('number of tids removed with only one point:', len(df)-len(df_tid_no1))
 
     # create traj collection
     trajcollection =  mpd.TrajectoryCollection(df_tid_no1, 'tid', t='datetime_gmt', x='lng', y='lat') # crs wgs84 of lat and lng, but traj in EPSG:2193
-    print('number of trajectoires in traj_collection', len(trajcollection))
+    #print('number of trajectoires in traj_collection', len(trajcollection))
 
     # get length 
     t_l_l = []
@@ -99,7 +99,7 @@ def get_change_in_traj_l_km_clked(clked_gdf, tnf_l_km):
     # (2) get difference in trajectory length
     traj_l_change = c_l_km.merge(tnf_l_km, on='tid', how='inner')
     traj_l_change['dif_traj_l_km'] = traj_l_change['nf_traj_length_km'] - traj_l_change['traj_length_km']
-    print('calculated difference in traj length')
+    #print('calculated difference in traj length')
     # get dif in percentage
     traj_l_change['per_change_tid'] = (traj_l_change['dif_traj_l_km'] / traj_l_change['nf_traj_length_km']) * 100
     return(traj_l_change)

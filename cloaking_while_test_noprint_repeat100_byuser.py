@@ -99,7 +99,7 @@ rg_df.head() # uid and radius of gyration
 
 #%% get trajectory length before cloaking -15 min
 %%time
-traj_gdf_nf_a_2193_tid_l_km = cmetrcs.get_t_length_km(traj_gdf_nf_a_2193)
+tid_l_df = cmetrcs.get_t_length_km(traj_gdf_nf_a_2193)
 # AttributeError: 'NoneType' object has no attribute 'get_length'
 # number of tids removed with only one point: 308
 #t of 20201031_0d105d8c884c653542c76c25aee0bcf4dd040e7e is NoneType object
@@ -115,19 +115,21 @@ traj_gdf_nf_a_2193_tid_l_km = cmetrcs.get_t_length_km(traj_gdf_nf_a_2193)
 #t of 20191126_c7dfe90dfb3a094f5a0b1550eae8d6df8b07335b is NoneType object
 #t of 20200929_f6384b2a85a3248a47853cfbc554efdaac8fc9a2 is NoneType object
 
-traj_gdf_nf_a_2193_tid_l_km.head() # tid and trajectory length
-#%%
-%%time
-print('traj with length:', len(traj_gdf_nf_a_2193_tid_l_km))
+
+print('traj with length:', len(tid_l_df))
 print('number of traj: ', traj_gdf_nf_a_2193.tid.nunique())
-print('number of tid without length: ', traj_gdf_nf_a_2193.tid.nunique() - len(traj_gdf_nf_a_2193_tid_l_km))
-# 320: 308 with only one traj pint plus 12 which are none
-traj_gdf_nf_a_2193_tid_l_km.to_csv('output/UberNear/cloaking/cloaking_traj_points/cloaked_traj/after100r/metrics/traj_gdf_nf_a_2193_tid_l_km.csv', index=False)
+print('number of tid without length: ', traj_gdf_nf_a_2193.tid.nunique() - len(tid_l_df))
+# 320 = 308 with only one traj pint plus 12 which are none
+
+tid_l_df.rename(columns={'traj_length_km': 'nf_traj_length_km', 'traj_length_m': 'nf_traj_length_m'}, inplace=True)
+tid_l_df.head()
+#%%
+tid_l_df.to_csv('output/UberNear/cloaking/cloaking_traj_points/cloaked_traj/after100r/metrics/traj_gdf_nf_a_2193_tid_l_km.csv', index=False)
 
 #%%
 tid_l_df = pd.read_csv('output/UberNear/cloaking/cloaking_traj_points/cloaked_traj/after100r/metrics/traj_gdf_nf_a_2193_tid_l_km.csv')
 tid_l_df.head() 
-
+#%%
 
 
 #%%
@@ -159,10 +161,64 @@ del u_random
 # clking_range = range(200,301)
 
 
-def get_cloaking_metrics(traj_u, c_dist_stp_r10_u, mcp95_gdf, clking_range, rg_df, clking_repetition = range(100), siglevel_l = [2, 4, 5, 10]):
+def get_cloaking_metrics(traj_u, c_dist_stp_r10_u, mcp95_gdf, clking_range, rg_df, tid_l_df, clking_repetition = range(100), siglevel_l = [2, 4, 5, 10]):
     t_cloaked_95mcp_l = []
     t_cloaked_95mcp_l_il = []
     t_cloaked_95mcp_l_cRoG = []
+    t_cloaked_95mcp_l_ctrajlngth = []
+    
+    for i in clking_repetition:
+        #print(f'cloaking round {i}')
+        t_cloaked_95mcp = clk.get_cloaked_siglevels_t(traj_u, mcp95_gdf, c_dist_stp_r10_u, clking_range, siglevel = siglevel_l)
+        for i_sig in range(len(siglevel_l)):
+            t_cloaked_95mcp[i_sig]['repetition'] = i
+            
+        # calculating information loss for each repetition
+        #print('calculating metrics')
+        for i_sig in range(len(siglevel_l)):
+            # information loss
+            il = cmetrcs.get_informationloss(t_cloaked_95mcp[i_sig], traj_u)
+            t_cloaked_95mcp_l_il.append(il)
+            #print('calculated information loss')
+                
+            # change in radius of gyration -skmob
+            # cloaking function - what columms are needed for output? aim: reduce memory usage
+            # for rog - skmob trajectory format:
+            t_cloaked_95mcp_r = t_cloaked_95mcp[i_sig][['uid', 'tid','lat', 'lng', 'datetime_gmt']].copy()
+            cRoG = cmetrcs.get_change_in_rog_ckld(t_cloaked_95mcp_r, rg_df)
+            # add info on sig level
+            cRoG['cloaking_method'] = t_cloaked_95mcp[i_sig].cloaking_method.unique()[0]
+            cRoG['repetition'] = i
+            #print(type(cRoG)) #<class 'pandas.core.frame.DataFrame'>
+            t_cloaked_95mcp_l_cRoG.append(cRoG)
+                
+            # change in trajectory length - movingpandas
+            c_traj_lngth_km = cmetrcs.get_change_in_traj_l_km_clked(t_cloaked_95mcp_r, tid_l_df)     
+            # add info on sig level
+            c_traj_lngth_km['cloaking_method'] = t_cloaked_95mcp[i_sig].cloaking_method.unique()[0]
+            c_traj_lngth_km['repetition'] = i
+            t_cloaked_95mcp_l_ctrajlngth.append(c_traj_lngth_km) 
+
+            # only keep last cloaking version (or first, or a random?)
+            if i == max(clking_repetition):
+                #print(f'appending {i}th cloaked version to list')
+                t_cloaked_95mcp_l.append(t_cloaked_95mcp[i_sig])
+
+    t_cloaked_95mcp_df = pd.concat(t_cloaked_95mcp_l)
+    t_cloaked_95mcp_df_il = pd.concat(t_cloaked_95mcp_l_il)
+    t_cloaked_95mcp_df_cRoG = pd.concat(t_cloaked_95mcp_l_cRoG)
+    t_cloaked_95mcp_df_ctrajlngth = pd.concat(t_cloaked_95mcp_l_ctrajlngth)
+    
+    return(t_cloaked_95mcp_df, t_cloaked_95mcp_df_il, t_cloaked_95mcp_df_cRoG, t_cloaked_95mcp_df_ctrajlngth)
+
+#%% GET TRAJ LENGTH CHANGE ONLY
+#### 
+
+def get_cloaking_metrics_length(traj_u, c_dist_stp_r10_u, mcp95_gdf, clking_range, rg_df, tid_l_df, clking_repetition = range(100), siglevel_l = [2, 4, 5, 10]):
+    t_cloaked_95mcp_l = []
+    t_cloaked_95mcp_l_il = []
+    t_cloaked_95mcp_l_cRoG = []
+    t_cloaked_95mcp_l_ctrajlngth = []
     
     for i in clking_repetition:
         print(f'cloaking round {i}')
@@ -173,23 +229,15 @@ def get_cloaking_metrics(traj_u, c_dist_stp_r10_u, mcp95_gdf, clking_range, rg_d
         # calculating information loss for each repetition
         print('calculating metrics')
         for i_sig in range(len(siglevel_l)):
-            # information loss
-            il = cmetrcs.get_informationloss(t_cloaked_95mcp[i_sig], traj_u)
-            t_cloaked_95mcp_l_il.append(il)
-            print('calculated information loss')
-                
-            # change in radius of gyration
-            # cloaking function - what columms are needed for output? aim: reduce memory usage
             # for rog - skmob trajectory format:
-            t_cloaked_95mcp_r = t_cloaked_95mcp[i_sig][['uid', 'lat', 'lng', 'datetime_gmt']].copy()
-            cRoG = cmetrcs.get_change_in_rog_ckld(t_cloaked_95mcp_r, rg_df)
-            # add info on sig level
-            cRoG['cloaking_method'] = t_cloaked_95mcp[i_sig].cloaking_method.unique()[0]
-            cRoG['repetition'] = i
-            #print(type(cRoG)) #<class 'pandas.core.frame.DataFrame'>
-            t_cloaked_95mcp_l_cRoG.append(cRoG)
+            t_cloaked_95mcp_r = t_cloaked_95mcp[i_sig][['uid', 'tid','lat', 'lng', 'datetime_gmt']].copy()
                 
-            # change in trajectory length
+            # change in trajectory length - movingpandas
+            c_traj_lngth_km = cmetrcs.get_change_in_traj_l_km_clked(t_cloaked_95mcp_r, tid_l_df)     
+            # add info on sig level
+            c_traj_lngth_km['cloaking_method'] = t_cloaked_95mcp[i_sig].cloaking_method.unique()[0]
+            c_traj_lngth_km['repetition'] = i
+            t_cloaked_95mcp_l_ctrajlngth.append(c_traj_lngth_km) 
 
             # only keep last cloaking version (or first, or a random?)
             if i == max(clking_repetition):
@@ -197,12 +245,42 @@ def get_cloaking_metrics(traj_u, c_dist_stp_r10_u, mcp95_gdf, clking_range, rg_d
                 t_cloaked_95mcp_l.append(t_cloaked_95mcp[i_sig])
 
     t_cloaked_95mcp_df = pd.concat(t_cloaked_95mcp_l)
-    t_cloaked_95mcp_df_il = pd.concat(t_cloaked_95mcp_l_il)
-    t_cloaked_95mcp_df_cRoG = pd.concat(t_cloaked_95mcp_l_cRoG)
+    t_cloaked_95mcp_df_ctrajlngth = pd.concat(t_cloaked_95mcp_l_ctrajlngth)
     
-    return(t_cloaked_95mcp_df, t_cloaked_95mcp_df_il, t_cloaked_95mcp_df_cRoG)
+    return(t_cloaked_95mcp_df, t_cloaked_95mcp_df_ctrajlngth)
+
+#### HERE
+#%% sample on 3 users, repeating twice, for two significance levels - 4 mins
+%%time
+reload(cmetrcs)
+
+grouped = traj_gdf_nf_a_2193_u_random_s.groupby('uid')
+# could deledte traj_gdf_nf_a_2193 to save memory
+
+cloaked_t = []
+cloaked_t_lchng = []
+
+for u, gdf in grouped:
+    # splitting into groups by user twice, because one of the cloaking functions also filters by user
+    print('uid:', u)
+    # print how many users have been cloaked
+    # less print outputs?
+    t_cloaked_95mcp_l_r200300, t_cloaked_95mcp_l_lengthchng_r200300 = get_cloaking_metrics_length(gdf, c_dist_stp_r10, mcp95_gdf, range(200,301), rg_df= rg_df, tid_l_df= tid_l_df, clking_repetition = range(2), siglevel_l = [2, 5])
+    
+    cloaked_t.append(t_cloaked_95mcp_l_r200300)
+    cloaked_t_lchng.append(t_cloaked_95mcp_l_lengthchng_r200300)
 
 
+#%%
+print(type(cloaked_t_lchng))
+print(len(cloaked_t_lchng))
+
+#%% one df per user
+print(cloaked_t_lchng[0].repetition.unique())
+print(cloaked_t_lchng[0].cloaking_method.unique())
+cloaked_t_lchng[0][['date', 'uid']] = cloaked_t_lchng[0]['tid'].str.split('_', expand=True)
+print(cloaked_t_lchng[0].uid.unique())
+cloaked_t_lchng[0].head()
 
 #%% apply function to multiple users
 # create sample of multiple users
@@ -220,7 +298,7 @@ del traj_gdf_nf_a_2193
 del u_random_s
 
 
-#%% apply cloaking function to users, user by users
+#%% apply cloaking function to users, user by users 
 %%time
 # grouped = traj_gdf_nf_a_2193_u_random_s.groupby('uid')
 grouped = traj_gdf_nf_a_2193.groupby('uid')
@@ -229,21 +307,28 @@ grouped = traj_gdf_nf_a_2193.groupby('uid')
 cloaked_t = []
 cloaked_t_il = []
 cloaked_t_rog = []
+cloaked_t_trajLength = []
 
 for u, gdf in grouped:
     # splitting into groups by user twice, because one of the cloaking functions also filters by user
     print('uid:', u)
     # print how many users have been cloaked
     # less print outputs?
-    t_cloaked_95mcp_l_r200300, t_cloaked_95mcp_l_il_r200300, t_cloaked_95mcp_l_cRoG_r200300 = get_cloaking_metrics(gdf, c_dist_stp_r10, mcp95_gdf, range(200,301), rg_df= rg_df, clking_repetition = range(100), siglevel_l = [2, 4, 5, 10])
+    t_cloaked_95mcp_l_r200300, t_cloaked_95mcp_l_il_r200300, t_cloaked_95mcp_l_cRoG_r200300, t_cloaked_95mcp_l_chngeTrajLngth_r200300 = get_cloaking_metrics(gdf, c_dist_stp_r10, mcp95_gdf, range(200,301), rg_df= rg_df, tid_l_df= tid_l_df, clking_repetition = range(50), siglevel_l = [2, 4, 5, 10])
     
     cloaked_t.append(t_cloaked_95mcp_l_r200300)
     cloaked_t_il.append(t_cloaked_95mcp_l_il_r200300)
     cloaked_t_rog.append(t_cloaked_95mcp_l_cRoG_r200300)
+    cloaked_t_trajLength.append(t_cloaked_95mcp_l_chngeTrajLngth_r200300)
 #%%  
+# started previous cell at 7:17pm on 14 Sep 24
+# repeating cloaking 50 times
+# 3 metrics
+# sig levels 2, 4, 5 and 10
 print(len(cloaked_t)) # expected one for each user
 print(len(cloaked_t_il))  
 print(len(cloaked_t_rog)) 
+print(len(cloaked_t_trajLength))
 
 #%%
 print(type(cloaked_t)) # list
