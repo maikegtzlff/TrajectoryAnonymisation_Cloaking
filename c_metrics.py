@@ -52,3 +52,33 @@ def get_change_in_rog_ckld(clkd_gdf, tnf_rog):
     rg_df['per_change_RoG'] = (rg_df['dif_RoG_km'] / rg_df['nf_radius_of_gyration']) * 100
 
     return(rg_df)
+
+#%% get trajectory length
+def get_t_length_km(df):
+    # remove trajectories with only one point
+    tid_n = df.groupby('tid').size().reset_index().rename(columns={0:'n'})
+    tid_no1 = tid_n[tid_n['n']>1]
+    df_tid_no1 = df[df['tid'].isin(tid_no1.tid.unique())]
+
+    # create traj collection
+    trajcollection =  mpd.TrajectoryCollection(df, 'tid', t='datetime_gmt', x='lng', y='lat') # crs wgs84 of lat and lng, but traj in EPSG:2193
+
+    # get length 
+    t_l_l = []
+    for tid in df_tid_no1.tid.unique():
+        # get trajectory
+        t = trajcollection.get_trajectory(tid)
+        # print(t.crs) # EPSG:2193
+        # get trajectory length in m
+        l_m = t.get_length()
+        # link trajectory length to tid
+        t_l_l.append((tid, l_m ))
+    
+    # list to df
+    t_l_df = pd.DataFrame(t_l_l, columns=['tid', 'traj_length_m'])
+    t_l_df['traj_length_km'] = t_l_df['traj_length_m'] / 1000
+
+    # attach trajectory length to df - merge based on tid
+    df_t_l_m = df.merge(t_l_df, on = 'tid', how='outer')
+
+    return(df_t_l_m)
