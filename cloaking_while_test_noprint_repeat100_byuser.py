@@ -21,7 +21,7 @@ import c_cloaking_functions as clk
 import c_metrics as cmetrcs
 #%%
 from importlib import reload
-reload(clk)
+reload(cmetrcs)
 
 
 #%% reading files from
@@ -93,8 +93,42 @@ print(mcp95_gdf.id.nunique()) # 828, lost some clusters because minimum number o
 #rg_df.to_csv('E:/DataProcessing/CloakingTrajectories/output/UberNear/cloaking/cloaking_traj_points/cloaked_traj/after100r/metrics/RoG_280824_230524_150524_maike_test_all_noisefiltered_droppedDuplicatesUidLatLngUnix.csv', index=False)
 
 rg_df = pd.read_csv('E:/DataProcessing/CloakingTrajectories/output/UberNear/cloaking/cloaking_traj_points/cloaked_traj/after100r/metrics/RoG_280824_230524_150524_maike_test_all_noisefiltered_droppedDuplicatesUidLatLngUnix.csv')
-rg_df.head()
+rg_df.head() # uid and radius of gyration
 # same RAM - 14.4GB
+
+
+#%% get trajectory length before cloaking -15 min
+%%time
+traj_gdf_nf_a_2193_tid_l_km = cmetrcs.get_t_length_km(traj_gdf_nf_a_2193)
+# AttributeError: 'NoneType' object has no attribute 'get_length'
+# number of tids removed with only one point: 308
+#t of 20201031_0d105d8c884c653542c76c25aee0bcf4dd040e7e is NoneType object
+#t of 20190317_0d5010abd3d6f0bcd8cee8c66cb58784af4357a1 is NoneType object
+#t of 20190317_39cefe17d9a11d21fd520cbd981ad1aa6c06073c is NoneType object
+#t of 20200904_39cefe17d9a11d21fd520cbd981ad1aa6c06073c is NoneType object
+#t of 20200716_7b7528151b18b954003452674cd3c425d97f92a1 is NoneType object
+#t of 20200725_7b7528151b18b954003452674cd3c425d97f92a1 is NoneType object
+#t of 20200529_8f29e572ab4bd4bd15ee2cdc88b56f0cd76d5f31 is NoneType object
+#t of 20200608_8f29e572ab4bd4bd15ee2cdc88b56f0cd76d5f31 is NoneType object
+#t of 20200726_8f29e572ab4bd4bd15ee2cdc88b56f0cd76d5f31 is NoneType object
+#t of 20200807_8f29e572ab4bd4bd15ee2cdc88b56f0cd76d5f31 is NoneType object
+#t of 20191126_c7dfe90dfb3a094f5a0b1550eae8d6df8b07335b is NoneType object
+#t of 20200929_f6384b2a85a3248a47853cfbc554efdaac8fc9a2 is NoneType object
+
+traj_gdf_nf_a_2193_tid_l_km.head() # tid and trajectory length
+#%%
+%%time
+print('traj with length:', len(traj_gdf_nf_a_2193_tid_l_km))
+print('number of traj: ', traj_gdf_nf_a_2193.tid.nunique())
+print('number of tid without length: ', traj_gdf_nf_a_2193.tid.nunique() - len(traj_gdf_nf_a_2193_tid_l_km))
+# 320: 308 with only one traj pint plus 12 which are none
+traj_gdf_nf_a_2193_tid_l_km.to_csv('output/UberNear/cloaking/cloaking_traj_points/cloaked_traj/after100r/metrics/traj_gdf_nf_a_2193_tid_l_km.csv', index=False)
+
+#%%
+tid_l_df = pd.read_csv('output/UberNear/cloaking/cloaking_traj_points/cloaked_traj/after100r/metrics/traj_gdf_nf_a_2193_tid_l_km.csv')
+tid_l_df.head() 
+
+
 
 #%%
 #############################################

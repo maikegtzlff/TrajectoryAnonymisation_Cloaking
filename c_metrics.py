@@ -61,9 +61,11 @@ def get_t_length_km(df):
     tid_n = df.groupby('tid').size().reset_index().rename(columns={0:'n'})
     tid_no1 = tid_n[tid_n['n']>1]
     df_tid_no1 = df[df['tid'].isin(tid_no1.tid.unique())]
+    print('number of tids removed with only one point:', len(df)-len(df_tid_no1))
 
     # create traj collection
     trajcollection =  mpd.TrajectoryCollection(df_tid_no1, 'tid', t='datetime_gmt', x='lng', y='lat') # crs wgs84 of lat and lng, but traj in EPSG:2193
+    print('number of trajectoires in traj_collection', len(trajcollection))
 
     # get length 
     t_l_l = []
@@ -71,10 +73,15 @@ def get_t_length_km(df):
         # get trajectory
         t = trajcollection.get_trajectory(tid)
         # print(t.crs) # EPSG:2193
-        # get trajectory length in m
-        l_m = t.get_length()
-        # link trajectory length to tid
-        t_l_l.append((tid, l_m ))
+
+        if t is not None:
+            # get trajectory length in m
+            l_m = t.get_length()
+            # link trajectory length to tid
+            t_l_l.append((tid, l_m ))
+        else:
+            print(f't of {tid} is NoneType object')
+        
     
     # list to df
     t_l_df = pd.DataFrame(t_l_l, columns=['tid', 'traj_length_m'])
