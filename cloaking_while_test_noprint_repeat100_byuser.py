@@ -186,26 +186,59 @@ del traj_gdf_nf_a_2193
 del u_random_s
 
 
-#%% apply cloaking function to 3 users, user by users
+#%% apply cloaking function to users, user by users
 %%time
-# 5 min 50s, 6.47GB afterwards
-grouped = traj_gdf_nf_a_2193_u_random_s.groupby('uid')
+# grouped = traj_gdf_nf_a_2193_u_random_s.groupby('uid')
+grouped = traj_gdf_nf_a_2193.groupby('uid')
+# could deledte traj_gdf_nf_a_2193 to save memory
 
 cloaked_t = []
 cloaked_t_il = []
 cloaked_t_rog = []
 
 for u, gdf in grouped:
+    # splitting into groups by user twice, because one of the cloaking functions also filters by user
     print('uid:', u)
-    t_cloaked_95mcp_l_r200300, t_cloaked_95mcp_l_il_r200300, t_cloaked_95mcp_l_cRoG_r200300 = get_cloaking_metrics(gdf, c_dist_stp_r10, mcp95_gdf, range(200,301), rg_df= rg_df, clking_repetition = range(2), siglevel_l = [2, 5])
+    # print how many users have been cloaked
+    # less print outputs?
+    t_cloaked_95mcp_l_r200300, t_cloaked_95mcp_l_il_r200300, t_cloaked_95mcp_l_cRoG_r200300 = get_cloaking_metrics(gdf, c_dist_stp_r10, mcp95_gdf, range(200,301), rg_df= rg_df, clking_repetition = range(100), siglevel_l = [2, 4, 5, 10])
     
     cloaked_t.append(t_cloaked_95mcp_l_r200300)
     cloaked_t_il.append(t_cloaked_95mcp_l_il_r200300)
     cloaked_t_rog.append(t_cloaked_95mcp_l_cRoG_r200300)
-   
-print(len(cloaked_t)) # expected 3, one for each user? all sig level?
-print(len(cloaked_t_il)) # 3
-print(len(cloaked_t_rog)) # 3
+#%%  
+print(len(cloaked_t)) # expected one for each user
+print(len(cloaked_t_il))  
+print(len(cloaked_t_rog)) 
+
+#%%
+print(type(cloaked_t)) # list
+print(type(cloaked_t_il))  
+print(type(cloaked_t_rog)) 
+#%%
+%%time
+from typing import Literal
+
+def df_l_to_parquet(l_df: list, file_name: str, trajOrPoi: Literal['cloaked_traj', 'points_cloaked'], crange: Literal['range200300'], cmcp: Literal['95mcp'], output_path = 'E:/DataProcessing/CloakingTrajectories/output/UberNear/cloaking/cloaking_traj_points/'):
+    for i in range(0, len(l_df)):
+        uid = l_df[i].uid.unique()[0]
+        l_df[i].to_parquet(f'{output_path}{trajOrPoi}/after100r/metrics/{file_name}_{crange}_{cmcp}_{uid}.parquet', engine='fastparquet')
+        print(f'saved to to_parquet {trajOrPoi}/{file_name}_{crange}_{cmcp}_{uid}.to_parquet')
+
+
+df_l_to_parquet(cloaked_t_il, 'cloaked_t_il', 'cloaked_traj', 'range200300', '95mcp' )
+df_l_to_parquet(cloaked_t_rog, 'cloaked_t_rog', 'cloaked_traj', 'range200300', '95mcp' )
+#%% 17 min
+%%time 
+def df_l_to_csv(l_df: list, file_name: str, trajOrPoi: Literal['cloaked_traj', 'points_cloaked'], crange: Literal['range200300'], cmcp: Literal['95mcp'], output_path = 'E:/DataProcessing/CloakingTrajectories/output/UberNear/cloaking/cloaking_traj_points/'):
+    for i in range(0, len(l_df)):
+        uid = l_df[i].uid.unique()[0]
+        l_df[i].to_csv(f'{output_path}{trajOrPoi}/after100r/metrics/{file_name}_{crange}_{cmcp}_{uid}.csv', index=False)
+        print(f'saved to csv {trajOrPoi}//after100r/metrics/{file_name}_{crange}_{cmcp}_{uid}.csv')
+
+df_l_to_csv(cloaked_t, 'cloaked_t', 'cloaked_traj', 'range200300', '95mcp')
+
+
 
 #%% only for one user - different user for cloaked traj and metrics
 print('information loss:')
@@ -213,7 +246,7 @@ for i in range(len(cloaked_t_il)):
     print(cloaked_t_il[i].uid.unique()) # one df per user, all cloaking methods and repetitions within this one df
     print(cloaked_t_il[i].repetition.unique())
     print(cloaked_t_il[i].cloaking_method.unique())
-
+#%%
 print('')
 print('radius of gyration')
 for i in range(len(cloaked_t_rog)):
@@ -261,20 +294,28 @@ print(len(t_cloaked_95mcp_r200300_l_cRoG)) # 40
 print(len(t_cloaked_95mcp_r200300_l)) # 1 cloaked trajectory
 
 #%% look at difference in information loss
-t_cloaked_95mcp_r200300_il_repeated10 = pd.concat(t_cloaked_95mcp_r200300_l_il)
-t_cloaked_95mcp_r200300_il_repeated10.sort_values(by=['cloaking_method', 'repetition'], ascending=True)
-# groupby cloaking method, look at standard deviation of change
+t_cloaked_95mcp_r200300_il_repeated100 = pd.concat(cloaked_t_il)
+print(t_cloaked_95mcp_r200300_RoG_repeated100)
+t_cloaked_95mcp_r200300_il_repeated100.sort_values(by=['uid','cloaking_method', 'repetition'], ascending=True)
+#%% groupby cloaking method, look at standard deviation of change
 # get number of repetitions for column names
-r = t_cloaked_95mcp_r200300_il_repeated10.repetition.max() + 1
-t_cloaked_95mcp_r200300_il_repeated10.groupby('cloaking_method').agg({'percentage_pts_lst': ['min', 'max', 'median', 'std']}).reset_index().rename(columns={'percentage_pts_lst': f'median_infoloss_rep{r}'})
+r = t_cloaked_95mcp_r200300_il_repeated100.repetition.max() + 1
+t_cloaked_95mcp_r200300_il_repeated100.groupby(['uid', 'cloaking_method']).agg({'percentage_pts_lst': ['min', 'max', 'median', 'std']}).reset_index().rename(columns={'percentage_pts_lst': f'median_infoloss_rep{r}'})
 
-
+#%%
+il_std = t_cloaked_95mcp_r200300_il_repeated100.groupby(['uid', 'cloaking_method'])['percentage_pts_lst'].std().reset_index().rename(columns={'percentage_pts_lst': 'std'})
+print(f'standard deviation in information loss by user and cloaking method (repeated {t_cloaked_95mcp_r200300_il_repeated100.repetition.nunique()} times)')
+il_std
+#%% 
+print(f'MEDIAN standard deviation in information loss by user and cloaking method \n(repeated {t_cloaked_95mcp_r200300_il_repeated100.repetition.nunique()} times), 95% MCP')
+il_std.groupby('cloaking_method').agg({'std': ['min', 'max', 'median', 'std']}).reset_index().rename(columns={'std': f'std_infoloss_rep{r}'})
 
 #%% look at difference in radius of gyration
-t_cloaked_95mcp_r200300_RoG_repeated10 = pd.concat(t_cloaked_95mcp_r200300_l_cRoG)
-t_cloaked_95mcp_r200300_RoG_repeated10.sort_values(by=['cloaking_method', 'repetition'], ascending=True)
-# groupby cloaking method, look at standard deviation of change
-t_cloaked_95mcp_r200300_RoG_repeated10.groupby('cloaking_method').agg({'per_change_RoG': ['min', 'max', 'median', 'std']}).reset_index().rename(columns={'per_change_RoG': f'median_per_change_RoG_rep{r}'})
+t_cloaked_95mcp_r200300_RoG_repeated100 = pd.concat(cloaked_t_il)
+print(t_cloaked_95mcp_r200300_RoG_repeated100)
+t_cloaked_95mcp_r200300_RoG_repeated100.sort_values(by=['uid','cloaking_method', 'repetition'], ascending=True)
+#%%groupby cloaking method, look at standard deviation of change
+t_cloaked_95mcp_r200300_RoG_repeated10.groupby(['uid','cloaking_method']).agg({'per_change_RoG': ['min', 'max', 'median', 'std']}).reset_index().rename(columns={'per_change_RoG': f'median_per_change_RoG_rep{r}'})
 
 
 #%% saved cloaked trajectory
