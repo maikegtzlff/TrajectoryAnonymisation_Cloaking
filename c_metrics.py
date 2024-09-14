@@ -91,3 +91,15 @@ def get_t_length_km(df):
     #df_t_l_m = df.merge(t_l_df, on = 'tid', how='outer')
 
     return(t_l_df)
+
+#%% get change in traj length
+def get_change_in_traj_l_km_clked(clked_gdf, tnf_l_km):
+    # (1) get trajectory length after cloaking
+    c_l_km = get_t_length_km(clked_gdf)
+    # (2) get difference in trajectory length
+    traj_l_change = clked_gdf.merge(tnf_l_km, on='tid', how='inner')
+    traj_l_change['dif_traj_l_km'] = traj_l_change['nf_traj_length_km'] - traj_l_change['traj_length_km']
+    print('calculated difference in traj length')
+    # get dif in percentage
+    traj_l_change['per_change_tid'] = (traj_l_change['dif_traj_l_km'] / traj_l_change['nf_traj_length_km']) * 100
+    return(traj_l_change)
