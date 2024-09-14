@@ -63,7 +63,7 @@ def get_t_length_km(df):
     df_tid_no1 = df[df['tid'].isin(tid_no1.tid.unique())]
 
     # create traj collection
-    trajcollection =  mpd.TrajectoryCollection(df, 'tid', t='datetime_gmt', x='lng', y='lat') # crs wgs84 of lat and lng, but traj in EPSG:2193
+    trajcollection =  mpd.TrajectoryCollection(df_tid_no1, 'tid', t='datetime_gmt', x='lng', y='lat') # crs wgs84 of lat and lng, but traj in EPSG:2193
 
     # get length 
     t_l_l = []
