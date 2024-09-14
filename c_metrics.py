@@ -54,6 +54,8 @@ def get_change_in_rog_ckld(clkd_gdf, tnf_rog):
     return(rg_df)
 
 #%% get trajectory length
+import movingpandas as mpd
+
 def get_t_length_km(df):
     # remove trajectories with only one point
     tid_n = df.groupby('tid').size().reset_index().rename(columns={0:'n'})
@@ -79,6 +81,6 @@ def get_t_length_km(df):
     t_l_df['traj_length_km'] = t_l_df['traj_length_m'] / 1000
 
     # attach trajectory length to df - merge based on tid
-    df_t_l_m = df.merge(t_l_df, on = 'tid', how='outer')
+    #df_t_l_m = df.merge(t_l_df, on = 'tid', how='outer')
 
-    return(df_t_l_m)
+    return(t_l_df)
