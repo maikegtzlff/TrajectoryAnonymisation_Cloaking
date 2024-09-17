@@ -21,6 +21,7 @@ import c_cloaking_functions as clk
 import c_metrics as cmetrcs
 #%%
 from importlib import reload
+reload(clk)
 reload(cmetrcs)
 
 
@@ -297,7 +298,9 @@ del c_dist_stp_r10
 del traj_gdf_nf_a_2193
 del u_random_s
 
-
+#%%
+reload(clk)
+reload(cmetrcs)
 #%% apply cloaking function to users, user by users 
 %%time
 # grouped = traj_gdf_nf_a_2193_u_random_s.groupby('uid')
@@ -320,15 +323,30 @@ for u, gdf in grouped:
     cloaked_t_il.append(t_cloaked_95mcp_l_il_r200300)
     cloaked_t_rog.append(t_cloaked_95mcp_l_cRoG_r200300)
     cloaked_t_trajLength.append(t_cloaked_95mcp_l_chngeTrajLngth_r200300)
-#%%  
-# started previous cell at 7:17pm on 14 Sep 24
+#%%  HERE HERE
+# started previous cell at 7:20pm on 14 Sep 24, still running 16 Sep 10:30pm
+# 24.81 GB of RAM
 # repeating cloaking 50 times
 # 3 metrics
 # sig levels 2, 4, 5 and 10
+# done before 17 Sep 9:30am, now 28GB RAM --> well over 48 hours, for 86 users
+
+# printing 'cloaked at range() etc' even though print statement is commented out
+
 print(len(cloaked_t)) # expected one for each user
 print(len(cloaked_t_il))  
 print(len(cloaked_t_rog)) 
 print(len(cloaked_t_trajLength))
+#%% look at tid and user - traj length
+cloaked_t_trajLength[0][['date', 'uid']] = cloaked_t_trajLength[0]['tid'].str.split('_', expand=True)
+print(cloaked_t_trajLength[0].repetition.unique())
+print(cloaked_t_trajLength[0].cloaking_method.unique())
+cloaked_t_trajLength[0].head()
+
+#%% add uid to trajLength
+for i in range(len(cloaked_t_trajLength)):
+    print(i)
+    cloaked_t_trajLength[i][['date', 'uid']] = cloaked_t_trajLength[i]['tid'].str.split('_', expand=True)
 
 #%%
 print(type(cloaked_t)) # list
@@ -345,8 +363,11 @@ def df_l_to_parquet(l_df: list, file_name: str, trajOrPoi: Literal['cloaked_traj
         print(f'saved to to_parquet {trajOrPoi}/{file_name}_{crange}_{cmcp}_{uid}.to_parquet')
 
 
-df_l_to_parquet(cloaked_t_il, 'cloaked_t_il', 'cloaked_traj', 'range200300', '95mcp' )
-df_l_to_parquet(cloaked_t_rog, 'cloaked_t_rog', 'cloaked_traj', 'range200300', '95mcp' )
+df_l_to_parquet(cloaked_t_il, 'r50_cloaked_t_il', 'cloaked_traj', 'range200300', '95mcp' )
+df_l_to_parquet(cloaked_t_rog, 'r50_cloaked_t_rog', 'cloaked_traj', 'range200300', '95mcp' )
+df_l_to_parquet(cloaked_t_trajLength, 'r50_cloaked_t_trajLength', 'cloaked_traj', 'range200300', '95mcp' )
+
+
 #%% 17 min
 %%time 
 def df_l_to_csv(l_df: list, file_name: str, trajOrPoi: Literal['cloaked_traj', 'points_cloaked'], crange: Literal['range200300'], cmcp: Literal['95mcp'], output_path = 'E:/DataProcessing/CloakingTrajectories/output/UberNear/cloaking/cloaking_traj_points/'):
@@ -355,7 +376,7 @@ def df_l_to_csv(l_df: list, file_name: str, trajOrPoi: Literal['cloaked_traj', '
         l_df[i].to_csv(f'{output_path}{trajOrPoi}/after100r/metrics/{file_name}_{crange}_{cmcp}_{uid}.csv', index=False)
         print(f'saved to csv {trajOrPoi}//after100r/metrics/{file_name}_{crange}_{cmcp}_{uid}.csv')
 
-df_l_to_csv(cloaked_t, 'cloaked_t', 'cloaked_traj', 'range200300', '95mcp')
+df_l_to_csv(cloaked_t, 'r50_cloaked_t', 'cloaked_traj', 'range200300', '95mcp')
 
 
 
@@ -372,7 +393,13 @@ for i in range(len(cloaked_t_rog)):
     print(cloaked_t_rog[i].uid.unique()) # one df per user, all cloaking methods and repetitions within this one df
     print(cloaked_t_rog[i].repetition.unique())
     print(cloaked_t_rog[i].cloaking_method.unique())
- 
+#%% cloaked_t_trajLength
+print('')
+print('cloaked_t_trajLength, r50')
+for i in range(len(cloaked_t_trajLength)):
+    print(cloaked_t_trajLength[i].uid.unique()) # one df per user, all cloaking methods and repetitions within this one df
+    print(cloaked_t_trajLength[i].repetition.unique())
+    print(cloaked_t_trajLength[i].cloaking_method.unique())
 
 #%%
 for i in range(len(cloaked_t)):
@@ -393,15 +420,6 @@ for i in range(len(cloaked_t)):
 
 #%%
 
-# look at cloaked_t
-print('')
-print('cloaked traj')
-print(type(cloaked_t))
-for i in range(len(cloaked_t)):
-    print(i)
-    print(cloaked_t[i][0].uid.unique())
-    print(cloaked_t[i][0].repetition.unique())
-    print(cloaked_t[i][0].cloaking_method.unique()) # 5 sig, where is 2 sig?
 
 ################
 
@@ -429,6 +447,8 @@ il_std
 print(f'MEDIAN standard deviation in information loss by user and cloaking method \n(repeated {t_cloaked_95mcp_r200300_il_repeated100.repetition.nunique()} times), 95% MCP')
 il_std.groupby('cloaking_method').agg({'std': ['min', 'max', 'median', 'std']}).reset_index().rename(columns={'std': f'std_infoloss_rep{r}'})
 
+
+
 #%% look at difference in radius of gyration
 t_cloaked_95mcp_r200300_RoG_repeated100 = pd.concat(cloaked_t_rog)
 print(t_cloaked_95mcp_r200300_RoG_repeated100)
@@ -444,7 +464,20 @@ print(f'MEDIAN standard deviation in Radius of Gyration by user and cloaking met
 RoG_std.groupby('cloaking_method').agg({'std': ['min', 'max', 'median', 'std']}).reset_index().rename(columns={'std': f'std_infoloss_rep{r}'})
 
 
-
+#%% differences in trajectory length change
+# cloaked_t_trajLength
+t_cloaked_95mcp_r200300_trajlength_repeated50 = pd.concat(cloaked_t_trajLength)
+print(t_cloaked_95mcp_r200300_trajlength_repeated50)
+t_cloaked_95mcp_r200300_trajlength_repeated50.sort_values(by=['uid','cloaking_method', 'repetition'], ascending=True)
+#%%groupby cloaking method, look at standard deviation of change
+t_cloaked_95mcp_r200300_trajlength_repeated50.groupby(['uid','cloaking_method']).agg({'per_change_tid': ['min', 'max', 'median', 'std']}).reset_index().rename(columns={'per_change_tid': f'median_per_change_trajLenggth_km_tid_rep{r}'})
+#%%
+trajLength_std = t_cloaked_95mcp_r200300_trajlength_repeated50.groupby(['uid', 'cloaking_method'])['per_change_tid'].std().reset_index().rename(columns={'per_change_tid': 'std'})
+print(f'standard deviation in trajectory length by tid of user and cloaking method (repeated {t_cloaked_95mcp_r200300_trajlength_repeated50.repetition.nunique()} times)')
+trajLength_std
+#%% 
+print(f'MEDIAN standard deviation in trajectory length by tid and user and cloaking method \n(repeated {t_cloaked_95mcp_r200300_trajlength_repeated50.repetition.nunique()} times), 95% MCP')
+trajLength_std.groupby('cloaking_method').agg({'std': ['min', 'max', 'median', 'std']}).reset_index().rename(columns={'std': f'std_trajlength_rep{r}'})
 
 
 
@@ -519,17 +552,40 @@ plt.show()
 ##################################################
 ##### change in trajctory length - by TID? #######
 ##################################################
-# trajectory length - moving pandas - not installed in the same environment
-import movingpandas as mpd
+# t_cloaked_95mcp_r200300_trajlength_repeated50
+#%% split into separate columns based on _
+t_cloaked_95mcp_r200300_trajlength_repeated50[['sigLoc', 'og_cloakingRange']] = t_cloaked_95mcp_r200300_trajlength_repeated50['cloaking_method'].str.split('_', expand=True)
+t_cloaked_95mcp_r200300_trajlength_repeated50['sigLoc_int'] = t_cloaked_95mcp_r200300_trajlength_repeated50['sigLoc'].str.split('sigLoc').str[0].astype(int)
+t_cloaked_95mcp_r200300_trajlength_repeated50.head()
 
-print(len(traj_gdf_nf_a_2193_u_random_s_tid_no1))
-traj_gdf_nf_a_2193_u_random_s_tid_no1_l = cmetrcs.get_t_length_km(traj_gdf_nf_a_2193_u_random_s_tid_no1)
-print(len(traj_gdf_nf_a_2193_u_random_s_tid_no1_l))
-traj_gdf_nf_a_2193_u_random_s_tid_no1_l.head()
-
+#%% # ValueError: cannot reindex on an axis with duplicate labels
+# --> duplicate column names in your DataFrame
+has_duplicate_index = t_cloaked_95mcp_r200300_trajlength_repeated50.index.duplicated().any()
+has_duplicate_columns = t_cloaked_95mcp_r200300_trajlength_repeated50.columns.duplicated().any()
+print(f"Index has duplicates: {has_duplicate_index}")
+print(f"Columns have duplicates: {has_duplicate_columns}")
 #%%
+t_cloaked_95mcp_r200300_trajlength_repeated50_ri = t_cloaked_95mcp_r200300_trajlength_repeated50.reset_index()
+
+print(len(t_cloaked_95mcp_r200300_trajlength_repeated50_ri))
+print(t_cloaked_95mcp_r200300_trajlength_repeated50_ri['index'].nunique())
+#%%
+t_cloaked_95mcp_r200300_trajlength_repeated50.reset_index(inplace=True)
+
+has_duplicate_index = t_cloaked_95mcp_r200300_trajlength_repeated50.index.duplicated().any()
+print(f"Index has duplicates: {has_duplicate_index}")
 
 
+#%% visualise change in trajectory length
+sns.boxplot(x='og_cloakingRange', y='per_change_tid', hue= 'sigLoc_int', data=t_cloaked_95mcp_r200300_trajlength_repeated50)
+
+plt.xlabel('Cloaking radius (m)')
+plt.ylabel('change in trajectory length (%) by tid and user')
+plt.legend(title = 'level of significance cloaked', bbox_to_anchor=(1.05, 1.0), loc='upper left')
+
+plt.savefig('E:/DataProcessing/CloakingTrajectories/output/UberNear/cloaking/cloaking_traj_points/cloaked_traj/after100r/metrics/change_trajLength_by_tuid_t_cloaked_95mcp_r200300_r50.png', dpi=300, transparent=True)
+
+plt.show()
 
 
 
