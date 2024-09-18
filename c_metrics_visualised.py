@@ -177,3 +177,15 @@ get_boxplot_metrics(cTrajLength_metric_t_cloaked_95mcp, 'per_change_tid', 'Chang
 #%%
 ########################
 # look at one user to understand how repetition of cloaking is shown in boxplot
+random_user = il_t_cloaked_95mcp['uid'].sample(n=1).values[0]
+print(random_user)
+# subset data for this user
+random_user_il_t_cloaked_95mcp = il_t_cloaked_95mcp[il_t_cloaked_95mcp['uid'] == random_user]
+random_user_il_t_cloaked_95mcp
+#%%
+get_boxplot_metrics(random_user_il_t_cloaked_95mcp, 'percentage_pts_lst', 'information loss (%) by user')#, True, 'il_t_cloaked_95mcp_r100150_r200300')
+#%% get std for user
+random_user_il_t_cloaked_95mcp.groupby(['cloaking_method']).agg({'percentage_pts_lst': ['min', 'max', 'median', 'std']}).reset_index()
+#%% median standard deviation
+il_std_u = il_t_cloaked_95mcp.groupby(['cloaking_method', 'uid'])['percentage_pts_lst'].std().reset_index()
+il_std_u.groupby(['cloaking_method'])['percentage_pts_lst'].median().reset_index().rename(columns={'percentage_pts_lst': 'median_std_il_user'}) # median standard deviation by user
