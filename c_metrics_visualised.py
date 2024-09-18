@@ -39,7 +39,7 @@ def get_boxplot_metrics(df_metrics, umetric, saveplot = False, pltname = 'output
 
     if saveplot == True:
         r = df_metrics['repetition'].max() + 1
-        plt.savefig(f'{opath}after{r}r/metrics/{pltname}.png', dpi=300, transparent=True)
+        plt.savefig(f'{opath}after{r}r/metrics/{pltname}.png', dpi=300, transparent=True, bbox_inches='tight')
     
     plt.show()
 
