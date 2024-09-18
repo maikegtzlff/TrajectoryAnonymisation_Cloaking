@@ -37,13 +37,14 @@ def get_boxplot_metrics(df_metrics, umetric, saveplot = False, pltname = 'output
     plt.ylabel('information loss (%) by user')
     plt.legend(title = 'level of significance cloaked', bbox_to_anchor=(1.05, 1.0), loc='upper left')
 
-    plt.show()
-
     if saveplot == True:
         r = df_metrics['repetition'].max() + 1
         plt.savefig(f'{opath}after{r}r/metrics/{pltname}.png', dpi=300, transparent=True)
-        plt.show()
+    
+    plt.show()
 
 #%%
-get_boxplot_metrics(t_cloaked_95mcp_r100150_il_repeated10, 'percentage_pts_lst')
+get_boxplot_metrics(t_cloaked_95mcp_r100150_il_repeated10, 'percentage_pts_lst', True, 't_cloaked_95mcp_r100150_il_repeated10')
     
+
+# %%
