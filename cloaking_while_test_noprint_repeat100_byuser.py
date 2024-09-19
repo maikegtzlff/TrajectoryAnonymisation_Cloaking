@@ -838,9 +838,10 @@ def df_l_to_parquet(l_df: list, file_name: str, trajOrPoi: Literal['cloaked_traj
         path_folder_metric = os.path.join(subpath, folder_metric)
         os.makedirs(path_folder_metric)
 
-        print(f"Folder '{folder_metric}' created successfully.")
+        print(f'Folder {folder_metric} created successfully')
     except FileExistsError:
-        print(f"Folder '{folder_metric}' already exists.")
+        print(f'Folder {folder_metric} already exists')
+
     
     for i in range(0, len(l_df)):
         if 'trajLength' in file_name:
@@ -848,10 +849,12 @@ def df_l_to_parquet(l_df: list, file_name: str, trajOrPoi: Literal['cloaked_traj
             l_df[i][['date', 'uid']] = l_df[i]['tid'].str.split('_', expand=True)
         uid = l_df[i].uid.unique()[0]
 
-        l_df[i].to_parquet(f'{subpath}/{folder_metric}/{file_name}_{crange}_{cmcp}_{uid}.parquet', engine='fastparquet')
-        print(f'saved to to_parquet {file_name}_{crange}_{cmcp}_{uid}.to_parquet')
-
-
+        if 'il' in file_name or 'rog' in file_name or 'trajLength' in file_name:
+            l_df[i].to_parquet(f'{subpath}/{folder_metric}/{file_name}_{crange}_{cmcp}_{uid}.parquet', engine='fastparquet')
+            print(f'saved to to_parquet {file_name}_{crange}_{cmcp}_{uid}.to_parquet')
+        else:
+            l_df[i].to_csv(f'{subpath}/{folder_metric}/{file_name}_{crange}_{cmcp}_{uid}.csv', index=False)
+            print(f'saved to csv {trajOrPoi}/after100r/metrics/{file_name}_{crange}_{cmcp}_{uid}.csv')
 
 
 
@@ -860,5 +863,5 @@ df_l_to_parquet(cloaked_t_rog_mcp95_r400500_s2510, 'r10_cloaked_t_rog', 'cloaked
 df_l_to_parquet(cloaked_t_trajLength_mcp95_r400500_s2510, 'r10_cloaked_t_trajLength', 'cloaked_traj', 'range400500', '95mcp' )
 
 #%% save cloaked trajecory
-cloaked_t_il_mcp95_r400500_s2510_df = cloaked_t_il_mcp95_r400500_s2510 
-
+%%time
+df_l_to_parquet(cloaked_t_mcp95_r400500_s2510, 'r10_cloaked_t', 'cloaked_traj', 'range400500', '95mcp')
