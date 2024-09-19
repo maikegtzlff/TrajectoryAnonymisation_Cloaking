@@ -762,7 +762,7 @@ def df_l_to_parquet(l_df: list, file_name: str, trajOrPoi: Literal['cloaked_traj
 
 df_l_to_parquet(cloaked_t_il, 'r10_cloaked_t_il', 'cloaked_traj', 'range100150', '95mcp' )
 df_l_to_parquet(cloaked_t_rog, 'r10_cloaked_t_rog', 'cloaked_traj', 'range100150', '95mcp' )
-df_l_to_parquet(cloaked_t_trajLength, '150_cloaked_t_trajLength', 'cloaked_traj', 'range100150', '95mcp' )
+df_l_to_parquet(cloaked_t_trajLength, 'r10_cloaked_t_trajLength', 'cloaked_traj', 'range100150', '95mcp' )
 
 ################
 #%% combine information of different cloaking methods
@@ -778,32 +778,6 @@ cloaked_t_il # r10, range 100 to 150
 ######################################
 ##### CLOAKING RANGE 400 to 500 ######
 ######################################
-
-
-#%% start 18 Sep 20:15, rAM 41GB - 8 hr something - 
-%%time
-grouped = traj_gdf_nf_a_2193.groupby('uid')
-
-cloaked_t_r400500 = []
-cloaked_t_il_r400500 = []
-cloaked_t_rog_r400500 = []
-cloaked_t_trajLength_r400500 = []
-
-for u, gdf in grouped:
-    # splitting into groups by user twice, because one of the cloaking functions also filters by user
-    print('uid:', u)
-    # print how many users have been cloaked
-    # less print outputs?
-    t_cloaked_95mcp_l_r400500, t_cloaked_95mcp_l_il_r400500, t_cloaked_95mcp_l_cRoG_r400500, t_cloaked_95mcp_l_chngeTrajLngth_r400500 = get_cloaking_metrics(gdf, c_dist_stp_r10, mcp95_gdf, range(400,501), rg_df= rg_df, tid_l_df= tid_l_df, clking_repetition = range(10), siglevel_l = [2, 5, 10])
-    
-    cloaked_t_r400500.append(t_cloaked_95mcp_l_r400500)
-    cloaked_t_il_r400500.append(t_cloaked_95mcp_l_il_r400500)
-    cloaked_t_rog_r400500.append(t_cloaked_95mcp_l_cRoG_r400500)
-    cloaked_t_trajLength_r400500.append(t_cloaked_95mcp_l_chngeTrajLngth_r400500)
-
-
-#%% ####################################
-# could not save variables, greyed out afterwards
 
 
 #%% load data
@@ -840,15 +814,51 @@ def get_cloaked_traj_m(traj_gdf, clusters_ranked, mcp_gdf, cloakingrange, rog_nf
 #%% cloaking at range 400 to 500
 %%time
 # 15GB before
-# started around 11:22am on 19 Sep
+# started around 11:22am on 19 Sep - wall time 8h 11min, cpu times 7h 59min
 # cleared interactive window before running
 cloaked_t_mcp95_r400500_s2510, cloaked_t_il_mcp95_r400500_s2510, cloaked_t_rog_mcp95_r400500_s2510, cloaked_t_trajLength_mcp95_r400500_s2510 = get_cloaked_traj_m(traj_gdf_nf_a_2193, c_dist_stp_r10, mcp95_gdf, range(400,501), rg_df, tid_l_df, range(10), [2, 5, 10])
 
+#%% save cloaking and metrics
+%%time
+from typing import Literal
+from datetime import datetime
+
+
+def df_l_to_parquet(l_df: list, file_name: str, trajOrPoi: Literal['cloaked_traj', 'points_cloaked'], crange: Literal['range100150','range200300', 'range400500'], cmcp: Literal['95mcp'], output_path = 'E:/DataProcessing/CloakingTrajectories/output/UberNear/cloaking/cloaking_traj_points/'):
+    
+    # get datetime
+    dt = datetime.now().strftime('%Y-%m-%d %H:%M:%S').replace(' ', '-').replace(':', '-')
+    folder_metric = file_name + '_' + dt
+
+    subpath = f'{output_path}/{trajOrPoi}/after10r/{crange}/metrics/'
+
+    # create new folder
+    try:
+        
+        path_folder_metric = os.path.join(subpath, folder_metric)
+        os.makedirs(path_folder_metric)
+
+        print(f"Folder '{folder_metric}' created successfully.")
+    except FileExistsError:
+        print(f"Folder '{folder_metric}' already exists.")
+    
+    for i in range(0, len(l_df)):
+        if 'trajLength' in file_name:
+            #get uid
+            l_df[i][['date', 'uid']] = l_df[i]['tid'].str.split('_', expand=True)
+        uid = l_df[i].uid.unique()[0]
+
+        l_df[i].to_parquet(f'{subpath}/{folder_metric}/{file_name}_{crange}_{cmcp}_{uid}.parquet', engine='fastparquet')
+        print(f'saved to to_parquet {file_name}_{crange}_{cmcp}_{uid}.to_parquet')
 
 
 
 
-#%% 61GB RAM and frozen =- probably becayse loaded in some other data as well.
-#%% clearing output and closking interactive window = RAM GB down to 5GB, also connecting to kernel again --> lost data
-# remove the code Cache on my Windows machine
-# %APPDATA%\Code - Insiders\Code Cache
+
+df_l_to_parquet(cloaked_t_il_mcp95_r400500_s2510, 'r10_cloaked_t_il', 'cloaked_traj', 'range400500', '95mcp' )
+df_l_to_parquet(cloaked_t_rog_mcp95_r400500_s2510, 'r10_cloaked_t_rog', 'cloaked_traj', 'range400500', '95mcp' )
+df_l_to_parquet(cloaked_t_trajLength_mcp95_r400500_s2510, 'r10_cloaked_t_trajLength', 'cloaked_traj', 'range400500', '95mcp' )
+
+#%% save cloaked trajecory
+cloaked_t_il_mcp95_r400500_s2510_df = cloaked_t_il_mcp95_r400500_s2510 
+
