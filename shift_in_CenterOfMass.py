@@ -81,12 +81,7 @@ for u, gdf in grouped:
 
 #%%
 l_shift[0]
-#%% transverse?
-l_shift[0].to_csv('shift_1.csv', index=True)
-#%%
-
-
-#%%
+#%% transverse
 l_shift_t = []
 for i in l_shift:
     shift_df_u = i.T
@@ -96,10 +91,69 @@ for i in l_shift:
 CenterOfMass_shift_df = pd.concat(l_shift_t)
 CenterOfMass_shift_df
 #%% 
-CenterOfMass_shift_df[['uid', 'cloaking_method']] = CenterOfMass_shift_df['uid_cloaked'].str.split('_', expand=True)
+CenterOfMass_shift_df[['uid', 'cloaking_method']] = CenterOfMass_shift_df['uid_cloaked'].str.split('_', n=1, expand=True)
 CenterOfMass_shift_df
+#%% median shift by cloaking parameters
+median_CenterOfMass_shift_df = CenterOfMass_shift_df.groupby(['cloaking_method'])['Shift_CenterOfMass'].agg(['min', 'median', 'max']).round(2).reset_index()
+median_CenterOfMass_shift_df['median'] = (median_CenterOfMass_shift_df['median']/1000).round(2)
+median_CenterOfMass_shift_df['min'] = (median_CenterOfMass_shift_df['min']/1000).round(2)
+median_CenterOfMass_shift_df['max'] = (median_CenterOfMass_shift_df['max']/1000).round(2)
+
+median_CenterOfMass_shift_df
 
 #%% hausdorff distance?? 
+#%% join shift to rog_mc_cloaked df
+CenterOfMass_shift_df['Shift_CenterOfMass_km'] = (CenterOfMass_shift_df['Shift_CenterOfMass']/1000).round(2)
+rog_mc_cloaked_shift = rog_mc_cloaked.merge(CenterOfMass_shift_df, on=['uid_cloaked', 'cloaking_method'])
 
+print(len(rog_mc_cloaked)== len(rog_mc_cloaked_shift))
+rog_mc_cloaked_shift
+
+#%% attach info on trajectories before cloaking
+print(len(nf_rog_mc) == nf_rog_mc.user_id.nunique())
+nf_rog_mc.rename(columns={'geometry':'nf_CenterOfMass_2913_humobi_geom'}, inplace=True)
+rog_mc_cloaked_shift_nf = rog_mc_cloaked_shift.merge(nf_rog_mc, on='user_id')
+rog_mc_cloaked_shift_nf
 
 #%% get change in rog 
+# change in km
+rog_mc_cloaked_shift_nf['rog_km_humobi_change'] = rog_mc_cloaked_shift_nf['c_rog_km_humobi'] - rog_mc_cloaked_shift_nf['nf_rog_km_humobi'] 
+# change in percent
+rog_mc_cloaked_shift_nf['rog_km_humobi_change_per'] = (rog_mc_cloaked_shift_nf['rog_km_humobi_change']/rog_mc_cloaked_shift_nf['nf_rog_km_humobi'] *100).round(2)
+rog_mc_cloaked_shift_nf
+#%%
+median_rog_mc_cloaked_shift_nf = rog_mc_cloaked_shift_nf.groupby(['cloaking_method'])['rog_km_humobi_change_per'].agg(['min', 'median', 'max']).round(2).reset_index()
+median_rog_mc_cloaked_shift_nf
+
+#%% SCATTERPLOT
+#%% split df by cloaking range
+
+rog_mc_cloaked_shift_nf_plt = rog_mc_cloaked_shift_nf[['uid','cloaking_method', 'Shift_CenterOfMass_km', 'rog_km_humobi_change_per']].copy()
+rog_mc_cloaked_shift_nf_plt[['SigLoc', 'cloaking_radius']] = rog_mc_cloaked_shift_nf_plt['cloaking_method'].str.split('_', expand=True)
+rog_mc_cloaked_shift_nf_plt['sigLoc_int'] = rog_mc_cloaked_shift_nf_plt['SigLoc'].str.split('sigLoc').str[0].astype(int)
+
+rog_mc_cloaked_shift_nf_plt.head()
+
+
+#%%
+import seaborn as sns
+import matplotlib.pyplot as plt
+
+plt.style.use('ggplot')
+sns.set(style='whitegrid')
+plt.figure(figsize=(8, 6)) 
+
+#%% scatterplot x: shiftin center of mass, y: change in rog
+
+grouped = rog_mc_cloaked_shift_nf_plt.groupby(['cloaking_radius'])
+
+for u, gdf in grouped:
+    cr = gdf.cloaking_radius.unique()[0]
+    
+    sns.scatterplot(data=gdf, x='Shift_CenterOfMass_km', y='rog_km_humobi_change_per', hue='sigLoc_int', palette='viridis', alpha=0.5)
+    plt.title(f'Cloaked at {cr}')
+    plt.legend(title = 'level of significance cloaked', bbox_to_anchor=(1.05, 1.0), loc='upper left')
+    plt.xlabel('Shift in center of mass (km)')
+    plt.ylabel('Change in RoG (%)')
+    plt.show()
+
