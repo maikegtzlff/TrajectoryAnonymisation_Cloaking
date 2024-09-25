@@ -159,7 +159,11 @@ for u, gdf in grouped:
 
 #%% boxplot shift in center of mass
 
-sns.boxplot(x='cloaking_radius', y='Shift_CenterOfMass_km', order=['range(100, 151)', 'range(200, 301)', 'range(400, 501)'], hue= 'sigLoc_int', data=rog_mc_cloaked_shift_nf_plt)
+boxplot = sns.boxplot(x='cloaking_radius', y='Shift_CenterOfMass_km', order=['range(100, 151)', 'range(200, 301)', 'range(400, 501)'], hue= 'sigLoc_int', palette='viridis', data=rog_mc_cloaked_shift_nf_plt)
+# adjust transperncy viridis colour pallette
+alpha_value = 0.7
+for box in boxplot.patches:
+    box.set_alpha(alpha_value)
 plt.legend(title = 'level of significance cloaked', bbox_to_anchor=(1.05, 1.0), loc='upper left')
 plt.xlabel('Cloaking radius (m)')
 plt.ylabel('Shift in center of mass (km)')
@@ -167,3 +171,5 @@ plt.ylabel('Shift in center of mass (km)')
 plt.title('removed shifts in center of mass over 20km')
 plt.ylim(0,20)
 plt.show()
+
+#%%
