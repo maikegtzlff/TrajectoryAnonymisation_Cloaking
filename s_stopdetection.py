@@ -28,6 +28,9 @@ def get_mpd_stop_points(df, stay_lenght_s, stay_diameter_m):
     stop_points['lng'] = stop_points.geometry.x
     stop_points['lat'] = stop_points.geometry.y
 
+    # must set crs - same as input crs
+    stop_points.set_crs(df.crs, inplace=True)
+
     return(stop_points)
 #%%
 
