@@ -199,6 +199,7 @@ def get_ranked_clusters(gdf, cluster_km, cluster_min_pts, lat_col='lat', lng_col
     cluster_id_centroid_2 = cluster_id_centroid_1[['cluster_id','centroid', 'centroid_lng', 'centroid_lat', 'geometry']].copy()
 
     ranked_clustered_centroid = cluster_id_centroid_2.merge(ranked_clustered, on='cluster_id')
+    # missing a step here. ranked_clustered_centroid does not return centroid geometry but the geometry of one of the clustered stop points
     ranked_clustered_stoppoints = stops_clustered_centroid.merge(ranked_clustered, on='cluster_id')
 
 
