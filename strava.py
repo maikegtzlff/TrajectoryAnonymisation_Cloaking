@@ -794,10 +794,135 @@ plt.show
 
 
 
+#%%#######################################################
+#%% get health POI, match to building footprint, buffer footprint by 30m (or 50m)
+
+#%% GET HEALTH POIs
+%%time
+import osmnx as ox
+location = 'London, United Kingdom'
+# healthcare-related POI tags
+tags = {'amenity': ['baby_hatch', 'clinic', 'doctors', 'hospital', 'social_facility']}
+# download healthcare POI
+gdf_healthcare = ox.geometries_from_place(location, tags=tags)
+print(len(gdf_healthcare)) # 1779 health POI for all of London
+gdf_healthcare.head()
+
+#%% osm building outlines downloaded from geofabrik
+gdf_buildings = gpd.read_file('Strava/London_POI/greater-london-latest-free.shp/gis_osm_buildings_a_free_1.shp')
+gdf_buildings.head().explore()
+
+#%% link POIs to building footprints
+# tidy up POI
+gdf_healthcare.head()
+gdf_healthcare.reset_index(inplace=True)
+gdf_healthcare_poi = gdf_healthcare[['osmid', 'element_type', 'geometry', 'amenity', 'name', 'social_facility', 'healthcare' ]].copy()
+del gdf_healthcare
+#%% join point pois to building outlines
+# look for point poi vs buidling poi
+print(gdf_healthcare_poi.element_type.unique())
+# node = point
+# way = polygon
+# relation = multipolygon
+# look at relations
+r = gdf_healthcare_poi[gdf_healthcare_poi['element_type']=='relation']
+r.explore(color='red')
+
+
+#%% split pois by relement type, keep ways and relation seperate from points
+poi_polygon = gdf_healthcare_poi[(gdf_healthcare_poi['element_type'] == 'way') | (gdf_healthcare_poi['element_type'] == 'relation')]
+poi_point = gdf_healthcare_poi[(gdf_healthcare_poi['element_type'] == 'node')]
+
+if (len(poi_polygon) + len(poi_point)) == len(gdf_healthcare_poi):
+    print('nothing lost')
+    del gdf_healthcare_poi
+
+#%% join point poi to building footprint
+%%time
+pois_pb_sjoin = gpd.sjoin(gdf_buildings, poi_point, how='inner', predicate='intersects') # left to keep building footprint geometry
+print(len(poi_point) == len(pois_pb_sjoin)) # false, i.e., some pois do not have a building footprint - investigate
+print(len(poi_point) - len(pois_pb_sjoin))
+#%% look for missing osm id
+missing_rows = poi_point[~poi_point['osmid'].isin(pois_pb_sjoin['osmid'])]
+print(missing_rows.osmid.nunique())
+missing_rows.explore(color='red') # building and point database might not be up to date - e.g., South camden center for health is permanentely closed plus there is no building footrpint
+#%% assign missing pois based on buffer around builing footprint
+#%% pois without a building footprint? 
+# takes too long to buffer all buildings
+%%time
+gdf_buildings_27700 = gdf_buildings.to_crs(epsg=27700)
+gdf_buildings_27700['buffered'] = gdf_buildings_27700.geometry.buffer(5)
+gdf_buildings_27700.geometry = gdf_buildings_27700['buffered']
+gdf_buildings_27700.head().explore()
+
+
+
+#%% poi on map before and after adding building footprint
+import folium
+m = pois_pb_sjoin.explore(color='red') # pois with building outline
+gdf_healthcare_poi.explore(m=m) # raw poi
+folium.LayerControl().add_to(m)
+m
 
 
 
 
+
+
+
+
+
+
+#%% health POI at any stop
+
+fig, ax = plt.subplots(figsize=(10, 10))
+
+# main map
+traj_collection_tc_lines_3857.plot(ax=ax, color='black', edgecolor='none', alpha=0.15, label='Trajectory', zorder=1)
+strava_stop_segments_3857.plot(ax=ax, color='blue', edgecolor='none', alpha=0.7, label='Stop Segment', zorder=2)
+
+ctx.add_basemap(ax, source=ctx.providers.CartoDB.PositronNoLabels)
+ax.legend(loc='upper right', frameon=True)
+scalebar = ScaleBar(1, location='lower right') 
+ax.add_artist(scalebar)
+ax.set_xticklabels([])  
+ax.set_yticklabels([]) 
+
+
+
+
+
+
+
+#%% inset map
+inset_ax = inset_axes(ax, width='40%', height='50%', loc='lower left')
+
+t.plot(ax=inset_ax, color='black', edgecolor='none', alpha=1, label='Trajectory', zorder = 1)
+stop_segment.plot(ax=inset_ax, color='blue', edgecolor='none', label='Stop Segment', alpha=1, zorder = 2)
+stop_id.plot(ax=inset_ax, color='red', edgecolor='white', alpha=1, label='Stop Point', zorder =3)
+
+inset_ax.set_xlim(-15900, -15650) 
+inset_ax.set_ylim(6716750, 6717000)
+#inset_ax.set_title('Example stop', fontsize=12, loc='center')
+title_text = inset_ax.set_title('Example stop', fontsize=12, loc='center')
+title_text.set_path_effects([
+    path_effects.withStroke(linewidth=3, foreground='white'),
+    path_effects.Normal()
+])
+inset_ax.legend(loc='lower left', frameon=False)#, title ='example stop')
+
+
+#inset_ax.set_xlim(-15900, -15500) 
+#inset_ax.set_ylim(6716500.0, 6717150.0)
+
+ctx.add_basemap(inset_ax, source=ctx.providers.CartoDB.PositronNoLabels)
+inset_ax.set_xticks([])
+inset_ax.set_yticks([])
+
+ax.indicate_inset_zoom(inset_ax, edgecolor='black')
+
+#plt.savefig('R:/AdvancedCloaking/Figures/stops_health.png', dpi=300, bbox_inches='tight')  
+plt.show()
 
 
 
@@ -1179,25 +1304,7 @@ plt.show()
 
 
 
-#%% GET HEALTH POIs
-import osmnx as ox
-#%%
-%%time
-location = 'London, United Kingdom'
-# healthcare-related POI tags
-tags = {'amenity': ['baby_hatch', 'clinic', 'doctors', 'hospital', 'social_facility']}
-# download healthcare POI
-gdf_healthcare = ox.geometries_from_place(location, tags=tags)
-gdf_healthcare.head()
 
-#%% get buildings outlines - timeout error
-#buildings = ox.geometries_from_place(location, tags={'building': True})
-#print(len(buildings))
-#buildings.head().explore()
-
-#%% osm building outlines downloaded from geofabrik
-gdf_buildings = gpd.read_file('Strava/London_POI/greater-london-latest-free.shp/gis_osm_buildings_a_free_1.shp')
-#gdf_buildings.head().explore()
 
 
 #%% GET SUBTRAJETORIES TO REMOVE
@@ -1249,28 +1356,3 @@ strava_stop_segments_tc_lines.head()
 
 
 #%% remove trajectory segments if they fall within buffered outline of POI building
-#%% link POIs to building footprints
-# tidy up POI
-gdf_healthcare.head()
-gdf_healthcare.reset_index(inplace=True)
-gdf_healthcare_poi = gdf_healthcare[['osmid', 'element_type', 'geometry', 'amenity', 'name', 'social_facility', 'healthcare' ]].copy()
-#%% join point pois to building outlines
-%%time
-pois_pb_sjoin = gpd.sjoin(gdf_buildings, gdf_healthcare_poi, how='inner', predicate='intersects') # left to keep building footprint geometry
-print(len(gdf_healthcare) == len(pois_pb_sjoin)) # false, i.e., some pois do not have a building footprint - investigate
-
-#%%
-print(len(gdf_buildings)) # 1,008,828
-print(len(gdf_healthcare)) # 1,779
-# len(pois_pb_sjoin): when intersect3,485 - more buildings than healthcare poi? multiple buildings assigned to same healthcare poi? i.e., hospitals?
-print(len(pois_pb_sjoin)) # 1,453 when predicate = contains
-# contains: problematic when poi polygon is bigger than building footprint!
-# intersects vs contains
-
-#%% keep polygon geometry of POI if available, but replace points with building footprint?
-#%% poi on map before and after adding building footprint
-m = pois_pb_sjoin.explore(color='red')
-gdf_healthcare_poi.explore(m=m)
-#%% pois without a building footprint?
-
-
