@@ -35,21 +35,21 @@ import matplotlib.pyplot as plt
 import contextily as ctx
 from matplotlib_scalebar.scalebar import ScaleBar
 
-strava_gdf_3857 = strava_gdf.to_crs(epsg=3857)
+#strava_gdf_3857 = strava_gdf.to_crs(epsg=3857)
 
-#%% trajectories before noise filtering
-fig, ax = plt.subplots(figsize=(10, 10))
-strava_gdf_3857.plot(ax=ax, color='gray', edgecolor='none', alpha=0.1, label = 'trajectories')
-ctx.add_basemap(ax, source=ctx.providers.CartoDB.PositronNoLabels) #, zoom=15) # zoom= 10 for city, 15 for neighbourhood, 20 for street level
+# trajectories before noise filtering
+#fig, ax = plt.subplots(figsize=(10, 10))
+#strava_gdf_3857.plot(ax=ax, color='gray', edgecolor='none', alpha=0.1, label = 'trajectories')
+#ctx.add_basemap(ax, source=ctx.providers.CartoDB.PositronNoLabels) #, zoom=15) # zoom= 10 for city, 15 for neighbourhood, 20 for street level
 
 # map settings
-ax.legend()
-ax.set_xticklabels([])  
-ax.set_yticklabels([]) 
-scalebar = ScaleBar(1, location='lower right') 
-ax.add_artist(scalebar)
+#ax.legend()
+#ax.set_xticklabels([])  
+#ax.set_yticklabels([]) 
+#scalebar = ScaleBar(1, location='lower right') 
+#ax.add_artist(scalebar)
 
-plt.show()
+#plt.show()
 #%%
 strava_gdf.tid.nunique() # 125 trips
 
@@ -57,6 +57,8 @@ strava_gdf.tid.nunique() # 125 trips
 strava_gdf_4326 = strava_gdf.to_crs(4326)
 strava_gdf_4326['lng_4326'] = strava_gdf_4326.geometry.x
 strava_gdf_4326['lat_4326'] = strava_gdf_4326.geometry.y
+
+del strava_gdf
 #%% noise filtering data, not making sure users are active on at least 14 days as this is for visualisation purposes only
 # noise filtering in skmob MUST BE IN 4326
 import skmob
@@ -66,7 +68,9 @@ from skmob.preprocessing import filtering
 tdf = skmob.TrajDataFrame(strava_gdf_4326, latitude='lat_4326', longitude = 'lng_4326', datetime='capture_time', user_id='uid', trajectory_id='tid', crs={'init':'epsg:4326'}) 
 print(tdf.crs)
 print(tdf.geometry)
+del strava_gdf_4326
 tdf.head()
+
 #%%
 # filter out all points with a speed (in km/h) from the previous point higher than 150 km/h - double the speed limit
 ftdf = filtering.filter(tdf, max_speed_kmh=150)
@@ -74,16 +78,20 @@ print(ftdf.parameters)
 print('points deleted:', len(tdf) - len(ftdf)) # points deleted: 50
 print('points after noise filtering (max speed = 150 km/h) sample:', len(ftdf)) # points after noise filtering (max speed = 150 km/h) sample: 239649
 print('final crs', ftdf.crs) 
+del tdf
 #%% transform skmob trajdataframe to geopandas
 strava_nf_gdf_4326 = gpd.GeoDataFrame(ftdf, geometry=gpd.points_from_xy(ftdf.lng, ftdf.lat), crs='EPSG:4326')
-
+del ftdf
+#%% distinguish between weekdays and weekends (Saturday=5, Sunday=6)
+strava_nf_gdf_4326['is_weekend'] = strava_nf_gdf_4326['datetime'].dt.weekday >= 5
+strava_nf_gdf_4326.head()
 #%%
 print(strava_nf_gdf_4326.datetime.min())
 print(strava_nf_gdf_4326.datetime.max())
 print(strava_nf_gdf_4326.tid.nunique())
 print(len(strava_nf_gdf_4326))
 strava_nf_gdf_4326.date.nunique()
-#%%
+#%% percentage of days with data
 d_w_d = strava_nf_gdf_4326.date.nunique()
 d_total = (strava_nf_gdf_4326.datetime.max() - strava_nf_gdf_4326.datetime.min()).days
 (d_w_d/d_total)*100
@@ -100,12 +108,11 @@ import p_preprocessing as pping
 strava_nf_gdf_4326['point_id'] = strava_nf_gdf_4326['id']
 strava_active = pping.get_active_users(strava_nf_gdf_4326)
 strava_active
-
 #%% stats on strava
 import movingpandas as mpd
 # get data in movingpandas format
-traj_collection_bc = mpd.TrajectoryCollection(strava_nf_gdf_4326, 'tid', t='datetime', x='lng', y='lat')
-
+traj_collection_bc = mpd.TrajectoryCollection(strava_active, 'tid', t='datetime', x='lng', y='lat')
+del strava_active
 #%% sampling interval and trajectory length
 %%time
 traj_collection_l = [] # empty list
@@ -126,6 +133,7 @@ for traj in traj_collection_bc:
 
 traj_collection_df = pd.DataFrame(traj_collection_l, columns=['tid', 't_si' , 't_l_m'])
 traj_collection_df
+
 #%% get median trajectory rate and sampling interval
 print(traj_collection_df['t_si'].min())
 print(traj_collection_df['t_si'].median())
@@ -160,13 +168,16 @@ reload(stpdt)
 strava_stop_points = stpdt.get_mpd_stop_points(df=strava_nf_gdf_4326, stay_lenght_s=180, stay_diameter_m=65)
 print(type(strava_stop_points))
 print(strava_stop_points.crs)
-#%%
+#%% look for weekdays
+strava_stop_points['is_weekend'] = strava_stop_points['start_time'].dt.weekday >= 5
 strava_stop_points.head()
-#%%
-strava_stop_points.stop_id.nunique() # 148
-#%% stop points
+#%% all stop points
+print(strava_stop_points.stop_id.nunique()) # 148
 strava_stop_points.explore() 
-
+#%% stop points on weekdays
+strava_stop_points_wd = strava_stop_points[strava_stop_points['is_weekend'] == False]
+print(strava_stop_points_wd.stop_id.nunique()) # 123
+strava_stop_points_wd.explore()
 #%%
 #%% get stop segments for visualisation
 %%time
@@ -177,89 +188,114 @@ traj_collection = mpd.TrajectoryCollection(strava_nf_gdf_4326,'tid', t='datetime
 detector = mpd.TrajectoryStopDetector(traj_collection) #, n_threads=4)
 strava_stop_segments_tc = detector.get_stop_segments(min_duration=timedelta(seconds=180), max_diameter=65)
 #print(type(stop_segments))
-strava_stop_segments = strava_stop_segments_tc.to_point_gdf()
+#strava_stop_segments = strava_stop_segments_tc.to_point_gdf()
+strava_stop_segments = strava_stop_segments_tc.to_traj_gdf()
 print(strava_stop_segments.crs)
-strava_stop_segments.explore()
+#%%
+strava_stop_segments['is_weekend'] = strava_stop_segments['start_t'].dt.weekday >= 5
+strava_stop_segments_wd = strava_stop_segments[strava_stop_segments['is_weekend'] == False]
+m = strava_stop_segments_wd.explore(color = 'black')
+strava_stop_points_wd.explore(m=m)
 
 
 #%% FIGURE ONE: STOP POINTS AND SEGMENTS
 from mpl_toolkits.axes_grid1.inset_locator import inset_axes
 from matplotlib.patches import Rectangle
 
-strava_stop_points_3857 = strava_stop_points.to_crs(epsg=3857)
-strava_stop_segments_3857 = strava_stop_segments.to_crs(epsg=3857)
-strava_3857 = strava_gdf_4326.to_crs(epsg=3857)
+strava_stop_points_3857 = strava_stop_points_wd.to_crs(epsg=3857)
+strava_stop_segments_3857 = strava_stop_segments_wd.to_crs(epsg=3857)
+# trajectories as lines
+traj_collection_tc_lines = traj_collection.to_traj_gdf()
+traj_collection_tc_lines['is_weekend'] = traj_collection_tc_lines['start_t'].dt.weekday >= 5
+traj_collection_tc_lines_wd = traj_collection_tc_lines[traj_collection_tc_lines['is_weekend'] == False]
+traj_collection_tc_lines_3857 = traj_collection_tc_lines_wd.to_crs(epsg=3857)
 
 #%%
 fig, ax = plt.subplots(figsize=(10, 10))
-strava_3857.plot(ax=ax, color='gray', edgecolor='none', alpha=0.1, label = 'trajectories')
-strava_stop_segments_3857.plot(ax=ax, color='black', edgecolor='none', alpha=0.7, label='stop segments')
-strava_stop_points_3857.plot(ax=ax, color='red', edgecolor='white', alpha=0.7, label = 'stop points')
 
-ctx.add_basemap(ax, source=ctx.providers.CartoDB.PositronNoLabels)# zoom=10) # zoom= 10 for city, 15 for neighbourhood, 20 for street level
+traj_collection_tc_lines_3857.plot(ax=ax, color='black', edgecolor='none', alpha=0.15, label = 'trajectory', zorder=1)
+strava_stop_segments_3857.plot(ax=ax, color='blue', edgecolor='none', alpha=0.7, label='stop segment', zorder=2)
+strava_stop_points_3857.plot(ax=ax, color='red', edgecolor='white', alpha=0.3, label = 'stop point', zorder=3)
 
-# inset map
-# area for the inset
-inset_area = [-16250, -15250, 6.716*1e6, 6.718*1e6]  # [xmin, xmax, ymin, ymax]
-ax_inset = inset_axes(ax, width='30%', height='30%', loc='upper left')
-
-# rectangle representing the inset area
-rect = Rectangle((inset_area[0], inset_area[2]), 
-                 inset_area[1] - inset_area[0], 
-                 inset_area[3] - inset_area[2], 
-                 linewidth=1.5, edgecolor='red', facecolor='none', linestyle='-')
-ax.add_patch(rect)
-
-# plotting inset area
-strava_3857.plot(ax=ax_inset, color='gray', edgecolor='none', alpha=0.1, label = 'trajectories')
-strava_stop_segments_3857.plot(ax=ax_inset, color='black', edgecolor='none', alpha=0.7, label='stop segments')
-strava_stop_points_3857.plot(ax=ax_inset, color='red', edgecolor='white', alpha=0.7, label = 'stop points')
-ax_inset.set_xlim(inset_area[0], inset_area[1])
-ax_inset.set_ylim(inset_area[2], inset_area[3])
-ax_inset.set_xticks([])
-ax_inset.set_yticks([])
-#ctx.add_basemap(ax_inset, source=ctx.providers.CartoDB.PositronNoLabels)#, zoom=20)
-
-
-# map settings
+ctx.add_basemap(ax, source=ctx.providers.CartoDB.PositronNoLabels)#, zoom=10) # zoom= 10 for city, 15 for neighbourhood, 20 for street level
 ax.legend()
 ax.set_xticklabels([])  
 ax.set_yticklabels([]) 
 scalebar = ScaleBar(1, location='lower right') 
 ax.add_artist(scalebar)
 
+plt.savefig('R:/AdvancedCloaking/Figures/stops.png', dpi=300, bbox_inches='tight')  
 plt.show()
 
-#%% stop segments as lines
+#%% inset map
+# get coordinates for inset map in qgis
+strava_stop_points_3857.to_file('R:/AdvancedCloaking/Figures/strava_stop_points_wd_3857.gpkg', driver='GPKG', layer='strava_stop_points_wd_3857')
+#%% one stop to focus on in inset map
+# stop_id 2796233325_mgat_2019-10-17 16:46:50
+stop_id = strava_stop_points_3857[strava_stop_points_3857['stop_id']== '2796233325_mgat_2019-10-17 16:46:50']
+print(stop_id.start_time.unique()[0])
+print(stop_id.end_time.unique()[0])
+
+# stop segment of this stop
+strava_stop_segments_3857.head() # t_id is linked to start time
+stop_segment = strava_stop_segments_3857[strava_stop_segments_3857['tid'] == '2796233325_mgat_2019-10-17 16:46:50' ]
+
+# get trajectory
+t = traj_collection_tc_lines_3857[traj_collection_tc_lines_3857['tid'] == stop_id.traj_id.unique()[0]]
+t.explore()
+
 #%%
-strava_stop_segments_tc_lines = strava_stop_segments_tc.to_traj_gdf()
-traj_collection_tc_lines = traj_collection.to_traj_gdf()
+import matplotlib.pyplot as plt
+from mpl_toolkits.axes_grid1.inset_locator import inset_axes
+from matplotlib_scalebar.scalebar import ScaleBar
+import contextily as ctx
 
-strava_stop_segments_tc_lines_3857 = strava_stop_segments_tc_lines.to_crs(epsg=3857)
-traj_collection_tc_lines_3857 = traj_collection_tc_lines.to_crs(epsg=3857)
-
-#%% visual representation stop segments - no map
 fig, ax = plt.subplots(figsize=(10, 10))
-#strava_stop_points_3857['day_of_week'] = strava_stop_points_3857['start_time'].dt.day_name()
-#strava_stop_segments_tc_lines_3857['day_of_week'] = strava_stop_segments_tc_lines_3857['start_t'].dt.day_name()
 
+# main map
+traj_collection_tc_lines_3857.plot(ax=ax, color='black', edgecolor='none', alpha=0.15, label='Trajectory', zorder=1)
+strava_stop_segments_3857.plot(ax=ax, color='blue', edgecolor='none', alpha=0.7, label='Stop Segment', zorder=2)
+strava_stop_points_3857.plot(ax=ax, color='red', edgecolor='white', alpha=0.3, label='Stop Point', zorder=3)
 
-traj_collection_tc_lines_3857.plot(ax=ax, color='gray', edgecolor='none', alpha=0.7, label = 'trajectories', zorder=1)
-strava_stop_segments_tc_lines_3857.plot(ax=ax, color='red', edgecolor='none', alpha=1, label='stop segments', zorder=2)
-strava_stop_points_3857.plot(ax=ax, color='black', edgecolor='none', alpha=1, label='stop point', zorder=3)
-
-#inset_area = [-16250, -15250, 6.716*1e6, 6.718*1e6]  # [xmin, xmax, ymin, ymax]
-#plt.xlim([-15800, -15710])
-#plt.ylim([6.71680*1e6, 6.71700*1e6])
-plt.xlim([-15900, -15500])
-plt.ylim([6.71650*1e6, 6.71715*1e6])
-ctx.add_basemap(ax, source=ctx.providers.CartoDB.PositronNoLabels)#, zoom=20)
-ax.set_xticks([])  
-ax.set_yticks([]) 
-ax.legend()
+ctx.add_basemap(ax, source=ctx.providers.CartoDB.PositronNoLabels)
+ax.legend(loc='upper right', frameon=True)
 scalebar = ScaleBar(1, location='lower right') 
 ax.add_artist(scalebar)
+ax.set_xticklabels([])  
+ax.set_yticklabels([]) 
+
+# inset map
+inset_ax = inset_axes(ax, width='40%', height='50%', loc='lower left')
+
+t.plot(ax=inset_ax, color='black', edgecolor='none', alpha=1, label='Trajectory', zorder = 1)
+stop_segment.plot(ax=inset_ax, color='blue', edgecolor='none', label='Stop Segment', alpha=1, zorder = 2)
+stop_id.plot(ax=inset_ax, color='red', edgecolor='white', alpha=1, label='Stop Point', zorder =3)
+
+inset_ax.set_xlim(-15900, -15650) 
+inset_ax.set_ylim(6716750, 6717000)
+#inset_ax.set_title('Example stop', fontsize=12, loc='center')
+title_text = inset_ax.set_title('Example stop', fontsize=12, loc='center')
+title_text.set_path_effects([
+    path_effects.withStroke(linewidth=3, foreground='white'),
+    path_effects.Normal()
+])
+inset_ax.legend(loc='lower left', frameon=False)#, title ='example stop')
+
+
+#inset_ax.set_xlim(-15900, -15500) 
+#inset_ax.set_ylim(6716500.0, 6717150.0)
+
+ctx.add_basemap(inset_ax, source=ctx.providers.CartoDB.PositronNoLabels)
+inset_ax.set_xticks([])
+inset_ax.set_yticks([])
+
+ax.indicate_inset_zoom(inset_ax, edgecolor='black')
+
+plt.savefig('R:/AdvancedCloaking/Figures/stops.png', dpi=300, bbox_inches='tight')  
 plt.show()
+
+
+
 
 
 
@@ -270,27 +306,519 @@ reload(clst)
 rank_clustered_stppts, cluster_centroid_ranked = clst.get_ranked_clusters(strava_stop_points, 0.06, 4)
 
 #%%
-rank_clustered_stppts.head()
+# 93 stop points, 7 clusters when min sample points is 4
+# 77 stop points, 3 clusters when min sample points is 5
 
+print(rank_clustered_stppts.stop_id.nunique()) 
+print(rank_clustered_stppts.cluster_id.nunique()) 
+rank_clustered_stppts.head()
 #%%
-strava_stop_segments.head()
+print(rank_clustered_stppts.crs)
+#%% mcp will be calculated in meters, set crs to local
+rank_clustered_stppts_red = rank_clustered_stppts[['cluster_id', 'rank', 'stop_id', 'traj_id', 'geometry']]
+#%%
+rank_clustered_stppts_red.to_crs(27700, inplace=True)
+print(rank_clustered_stppts_red.crs)
+rank_clustered_stppts_red['lng'] = rank_clustered_stppts_red.geometry.x
+rank_clustered_stppts_red['lat'] = rank_clustered_stppts_red.geometry.y
+rank_clustered_stppts_red.to_csv('output/stppts_strava_min_5.csv', index=False)
+rank_clustered_stppts_red
+#%%
+rank_clustered_stppts_red.to_file("output/stppts_strava_min_5.gpkg", layer='stppts_strava_min_5', driver='GPKG')
+#%%
+rank_clustered_stppts_red.groupby('cluster_id')['stop_id'].size()
+
 
 #%% colour by  rank
 rank_clustered_stppts_3857 = rank_clustered_stppts.to_crs(epsg=3857)
 cluster_centroid_ranked_3857 =cluster_centroid_ranked.to_crs(epsg=3857)
-#%% Convert rank to categorical if necessary
-rank_clustered_stppts_3857_inset = rank_clustered_stppts_3857[rank_clustered_stppts_3857['rank'].isin([2,6,1])]
-rank_clustered_stppts_3857_inset['rank'] = rank_clustered_stppts_3857_inset['rank'].astype('int').astype('category')
-rank_clustered_stppts_3857_inset.plot(column='rank', cmap='viridis', edgecolor='none', alpha=0.7, zorder=3, legend=True)
+
+#%% look into problem with centroids
+c = clst.get_cluster_centroid(rank_clustered_stppts_3857)
+c[['centroid_x', 'centroid_y']] # centroid caluclation is the same
+#perhaps something went wrong when setting the centroid geometry and dropping duplicate 'centroids'
+# set geometry to centroid
+centroids = gpd.GeoDataFrame(rank_clustered_stppts_3857, geometry=gpd.points_from_xy(rank_clustered_stppts_3857['centroid_lng'], rank_clustered_stppts_3857['centroid_lat']))
+print(centroids.crs)
+centroids.set_crs(epsg=4326, inplace=True, allow_override=True)
+print(centroids.crs)
+
+# only keep one point per cluster
+centroids.drop_duplicates(subset='cluster_id')
+centroids.explore()
 
 #%%
+#m = rank_clustered_stppts_3857.explore(column='rank', cmap='Reds_r', tiles='CartoDB positron') # the more intense the colour the more significant the location
+m = rank_clustered_stppts_3857.explore(column='rank', cmap='Set1', tiles='CartoDB positron') # distinct colours to distinguish between clusters more easily
+#cluster_centroid_ranked_3857.explore(m=m, marker_kwds={'icon': 'star', 'color': 'black', 'size': 8})
+# something wrong with centroid, centroid is just a cluster point, not the centroid
+# not a big issue as further processing is not based on cluster centroid but rather MCP centroid
+centroids.explore(m=m, marker_kwds={'icon': 'star', 'color': 'black', 'size': 8})
+
+#%% centroid not useful on figure?
+rank_clustered_stppts_3857.explore(column='rank', cmap='Set1', tiles='CartoDB positron') # distinct colours to distinguish between clusters more easily
+
+
+#%% Convert rank to categorical if necessary
+rank_clustered_stppts_3857['rank_c'] = rank_clustered_stppts_3857['rank'].astype('int').astype('category')
+#rank_clustered_stppts_3857.explore(column='rank_c', cmap='Set1', tiles='CartoDB positron')
+rank_clustered_stppts_3857.explore(column='rank_c', cmap='Reds_r', tiles='CartoDB positron')
+
+#%%
+centroids_3857 = centroids.to_crs(3857)
+print(centroids_3857.crs)
+#%% CLUSTERING - FIGURE 1
 import matplotlib.patheffects as path_effects
+
+fig, ax = plt.subplots(figsize=(10, 10))
+
+# main map
+traj_collection_tc_lines_3857.plot(ax=ax, color='black', edgecolor='none', alpha=0.15, label='Trajectory', zorder=1)
+strava_stop_segments_3857.plot(ax=ax, color='blue', edgecolor='none', alpha=0.7, label='Stop Segment', zorder=2)
+rank_clustered_stppts_3857.plot(ax=ax, column='rank_c', cmap='Greens_r', alpha=1, label='Cluster of stop points (ranked)', zorder=4)
+
+# label clusters
+for x, y, label in zip(centroids_3857.geometry.x, 
+                       centroids_3857.geometry.y, 
+                       centroids_3857['rank'].astype(int)):
+    text = ax.text(x + 150, y +3, label, fontsize=12, ha='right', color='green', fontweight='bold', zorder=5)    
+    text.set_path_effects([
+        path_effects.withStroke(linewidth=3, foreground='white'),
+        path_effects.Normal()
+    ])
+
+
+ctx.add_basemap(ax, source=ctx.providers.CartoDB.PositronNoLabels)
+# legend not showing differences in green
+ax.legend(loc='upper right', frameon=True)
+scalebar = ScaleBar(1, location='lower right') 
+ax.add_artist(scalebar)
+ax.set_xticklabels([])  
+ax.set_yticklabels([]) 
+
+
+plt.savefig('R:/AdvancedCloaking/Figures/Fig2_clusters.png', dpi=300, bbox_inches='tight')  
+
+plt.show
+
+
+#%% #%% CLUSTERING - FIGURE 1a: different greens in legend
+# ensure legends shows all greens
+rank_classes = [1, 2, 3, 4, 5, 6, 7] 
+rank_labels = ['Cluster 1', 'Cluster 2', 'Cluster 3', 'Cluster 4', 'Cluster 5', 'Cluster 6', 'Cluster 7']
+
+# Create color mapping based on the colormap
+colors = [plt.cm.Greens_r(i / len(rank_classes)) for i in range(len(rank_classes))]
+
+fig, ax = plt.subplots(figsize=(10, 10))
+
+# main map
+traj_collection_tc_lines_3857.plot(ax=ax, color='black', edgecolor='none', alpha=0.15, label='Trajectory', zorder=1)
+strava_stop_segments_3857.plot(ax=ax, color='blue', edgecolor='none', alpha=0.7, label='Stop Segment', zorder=2)
+rank_clustered_stppts_3857.plot(ax=ax, column='rank_c', cmap='Greens_r', edgecolor='none', alpha=1, label='Cluster of stop points (ranked)', zorder=4)
+
+# label clusters
+for x, y, label in zip(centroids_3857.geometry.x, 
+                       centroids_3857.geometry.y, 
+                       centroids_3857['rank'].astype(int)):
+    text = ax.text(x + 150, y +3, label, fontsize=12, ha='right', color='green', fontweight='bold', zorder=5)    
+    text.set_path_effects([
+        path_effects.withStroke(linewidth=3, foreground='white'),
+        path_effects.Normal()
+    ])
+
+
+ctx.add_basemap(ax, source=ctx.providers.CartoDB.PositronNoLabels)
+
+# legend not showing differences in green
+legend_elements = [
+    Line2D([0], [0], color='black', label='Trajectory', alpha=0.15),
+    Line2D([0], [0], color='blue', label='Stop Segment', alpha=0.7),
+]
+for color, label in zip(colors, rank_labels):
+    legend_elements.append(Line2D([0], [0], marker='o', color='w', markerfacecolor=color, markersize=10, label=label))
+ax.legend(handles=legend_elements, loc='upper right', frameon=True) # colours do not seem to match perfectly
+
+scalebar = ScaleBar(1, location='lower right') 
+ax.add_artist(scalebar)
+ax.set_xticklabels([])  
+ax.set_yticklabels([]) 
+
+
+plt.savefig('R:/AdvancedCloaking/Figures/Fig2_clusters_legend.png', dpi=300, bbox_inches='tight')  
+
+plt.show
+
+#%% #%% CLUSTERING - FIGURE 1b: distinct colours
+# ensure legends shows all colours
+rank_classes = [1, 2, 3, 4, 5, 6, 7] 
+rank_labels = ['Cluster 1', 'Cluster 2', 'Cluster 3', 'Cluster 4', 'Cluster 5', 'Cluster 6', 'Cluster 7']
+
+# Create color mapping based on the colormap
+colors = [plt.cm.Set1(i) for i in range(len(rank_classes))] 
+
+fig, ax = plt.subplots(figsize=(10, 10))
+
+# main map
+traj_collection_tc_lines_3857.plot(ax=ax, color='black', edgecolor='none', alpha=0.15, label='Trajectory', zorder=1)
+strava_stop_segments_3857.plot(ax=ax, color='blue', edgecolor='none', alpha=0.7, label='Stop Segment', zorder=2)
+for i, color in enumerate(colors):
+    rank_clustered_stppts_3857[rank_clustered_stppts_3857['rank_c'] == rank_classes[i]].plot(ax=ax, color=color, edgecolor='none', alpha=1, zorder=4)
+
+# label clusters
+for x, y, label in zip(centroids_3857.geometry.x, 
+                       centroids_3857.geometry.y, 
+                       centroids_3857['rank'].astype(int)):
+    text = ax.text(x + 150, y +3, label, fontsize=12, ha='right', color='green', fontweight='bold', zorder=5)    
+    text.set_path_effects([
+        path_effects.withStroke(linewidth=3, foreground='white'),
+        path_effects.Normal()
+    ])
+
+
+ctx.add_basemap(ax, source=ctx.providers.CartoDB.PositronNoLabels)
+
+# legend not showing differences in green
+legend_elements = [
+    Line2D([0], [0], color='black', label='Trajectory', alpha=0.15),
+    Line2D([0], [0], color='blue', label='Stop Segment', alpha=0.7),
+]
+for color, label in zip(colors, rank_labels):
+    legend_elements.append(Line2D([0], [0], marker='o', color='w', markerfacecolor=color, markersize=10, label=label))
+ax.legend(handles=legend_elements, loc='upper right', frameon=True) # colours do not seem to match perfectly
+
+scalebar = ScaleBar(1, location='lower right') 
+ax.add_artist(scalebar)
+ax.set_xticklabels([])  
+ax.set_yticklabels([]) 
+
+
+plt.savefig('R:/AdvancedCloaking/Figures/Fig2_clusters_legend_A.png', dpi=300, bbox_inches='tight')  
+
+plt.show
+
+ #%% CLUSTERING - FIGURE 1c: one colour, lables only
+import matplotlib.patheffects as path_effects
+
+fig, ax = plt.subplots(figsize=(10, 10))
+
+# main map
+traj_collection_tc_lines_3857.plot(ax=ax, color='black', edgecolor='none', alpha=0.15, label='Trajectory', zorder=1)
+strava_stop_segments_3857.plot(ax=ax, color='blue', edgecolor='none', alpha=0.7, label='Stop Segment', zorder=2)
+rank_clustered_stppts_3857.plot(ax=ax, color='Green', edgecolor='white', alpha=0.7, label='Cluster of stop points (ranked)', zorder=4)
+
+# label clusters
+for x, y, label in zip(centroids_3857.geometry.x, 
+                       centroids_3857.geometry.y, 
+                       centroids_3857['rank'].astype(int)):
+    text = ax.text(x + 150, y +3, label, fontsize=12, ha='right', color='green', fontweight='bold', zorder=5)    
+    text.set_path_effects([
+        path_effects.withStroke(linewidth=3, foreground='white'),
+        path_effects.Normal()
+    ])
+
+
+ctx.add_basemap(ax, source=ctx.providers.CartoDB.PositronNoLabels)
+# legend not showing differences in green
+ax.legend(loc='upper right', frameon=True)
+scalebar = ScaleBar(1, location='lower right') 
+ax.add_artist(scalebar)
+ax.set_xticklabels([])  
+ax.set_yticklabels([]) 
+
+
+plt.savefig('R:/AdvancedCloaking/Figures/Fig2_clusters_labels.png', dpi=300, bbox_inches='tight')  
+
+plt.show
+
+
+
+#%% figures including inset for one cluster
+fig, ax = plt.subplots(figsize=(10, 10))
+
+# main map
+traj_collection_tc_lines_3857.plot(ax=ax, color='black', edgecolor='none', alpha=0.15, label='Trajectory', zorder=1)
+strava_stop_segments_3857.plot(ax=ax, color='blue', edgecolor='none', alpha=0.7, label='Stop Segment', zorder=2)
+rank_clustered_stppts_3857.plot(ax=ax, color='Green', edgecolor='white', alpha=0.7, label='Cluster of stop points (ranked)', zorder=4)
+
+# label clusters
+for x, y, label in zip(centroids_3857.geometry.x, 
+                       centroids_3857.geometry.y, 
+                       centroids_3857['rank'].astype(int)):
+    text = ax.text(x + 150, y +3, label, fontsize=12, ha='right', color='green', fontweight='bold', zorder=5)    
+    text.set_path_effects([
+        path_effects.withStroke(linewidth=3, foreground='white'),
+        path_effects.Normal()
+    ])
+
+
+ctx.add_basemap(ax, source=ctx.providers.CartoDB.PositronNoLabels)
+# legend not showing differences in green
+ax.legend(loc='upper right', frameon=True)
+scalebar = ScaleBar(1, location='lower right') 
+ax.add_artist(scalebar)
+ax.set_xticklabels([])  
+ax.set_yticklabels([]) 
+
+# inset map
+inset_ax = inset_axes(ax, width='40%', height='50%', loc='lower left')
+
+#traj_collection_tc_lines_3857.plot(ax=inset_ax, color='black', edgecolor='none', alpha=0.15, label='Trajectory', zorder=1)
+#strava_stop_segments_3857.plot(ax=inset_ax, color='blue', edgecolor='none', alpha=0.7, label='Stop Segment', zorder=2)
+rank_clustered_stppts_3857.plot(ax=inset_ax, color='Green', edgecolor='white', alpha=0.7, label='highest ranked cluster', zorder=4)
+
+inset_ax.set_xlim(-15850, -15550) 
+inset_ax.set_ylim(6716650, 6717050)
+
+title_text = inset_ax.set_title('Example frequently visited location', fontsize=12, loc='center')
+title_text.set_path_effects([
+    path_effects.withStroke(linewidth=3, foreground='white'),
+    path_effects.Normal()
+])
+inset_ax.legend(loc='lower left', frameon=True)#, title ='example stop')
+
+
+ctx.add_basemap(inset_ax, source=ctx.providers.CartoDB.PositronNoLabels)
+inset_ax.set_xticks([])
+inset_ax.set_yticks([])
+
+ax.indicate_inset_zoom(inset_ax, edgecolor='black')
+
+plt.savefig('R:/AdvancedCloaking/Figures/Fig2_clusters_labels_inset.png', dpi=300, bbox_inches='tight')  
+plt.show()
+
+#%% distinct colours and inset
+# ensure legends shows all colours
+rank_classes = [1, 2, 3, 4, 5, 6, 7] 
+rank_labels = ['Cluster 1', 'Cluster 2', 'Cluster 3', 'Cluster 4', 'Cluster 5', 'Cluster 6', 'Cluster 7']
+
+# Create color mapping based on the colormap
+colors = [plt.cm.Set1(i) for i in range(len(rank_classes))] 
+
+fig, ax = plt.subplots(figsize=(10, 10))
+
+# main map
+traj_collection_tc_lines_3857.plot(ax=ax, color='black', edgecolor='none', alpha=0.15, label='Trajectory', zorder=1)
+strava_stop_segments_3857.plot(ax=ax, color='blue', edgecolor='none', alpha=0.7, label='Stop Segment', zorder=2)
+for i, color in enumerate(colors):
+    rank_clustered_stppts_3857[rank_clustered_stppts_3857['rank_c'] == rank_classes[i]].plot(ax=ax, color=color, edgecolor='none', alpha=1, zorder=4)
+
+# label clusters
+for x, y, label in zip(centroids_3857.geometry.x, 
+                       centroids_3857.geometry.y, 
+                       centroids_3857['rank'].astype(int)):
+    text = ax.text(x + 150, y +3, label, fontsize=12, ha='right', color='green', fontweight='bold', zorder=5)    
+    text.set_path_effects([
+        path_effects.withStroke(linewidth=3, foreground='white'),
+        path_effects.Normal()
+    ])
+
+
+ctx.add_basemap(ax, source=ctx.providers.CartoDB.PositronNoLabels)
+
+# legend not showing differences in green
+legend_elements = [
+    Line2D([0], [0], color='black', label='Trajectory', alpha=0.15),
+    Line2D([0], [0], color='blue', label='Stop Segment', alpha=0.7),
+]
+for color, label in zip(colors, rank_labels):
+    legend_elements.append(Line2D([0], [0], marker='o', color='w', markerfacecolor=color, markersize=10, label=label))
+ax.legend(handles=legend_elements, loc='upper right', frameon=True) # colours do not seem to match perfectly
+
+scalebar = ScaleBar(1, location='lower right') 
+ax.add_artist(scalebar)
+ax.set_xticklabels([])  
+ax.set_yticklabels([]) 
+
+# inset map
+inset_ax = inset_axes(ax, width='40%', height='50%', loc='lower left')
+
+#traj_collection_tc_lines_3857.plot(ax=inset_ax, color='black', edgecolor='none', alpha=0.15, label='Trajectory', zorder=1)
+#strava_stop_segments_3857.plot(ax=inset_ax, color='blue', edgecolor='none', alpha=0.7, label='Stop Segment', zorder=2)
+for i, color in enumerate(colors):
+    rank_clustered_stppts_3857[rank_clustered_stppts_3857['rank_c'] == rank_classes[i]].plot(ax=inset_ax, color=color, edgecolor='none', alpha=1, label='highest ranked cluster', zorder=4)
+
+inset_ax.set_xlim(-15850, -15550) 
+inset_ax.set_ylim(6716650, 6717050)
+
+title_text = inset_ax.set_title('Example frequently visited location', fontsize=12, loc='center')
+title_text.set_path_effects([
+    path_effects.withStroke(linewidth=3, foreground='white'),
+    path_effects.Normal()
+])
+#inset_ax.legend(loc='lower left', frameon=True)#, title ='example stop')
+
+
+ctx.add_basemap(inset_ax, source=ctx.providers.CartoDB.PositronNoLabels)
+inset_ax.set_xticks([])
+inset_ax.set_yticks([])
+
+ax.indicate_inset_zoom(inset_ax, edgecolor='black')
+
+plt.savefig('R:/AdvancedCloaking/Figures/Fig2_clusters_disinct_inset.png', dpi=300, bbox_inches='tight')  
+plt.show()
+
+#%% inset for Greens
+fig, ax = plt.subplots(figsize=(10, 10))
+
+# main map
+traj_collection_tc_lines_3857.plot(ax=ax, color='black', edgecolor='none', alpha=0.15, label='Trajectory', zorder=1)
+strava_stop_segments_3857.plot(ax=ax, color='blue', edgecolor='none', alpha=0.7, label='Stop Segment', zorder=2)
+rank_clustered_stppts_3857.plot(ax=ax, column='rank_c', cmap='Greens_r', alpha=1, label='Cluster of stop points (ranked)', zorder=4)
+
+# label clusters
+for x, y, label in zip(centroids_3857.geometry.x, 
+                       centroids_3857.geometry.y, 
+                       centroids_3857['rank'].astype(int)):
+    text = ax.text(x + 150, y +3, label, fontsize=12, ha='right', color='green', fontweight='bold', zorder=5)    
+    text.set_path_effects([
+        path_effects.withStroke(linewidth=3, foreground='white'),
+        path_effects.Normal()
+    ])
+
+
+ctx.add_basemap(ax, source=ctx.providers.CartoDB.PositronNoLabels)
+# legend not showing differences in green
+ax.legend(loc='upper right', frameon=True)
+scalebar = ScaleBar(1, location='lower right') 
+ax.add_artist(scalebar)
+ax.set_xticklabels([])  
+ax.set_yticklabels([]) 
+
+
+# inset map
+inset_ax = inset_axes(ax, width='40%', height='50%', loc='lower left')
+
+#traj_collection_tc_lines_3857.plot(ax=inset_ax, color='black', edgecolor='none', alpha=0.15, label='Trajectory', zorder=1)
+#strava_stop_segments_3857.plot(ax=inset_ax, color='blue', edgecolor='none', alpha=0.7, label='Stop Segment', zorder=2)
+rank_clustered_stppts_3857.plot(ax=inset_ax, column='rank_c', cmap='Greens_r', alpha=1, label='Highest ranked cluster', zorder=4)
+
+inset_ax.set_xlim(-15850, -15550) 
+inset_ax.set_ylim(6716650, 6717050)
+
+title_text = inset_ax.set_title('Example frequently visited location', fontsize=12, loc='center')
+title_text.set_path_effects([
+    path_effects.withStroke(linewidth=3, foreground='white'),
+    path_effects.Normal()
+])
+#inset_ax.legend(loc='lower left', frameon=True)#, title ='example stop')
+
+
+ctx.add_basemap(inset_ax, source=ctx.providers.CartoDB.PositronNoLabels)
+inset_ax.set_xticks([])
+inset_ax.set_yticks([])
+
+ax.indicate_inset_zoom(inset_ax, edgecolor='black')
+
+
+plt.savefig('R:/AdvancedCloaking/Figures/Fig2_clusters_greens_inset.png', dpi=300, bbox_inches='tight')  
+
+plt.show
+
+
+#%% greens in legend
+# ensure legends shows all greens
+rank_classes = [1, 2, 3, 4, 5, 6, 7] 
+rank_labels = ['Cluster 1', 'Cluster 2', 'Cluster 3', 'Cluster 4', 'Cluster 5', 'Cluster 6', 'Cluster 7']
+
+# Create color mapping based on the colormap
+colors = [plt.cm.Greens_r(i / len(rank_classes)) for i in range(len(rank_classes))]
+
+fig, ax = plt.subplots(figsize=(10, 10))
+
+# main map
+traj_collection_tc_lines_3857.plot(ax=ax, color='black', edgecolor='none', alpha=0.15, label='Trajectory', zorder=1)
+strava_stop_segments_3857.plot(ax=ax, color='blue', edgecolor='none', alpha=0.7, label='Stop Segment', zorder=2)
+rank_clustered_stppts_3857.plot(ax=ax, column='rank_c', cmap='Greens_r', edgecolor='none', alpha=1, label='Cluster of stop points (ranked)', zorder=4)
+
+# label clusters
+for x, y, label in zip(centroids_3857.geometry.x, 
+                       centroids_3857.geometry.y, 
+                       centroids_3857['rank'].astype(int)):
+    text = ax.text(x + 150, y +3, label, fontsize=12, ha='right', color='green', fontweight='bold', zorder=5)    
+    text.set_path_effects([
+        path_effects.withStroke(linewidth=3, foreground='white'),
+        path_effects.Normal()
+    ])
+
+
+ctx.add_basemap(ax, source=ctx.providers.CartoDB.PositronNoLabels)
+
+# legend not showing differences in green
+legend_elements = [
+    Line2D([0], [0], color='black', label='Trajectory', alpha=0.15),
+    Line2D([0], [0], color='blue', label='Stop Segment', alpha=0.7),
+]
+for color, label in zip(colors, rank_labels):
+    legend_elements.append(Line2D([0], [0], marker='o', color='w', markerfacecolor=color, markersize=10, label=label))
+ax.legend(handles=legend_elements, loc='upper right', frameon=True) # colours do not seem to match perfectly
+
+scalebar = ScaleBar(1, location='lower right') 
+ax.add_artist(scalebar)
+ax.set_xticklabels([])  
+ax.set_yticklabels([]) 
+
+# inset map
+inset_ax = inset_axes(ax, width='40%', height='50%', loc='lower left')
+
+#traj_collection_tc_lines_3857.plot(ax=inset_ax, color='black', edgecolor='none', alpha=0.15, label='Trajectory', zorder=1)
+#strava_stop_segments_3857.plot(ax=inset_ax, color='blue', edgecolor='none', alpha=0.7, label='Stop Segment', zorder=2)
+rank_clustered_stppts_3857.plot(ax=inset_ax, column='rank_c', cmap='Greens_r', alpha=1, label='Highest ranked cluster', zorder=4)
+
+inset_ax.set_xlim(-15850, -15550) 
+inset_ax.set_ylim(6716650, 6717050)
+
+title_text = inset_ax.set_title('Example frequently visited location', fontsize=12, loc='center')
+title_text.set_path_effects([
+    path_effects.withStroke(linewidth=3, foreground='white'),
+    path_effects.Normal()
+])
+#inset_ax.legend(loc='lower left', frameon=True)#, title ='example stop')
+
+
+ctx.add_basemap(inset_ax, source=ctx.providers.CartoDB.PositronNoLabels)
+inset_ax.set_xticks([])
+inset_ax.set_yticks([])
+
+ax.indicate_inset_zoom(inset_ax, edgecolor='black')
+
+
+plt.savefig('R:/AdvancedCloaking/Figures/Fig2_clusters_greens_inset_legend.png', dpi=300, bbox_inches='tight')  
+
+plt.show
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+#######################################################
+
+
+
+
+
+
+
+#%%
 #%%
 fig, ax = plt.subplots(figsize=(10, 10))
-strava_3857.plot(ax=ax, color='gray', edgecolor='none', alpha=0.1, label = 'trajectories', zorder=1)
-strava_stop_segments_3857.plot(ax=ax, color='black', edgecolor='none', alpha=0.7, label='stop segments', zorder=2)
-#rank_clustered_stppts_3857.plot(ax=ax, column='rank', cmap='viridis', edgecolor='none', alpha=0.7, zorder=3, legend=True)
-rank_clustered_stppts_3857.plot(ax=ax, color='red', edgecolor='none', alpha=0.7, zorder=3, label='clustered stop points')
+#strava_3857.plot(ax=ax, color='gray', edgecolor='none', alpha=0.1, label = 'trajectories', zorder=1)
+#strava_stop_segments_3857.plot(ax=ax, color='black', edgecolor='none', alpha=0.7, label='stop segments', zorder=2)
+traj_collection_tc_lines_3857.plot(ax=ax, color='gray', edgecolor='none', alpha=0.7, label = 'trajectories', zorder=1)
+strava_stop_segments_tc_lines_3857.plot(ax=ax, color='black', edgecolor='none', alpha=0.7, label='stop segments', zorder=2)
+rank_clustered_stppts_3857.plot(ax=ax, column='rank', cmap='viridis', edgecolor='none', alpha=0.7, zorder=3, legend=True)
+#rank_clustered_stppts_3857.plot(ax=ax, color='red', edgecolor='white', alpha=0.7, zorder=3, label='clustered stop points')
 
 for x, y, label in zip(cluster_centroid_ranked_3857.geometry.x, 
                        cluster_centroid_ranked_3857.geometry.y, 
@@ -305,29 +833,39 @@ ctx.add_basemap(ax, source=ctx.providers.CartoDB.PositronNoLabels)# zoom=10) # z
 
 # inset map
 # area for the inset
-inset_area = [-16265, -15240, 6.7155*1e6, 6.718*1e6]  # [xmin, xmax, ymin, ymax]
+inset_area = [-15900, -15500, 6.71650*1e6, 6.71715*1e6]  # [xmin, xmax, ymin, ymax]
 ax_inset = inset_axes(ax, width='35%', height='35%', loc='upper left')
 
 
 # plotting inset area
-strava_3857.plot(ax=ax_inset, color='gray', edgecolor='none', alpha=0.1)#, label = 'trajectories')
-strava_stop_segments_3857.plot(ax=ax_inset, color='black', edgecolor='none', alpha=0.7)#, label='stop segments')
-rank_clustered_stppts_3857_inset.plot(ax=ax_inset, column='rank', cmap='viridis', edgecolor='none', alpha=0.7, legend=True)#, label='cluster')
+#strava_3857.plot(ax=ax_inset, color='gray', edgecolor='none', alpha=0.1)#, label = 'trajectories')
+#strava_stop_segments_3857.plot(ax=ax_inset, color='black', edgecolor='none', alpha=0.7)#, label='stop segments')
+traj_collection_tc_lines_3857.plot(ax=ax_inset, color='gray', edgecolor='none', alpha=0.1, zorder=1)#, label = 'trajectories')
+strava_stop_segments_tc_lines_3857.plot(ax=ax_inset, color='black', edgecolor='none', alpha=0.7, zorder=2)#, label='stop segments')
+#rank_clustered_stppts_3857.plot(ax=ax_inset, color='red', edgecolor='white', alpha=0.7, legend=True, zorder=3)#, label='cluster')
+rank_clustered_stppts_3857.plot(ax=ax_inset, column='rank', cmap='viridis', edgecolor='none', alpha=0.7, zorder=3, legend=False)
 
 ax_inset.set_xlim(inset_area[0], inset_area[1])
 ax_inset.set_ylim(inset_area[2], inset_area[3])
 ax_inset.set_xticks([])
 ax_inset.set_yticks([])
 #ax_inset.legend(loc='lower left')
-legend = ax_inset.get_legend()
-legend.set_title('clusters') 
-for handle in legend.legend_handles:
-    handle.set_markersize(5)
-for text in legend.get_texts():
-    text.set_fontsize('small') 
-legend.get_title().set_fontsize('small') 
+#legend = ax_inset.get_legend()
+#legend.set_title('clusters') 
+#for handle in legend.legend_handles:
+#    handle.set_markersize(5)
+#for text in legend.get_texts():
+#    text.set_fontsize('small') 
+#legend.get_title().set_fontsize('small') 
 #ctx.add_basemap(ax_inset, source=ctx.providers.CartoDB.PositronNoLabels)#, zoom=20)
-
+ax_inset.text(x=inset_area[0] + 150, 
+               y= inset_area[3]- 0.00005*1e6, 
+               s='Cluster #1', 
+               fontsize=12, 
+               color='black', 
+               bbox=dict(facecolor='white', alpha=0.5, boxstyle='round,pad=0.3'),
+               ha='center',  
+               va='center')  
 #rectangle representing the inset area
 #rect = Rectangle((inset_area[0], inset_area[2]), 
 #                 inset_area[1] - inset_area[0], 
@@ -344,7 +882,300 @@ scalebar = ScaleBar(1, location='lower right')
 ax.add_artist(scalebar)
 
 plt.show()
+#%% load mcp
+import pyarrow
+print(pyarrow.__version__)
+mcp = gpd.read_parquet('output/mcp_95_u_km2_strava_stpts_60m_min5.parquet')
+mcp.explore()
+
 #%%
+mcp = gpd.read_file('output/mcp_strava_stpts_60m_min5.gpkg', layer='mcp_strava_stpts_60m_min5')
+mcp.rename(columns={'id':'cluster_id', 'area':'area_km2'})
+print(mcp.crs)
+mcp
+#%%
+
+mcp.explore()
+#%%
+mcp_3857 = mcp.to_crs(3857)
+m = mcp.explore()
+rank_clustered_stppts_3857.explore(m=m, color='red')
+m
+
+#%% CLOAKING
+# nf active trajectories
+traj_collection_tc_pts = traj_collection.to_point_gdf()
+traj_collection_tc_pts.head()
+#%% cloak one user multiple times to show how cloaking area changes
+import c_cloaking_functions_vis as clk_area
+
+#%%
+print(traj_collection_tc_pts.crs)
+print(rank_clustered_stppts.crs)
+print(mcp.crs)
+mcp_4326 = mcp.to_crs(4326)
+print(mcp_4326.crs)
+
+#%% CLOAKING MANUALLY
+# (1) use local crs, so units are m
+traj_collection_tc_pts_27700 = traj_collection_tc_pts.to_crs(27700)
+rank_clustered_stppts_27700 = rank_clustered_stppts.to_crs(27700)
+mcp_27700 = mcp.to_crs(27700)
+#%%
+# (2) get centroid of MCP and displace
+mcp_27700['MCP_type'] = '95% MCP'
+mcp_27700_centroid = clk_area.get_mcp_info_f(mcp_27700)
+mcp_27700_centroid.explore()
+#%% show clustered stop points, mcp and original centroid
+fig, ax = plt.subplots(figsize=(10, 10))
+
+traj_collection_tc_lines_3857.plot(ax=ax, color='gray', edgecolor='none', alpha=0.7, label = 'trajectories', zorder=1)
+strava_stop_segments_tc_lines_3857.plot(ax=ax, color='black', edgecolor='none', alpha=0.7, label='stop segments', zorder=2)
+rank_clustered_stppts_3857.plot(ax=ax, column='rank', cmap='viridis', edgecolor='none', alpha=0.7, zorder=3)
+for x, y, label in zip(cluster_centroid_ranked_3857.geometry.x, 
+                       cluster_centroid_ranked_3857.geometry.y, 
+                       cluster_centroid_ranked_3857['rank'].astype(int)):
+    text = ax.text(x +2.5, y +2.5, label, fontsize=12, ha='right', color='red', fontweight='bold')    
+    text.set_path_effects([
+        path_effects.withStroke(linewidth=3, foreground='white'),
+        path_effects.Normal()
+    ])
+
+#mcp_3857 = mcp.to_crs(3857)
+mcp_3857_centroid = mcp_27700_centroid.to_crs(3857)
+mcp_3857.plot(ax=ax, color='red', edgecolor='none', alpha=0.7, label='95% MCP', zorder=4)
+mcp_3857_centroid.plot(ax=ax, color='red', edgecolor='white', alpha=1, label='MCP original centroid', zorder=5)
+
+
+
+ctx.add_basemap(ax, source=ctx.providers.CartoDB.PositronNoLabels)# zoom=10) # zoom= 10 for city, 15 for neighbourhood, 20 for street level
+
+
+# inset map
+# area for the inset
+inset_area = [-15900, -15500, 6.71650*1e6, 6.71715*1e6]  # [xmin, xmax, ymin, ymax]
+ax_inset = inset_axes(ax, width='35%', height='35%', loc='upper left')
+
+
+# plotting inset area
+traj_collection_tc_lines_3857.plot(ax=ax_inset, color='gray', edgecolor='none', alpha=0.1, zorder=1)#, label = 'trajectories')
+strava_stop_segments_tc_lines_3857.plot(ax=ax_inset, color='black', edgecolor='none', alpha=0.7, zorder=2)#, label='stop segments')
+rank_clustered_stppts_3857.plot(ax=ax_inset, column='rank', cmap='viridis', edgecolor='none', alpha=0.7, zorder=3, legend=False)
+mcp_3857.plot(ax=ax_inset, color='red', edgecolor='none', alpha=0.7,  zorder=4)
+mcp_3857_centroid.plot(ax=ax_inset, color='red', edgecolor='white', alpha=1, zorder=5)
+
+ax_inset.set_xlim(inset_area[0], inset_area[1])
+ax_inset.set_ylim(inset_area[2], inset_area[3])
+ax_inset.set_xticks([])
+ax_inset.set_yticks([])
+
+ax_inset.text(x=inset_area[0] + 150, 
+               y= inset_area[3]- 0.00005*1e6, 
+               s='Cluster #1', 
+               fontsize=12, 
+               color='black', 
+               bbox=dict(facecolor='white', alpha=0.5, boxstyle='round,pad=0.3'),
+               ha='center',  
+               va='center')  
+
+ax.indicate_inset_zoom(ax_inset, edgecolor='black')
+
+# map settings
+ax.legend(loc='upper right')
+ax.set_xticklabels([])  
+ax.set_yticklabels([]) 
+scalebar = ScaleBar(1, location='lower right') 
+ax.add_artist(scalebar)
+
+plt.show()
+
+
+#%% focus vis on clutser 1
+fig, ax_inset = plt.subplots(figsize=(10, 10))
+
+
+# inset map
+# area for the inset
+inset_area = [-15900, -15500, 6.71650*1e6, 6.71715*1e6]  # [xmin, xmax, ymin, ymax]
+
+# plotting inset area
+traj_collection_tc_lines_3857.plot(ax=ax_inset, color='gray', edgecolor='none', alpha=0.1, zorder=1)#, label = 'trajectories')
+strava_stop_segments_tc_lines_3857.plot(ax=ax_inset, color='black', edgecolor='none', alpha=0.7, zorder=2)#, label='stop segments')
+rank_clustered_stppts_3857.plot(ax=ax_inset, column='rank', cmap='viridis', edgecolor='none', alpha=0.7, zorder=4, legend=False)
+mcp_3857.plot(ax=ax_inset, color='red', edgecolor='none', alpha=0.7,  zorder=3)
+mcp_3857_centroid.plot(ax=ax_inset, color='red', edgecolor='white', alpha=1, zorder=5)
+
+mcp_cntrid_clk_3857 = mcp_cntrid_clk.to_crs(3857)
+mcp_cntrid_clk_3857.plot(ax=ax_inset, color='blue', edgecolor='gray', alpha=0.3, zorder=0)
+
+ax_inset.set_xlim(inset_area[0], inset_area[1])
+ax_inset.set_ylim(inset_area[2], inset_area[3])
+ax_inset.set_xticks([])
+ax_inset.set_yticks([])
+
+ax_inset.text(x=inset_area[0] + 150, 
+               y= inset_area[3]- 0.00005*1e6, 
+               s='Cluster #1', 
+               fontsize=12, 
+               color='black', 
+               bbox=dict(facecolor='white', alpha=0.5, boxstyle='round,pad=0.3'),
+               ha='center',  
+               va='center')  
+
+ax.indicate_inset_zoom(ax_inset, edgecolor='black')
+
+# map settings
+ax_inset.legend(loc='upper right')
+ax_inset.set_xticklabels([])  
+ax_inset.set_yticklabels([]) 
+scalebar = ScaleBar(1, location='lower right') 
+ax_inset.add_artist(scalebar)
+
+# basemap seems to be off when zoomed in
+#ctx.add_basemap(ax_inset, source=ctx.providers.CartoDB.PositronNoLabels)# zoom=10) # zoom= 10 for city, 15 for neighbourhood, 20 for street level
+
+plt.show()
+
+
+#%%  (3) randomly displace centroid and buffer
+reload(clk_area)
+mcp_cntrid_clk = clk_area.get_cloakingbuffer_range(mcp_27700_centroid, range(100,151), 27700)
+mcp_cntrid_clk.explore()
+# randPoint_2193 is randomly displaced centroid
+
+
+
+#%% (3a) repeat process multiple times to showcase extreme displacements
+
+
+
+
+
+
+#%%
+#%% cloaking the same significant locations multiple times to visualise randomness effect
+# ensure mcp geometry is set to polygon
+mcp_gdf_poly = cp_gdf.copy() #.set_geometry('mcp_geometry')
+mcp_gdf_poly.geometry
+#%%
+traj_u = traj_gdf_nf_a_2193[traj_gdf_nf_a_2193['uid'] == '05001957978e7d64c4c542c191feb5e9d5365a13']
+mcp_gdf_poly_u_1 = mcp_gdf_poly[mcp_gdf_poly['cluster_id'] == traj_u.uid.unique()[0] + '_1']
+c_dist_stp_r10_u_1 = c_dist_stp_r10[c_dist_stp_r10['cluster_id'] == traj_u.uid.unique()[0] + '_1'] 
+c_dist_stp_r10_u_1
+#%% trajectory sample clipped to 2km around the cluster centroid
+traj_u_r = gpd.read_file('output/UberNear/oneuser/user_clipped.geojson')
+
+
+#%%
+print(c_dist_stp_r10_u_1.geometry_centroid.nunique())
+c = c_dist_stp_r10_u_1.drop_duplicates(subset='geometry_centroid')
+c_gdf = gpd.GeoDataFrame(c, geometry = gpd.points_from_xy(c.centroid_lng_2193, c.centroid_lat_2193), crs='EPSG:2193') 
+c_gdf
+#c.set_geometry('geometry_centroid')
+#c.geometry
+
+
+#%% repeat cloaking 100 times
+cp_gdf = gpd.read_file('output/UberNear/displacement/mcp/sfdf_cp_2.gpkg')
+cp_gdf['centroid_type']='95mcp_centroid'
+mcp_gdf_poly = cp_gdf.copy()
+
+t_cloaked_95mcp_100_1_l = []
+t_cloakingarea_95mcp_100_1_l = []
+
+for i in range(50):
+    t_cloaked_95mcp_100_1,  t_cloakingarea_95mcp_100_1= clk_area.get_cloaked_traj(traj_u, c_dist_stp_r10, mcp_gdf_poly, 100, 1)
+    t_cloaked_95mcp_100_1['iteration'] = i
+    t_cloakingarea_95mcp_100_1['iteration'] = i
+
+    t_cloaked_95mcp_100_1_l.append(t_cloaked_95mcp_100_1)
+    t_cloakingarea_95mcp_100_1_l.append(t_cloakingarea_95mcp_100_1)
+    # geometry problem 
+    # setting geometry does not work
+    # mcp_gdf_poly = mcp_gdf_poly.set_geometry('mcp_geometry')
+    # reload mcp with raw geometry
+    mcp_gdf_poly = cp_gdf.copy()
+
+t_cloaked_95mcp_100_1_l_gdf = pd.concat(t_cloaked_95mcp_100_1_l, ignore_index=True)
+t_cloakingarea_95mcp_100_1_l_gdf = pd.concat(t_cloakingarea_95mcp_100_1_l, ignore_index=True)
+t_cloakingarea_95mcp_100_1_l_gdf.head()
+
+
+####
+#%% map cloaking area and mcp
+m = t_cloakingarea_95mcp_100_1_l_gdf.head().explore(legend = False, style_kwds={"fillOpacity": 0.1})
+traj_u.explore(m=m, column='tid', cmap='viridis', legend=False, style_kwds={"fillOpacity": 0.5})
+mcp_gdf_poly_u_1.explore(m=m, color='red')
+
+
+#%% plot cloaking area
+import matplotlib.pyplot as plt
+#%% runs forever
+%%time
+mcp_gdf_poly_u_1.set_geometry('mcp_geometry', inplace=True)
+mcp_gdf_poly_u_1.to_file('output/UberNear/oneuser/mcp_u.geojson', driver="GeoJSON")
+
+#%%
+#mcp_gdf_poly_u_1.set_geometry('mcp_geometry', inplace=True)
+
+# Plot trajectory points with transparency
+ax = traj_u_r.plot(color='black', alpha=0.1, markersize=25, label='trajectory')
+
+# Plot polygons with transparency
+t_cloakingarea_95mcp_100_1_l_gdf.head(15).plot(ax=ax, color='blue', alpha=0.1, edgecolor='black', figsize=(10, 6), label='random 100 cloaking area')
+mcp_gdf_poly_u_1.plot(ax=ax, color='red', alpha=0.5, label='95% MCP')
+
+# Set axis limits etc
+ax.set_xlim(1.7685*1e6, 1.7689*1e6)
+ax.set_ylim(-100+5.88e6, 200+5.88e6)
+ax.set_xticks([])
+ax.set_yticks([])
+#ax.legend(['trajectory', '95% MCP', 'randomly placed 100m cloaking area '])
+
+# add custom legend
+from matplotlib.lines import Line2D
+legend_elements = [
+    Line2D([0], [0], color='blue', lw=8, alpha=0.1, label='possible cloaking areas'),
+    Line2D([0], [0], color='red', lw=8, alpha=0.5, label='95% MCP'),
+    Line2D([0], [0], marker='o', color='w', alpha=0.1, label='trajectory', markerfacecolor='black', markersize=5),
+]
+ax.legend(handles=legend_elements, loc='upper right')
+
+
+
+# show plot
+plt.show()
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
 
 
 
@@ -366,7 +1197,7 @@ gdf_healthcare.head()
 
 #%% osm building outlines downloaded from geofabrik
 gdf_buildings = gpd.read_file('Strava/London_POI/greater-london-latest-free.shp/gis_osm_buildings_a_free_1.shp')
-gdf_buildings.head().explore()
+#gdf_buildings.head().explore()
 
 
 #%% GET SUBTRAJETORIES TO REMOVE
@@ -376,15 +1207,35 @@ gdf_buildings.head().explore()
 from datetime import datetime, timedelta
 split = mpd.ObservationGapSplitter(traj_collection_bc).split(gap=timedelta(minutes=2))
 split # 183 trajectories
-#%%
-split.to_traj_gdf()
+
 #%% 2 Stop splitter
 # split the trajectory where observations stay within 30 meters for at least 1 minute
 # could discard created trajectories that are shorter than 500 meters long
-split_stops = mpd.StopSplitter(split).split(max_diameter=30, min_duration=timedelta(minutes=1))#, min_length=500)
+split_stops = mpd.StopSplitter(split).split(max_diameter=65, min_duration=timedelta(minutes=3))#, min_length=500)
 split_stops
 #%%
-split_stops.to_point_gdf().head()
+split_stops_lines = split_stops.to_traj_gdf()
+#%%
+split_stops_lines.explore()
+#%% align stop segments with subtrajectories
+#%%
+m = split_stops_lines.explore(color='black')
+strava_stop_segments_tc_lines.explore(m=m, alpha=.5)
+
+#%% stop segnents and trajectories should perfectly align -> spatial join to get sub trajectory id?
+# problem: temporal (and multiple users) - spatial join based on each original tid?
+joined_lines = gpd.sjoin(split_stops_lines, strava_stop_segments_tc_lines, how='inner', predicate='intersects', lsuffix='_split', rsuffix='_stopsegment')
+print(len(split_stops_lines))
+print(len(strava_stop_segments_tc_lines))
+print(len(joined_lines))
+print(joined_lines.duplicated(subset=['tid__split']))
+#joined_lines.explore()
+joined_lines.head()
+
+#%% #look at one trajectory
+strava_stop_segments_tc_lines.head()
+
+#%% look at points instead of lines
 
 
 
@@ -395,7 +1246,9 @@ split_stops.to_point_gdf().head()
 
 
 
-#%% remove stop segments if they fall within buffered outline of POI building
+
+
+#%% remove trajectory segments if they fall within buffered outline of POI building
 #%% link POIs to building footprints
 # tidy up POI
 gdf_healthcare.head()
