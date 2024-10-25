@@ -6,7 +6,8 @@ import os
 os.chdir('H:/DataProcessing/MovementAnonymisation/SyntheticTrajectories_Writing/')
 from importlib import reload
 
-
+import warnings
+warnings.filterwarnings("ignore")
 #%%
 strava_gdf = gpd.read_file('C:/Users/mgat650/OneDrive - The University of Auckland/Data/Data/StravaRawTrajectories/Maike_export_240223_London_BritishNationalGrid.gpkg')
 strava_gdf = strava_gdf[['id', 'capture_time', 'file_name', 'geometry']].copy()
@@ -34,6 +35,7 @@ print(len(strava_gdf))
 import matplotlib.pyplot as plt
 import contextily as ctx
 from matplotlib_scalebar.scalebar import ScaleBar
+from matplotlib.lines import Line2D
 
 #strava_gdf_3857 = strava_gdf.to_crs(epsg=3857)
 
@@ -210,6 +212,22 @@ traj_collection_tc_lines['is_weekend'] = traj_collection_tc_lines['start_t'].dt.
 traj_collection_tc_lines_wd = traj_collection_tc_lines[traj_collection_tc_lines['is_weekend'] == False]
 traj_collection_tc_lines_3857 = traj_collection_tc_lines_wd.to_crs(epsg=3857)
 
+#%% date for file name
+from datetime import datetime
+unix_timestamp = int(datetime.now().timestamp())
+# create new outputfolder
+directory = 'R:/AdvancedCloaking/Figures/'
+output_folder_now = f'Figures_{str(unix_timestamp)}' 
+path_to_output_folder_now = os.path.join(directory, output_folder_now)
+
+# Create the new directory
+try:
+    os.makedirs(path_to_output_folder_now)
+    print(f"Folder '{path_to_output_folder_now}' created successfully.")
+except FileExistsError:
+    print(f"Folder '{path_to_output_folder_now}' already exists.")
+except Exception as e:
+    print(f"An error occurred: {e}")
 #%%
 fig, ax = plt.subplots(figsize=(10, 10))
 
@@ -224,12 +242,14 @@ ax.set_yticklabels([])
 scalebar = ScaleBar(1, location='lower right') 
 ax.add_artist(scalebar)
 
-plt.savefig('R:/AdvancedCloaking/Figures/stops.png', dpi=300, bbox_inches='tight')  
+plt.savefig(f'R:/AdvancedCloaking/Figures/{output_folder_now}/{unix_timestamp}_stops.png', dpi=300, bbox_inches='tight')  
 plt.show()
+
+
 
 #%% inset map
 # get coordinates for inset map in qgis
-strava_stop_points_3857.to_file('R:/AdvancedCloaking/Figures/strava_stop_points_wd_3857.gpkg', driver='GPKG', layer='strava_stop_points_wd_3857')
+#strava_stop_points_3857.to_file('R:/AdvancedCloaking/Figures/strava_stop_points_wd_3857.gpkg', driver='GPKG', layer='strava_stop_points_wd_3857')
 #%% one stop to focus on in inset map
 # stop_id 2796233325_mgat_2019-10-17 16:46:50
 stop_id = strava_stop_points_3857[strava_stop_points_3857['stop_id']== '2796233325_mgat_2019-10-17 16:46:50']
@@ -248,6 +268,7 @@ t.explore()
 import matplotlib.pyplot as plt
 from mpl_toolkits.axes_grid1.inset_locator import inset_axes
 from matplotlib_scalebar.scalebar import ScaleBar
+import matplotlib.patheffects as path_effects
 import contextily as ctx
 
 fig, ax = plt.subplots(figsize=(10, 10))
@@ -291,7 +312,7 @@ inset_ax.set_yticks([])
 
 ax.indicate_inset_zoom(inset_ax, edgecolor='black')
 
-plt.savefig('R:/AdvancedCloaking/Figures/stops.png', dpi=300, bbox_inches='tight')  
+plt.savefig(f'R:/AdvancedCloaking/Figures/{output_folder_now}/{unix_timestamp}_stops_inset.png', dpi=300, bbox_inches='tight')  
 plt.show()
 
 
@@ -324,7 +345,7 @@ rank_clustered_stppts_red['lat'] = rank_clustered_stppts_red.geometry.y
 rank_clustered_stppts_red.to_csv('output/stppts_strava_min_5.csv', index=False)
 rank_clustered_stppts_red
 #%%
-rank_clustered_stppts_red.to_file("output/stppts_strava_min_5.gpkg", layer='stppts_strava_min_5', driver='GPKG')
+rank_clustered_stppts_red.to_file(f"output/{unix_timestamp}_stppts_strava_min_5.gpkg", layer='stppts_strava_min_5', driver='GPKG')
 #%%
 rank_clustered_stppts_red.groupby('cluster_id')['stop_id'].size()
 
@@ -368,8 +389,6 @@ rank_clustered_stppts_3857.explore(column='rank_c', cmap='Reds_r', tiles='CartoD
 centroids_3857 = centroids.to_crs(3857)
 print(centroids_3857.crs)
 #%% CLUSTERING - FIGURE 1
-import matplotlib.patheffects as path_effects
-
 fig, ax = plt.subplots(figsize=(10, 10))
 
 # main map
@@ -397,7 +416,7 @@ ax.set_xticklabels([])
 ax.set_yticklabels([]) 
 
 
-plt.savefig('R:/AdvancedCloaking/Figures/Fig2_clusters.png', dpi=300, bbox_inches='tight')  
+plt.savefig(f'R:/AdvancedCloaking/Figures/{output_folder_now}/{unix_timestamp}_Fig2_clusters.png', dpi=300, bbox_inches='tight')  
 
 plt.show
 
@@ -445,7 +464,7 @@ ax.set_xticklabels([])
 ax.set_yticklabels([]) 
 
 
-plt.savefig('R:/AdvancedCloaking/Figures/Fig2_clusters_legend.png', dpi=300, bbox_inches='tight')  
+plt.savefig(f'R:/AdvancedCloaking/Figures/{output_folder_now}/{unix_timestamp}_Fig2_clusters_legend.png', dpi=300, bbox_inches='tight')  
 
 plt.show
 
@@ -493,13 +512,11 @@ ax.set_xticklabels([])
 ax.set_yticklabels([]) 
 
 
-plt.savefig('R:/AdvancedCloaking/Figures/Fig2_clusters_legend_A.png', dpi=300, bbox_inches='tight')  
+plt.savefig(f'R:/AdvancedCloaking/Figures/{output_folder_now}/{unix_timestamp}_Fig2_clusters_legend_A.png', dpi=300, bbox_inches='tight')  
 
 plt.show
 
  #%% CLUSTERING - FIGURE 1c: one colour, lables only
-import matplotlib.patheffects as path_effects
-
 fig, ax = plt.subplots(figsize=(10, 10))
 
 # main map
@@ -527,7 +544,7 @@ ax.set_xticklabels([])
 ax.set_yticklabels([]) 
 
 
-plt.savefig('R:/AdvancedCloaking/Figures/Fig2_clusters_labels.png', dpi=300, bbox_inches='tight')  
+plt.savefig(f'R:/AdvancedCloaking/Figures/{output_folder_now}/{unix_timestamp}_Fig2_clusters_labels.png', dpi=300, bbox_inches='tight')  
 
 plt.show
 
@@ -584,7 +601,7 @@ inset_ax.set_yticks([])
 
 ax.indicate_inset_zoom(inset_ax, edgecolor='black')
 
-plt.savefig('R:/AdvancedCloaking/Figures/Fig2_clusters_labels_inset.png', dpi=300, bbox_inches='tight')  
+plt.savefig(f'R:/AdvancedCloaking/Figures/{output_folder_now}/{unix_timestamp}_Fig2_clusters_labels_inset.png', dpi=300, bbox_inches='tight')  
 plt.show()
 
 #%% distinct colours and inset
@@ -655,7 +672,7 @@ inset_ax.set_yticks([])
 
 ax.indicate_inset_zoom(inset_ax, edgecolor='black')
 
-plt.savefig('R:/AdvancedCloaking/Figures/Fig2_clusters_disinct_inset.png', dpi=300, bbox_inches='tight')  
+plt.savefig(f'R:/AdvancedCloaking/Figures/{output_folder_now}/{unix_timestamp}_Fig2_clusters_disinct_inset.png', dpi=300, bbox_inches='tight')  
 plt.show()
 
 #%% inset for Greens
@@ -711,7 +728,7 @@ inset_ax.set_yticks([])
 ax.indicate_inset_zoom(inset_ax, edgecolor='black')
 
 
-plt.savefig('R:/AdvancedCloaking/Figures/Fig2_clusters_greens_inset.png', dpi=300, bbox_inches='tight')  
+plt.savefig(f'R:/AdvancedCloaking/Figures/{output_folder_now}/{unix_timestamp}_Fig2_clusters_greens_inset.png', dpi=300, bbox_inches='tight')  
 
 plt.show
 
@@ -783,7 +800,7 @@ inset_ax.set_yticks([])
 ax.indicate_inset_zoom(inset_ax, edgecolor='black')
 
 
-plt.savefig('R:/AdvancedCloaking/Figures/Fig2_clusters_greens_inset_legend.png', dpi=300, bbox_inches='tight')  
+plt.savefig(f'R:/AdvancedCloaking/Figures/{output_folder_now}/{unix_timestamp}_Fig2_clusters_greens_inset_legend.png', dpi=300, bbox_inches='tight')  
 
 plt.show
 
@@ -809,7 +826,7 @@ print(len(gdf_healthcare)) # 1779 health POI for all of London
 gdf_healthcare.head()
 
 #%% osm building outlines downloaded from geofabrik
-gdf_buildings = gpd.read_file('Strava/London_POI/greater-london-latest-free.shp/gis_osm_buildings_a_free_1.shp')
+gdf_buildings = gpd.read_file('Strava/London_POI/25102024_greater-london-latest-free.shp/gis_osm_buildings_a_free_1.shp')
 gdf_buildings.head().explore()
 
 #%% link POIs to building footprints
@@ -842,20 +859,109 @@ if (len(poi_polygon) + len(poi_point)) == len(gdf_healthcare_poi):
 pois_pb_sjoin = gpd.sjoin(gdf_buildings, poi_point, how='inner', predicate='intersects') # left to keep building footprint geometry
 print(len(poi_point) == len(pois_pb_sjoin)) # false, i.e., some pois do not have a building footprint - investigate
 print(len(poi_point) - len(pois_pb_sjoin))
+#%%
+pois_pb_sjoin.rename(columns={'name_right': 'name_poi'}, inplace=True)
+
+m = pois_pb_sjoin.explore() # name right is name of poi
+poi_point.explore(m=m, color='red')
+
+
+
+
+#########
 #%% look for missing osm id
 missing_rows = poi_point[~poi_point['osmid'].isin(pois_pb_sjoin['osmid'])]
-print(missing_rows.osmid.nunique())
+print(missing_rows.osmid.nunique()) # 130
 missing_rows.explore(color='red') # building and point database might not be up to date - e.g., South camden center for health is permanentely closed plus there is no building footrpint
-#%% assign missing pois based on buffer around builing footprint
-#%% pois without a building footprint? 
-# takes too long to buffer all buildings
+#%% assign missing pois 
+
+
+#%%
+#%% increase buffer size up to 30m until poin poi is assigned to one building
+# import numpy as np
+
+# crs must be in m for buffering
+missing_rows_27700 = missing_rows.to_crs(epsg=27700)
+#gdf_buildings_27700 = gdf_buildings.to_crs(epsg=27700)
+
+poi_buffered = [] # list to store assigned pois
+
+for i in np.arange(1, 5.5, 0.25): # increase buffer size in 0.25m steps to avoid assigning two buildings to the same poi
+    print(f'buffer distance: {i}m')
+
+    # (1) buffer - always buffer the original geometry OR always add 1m to buffer
+    missing_rows_27700 = missing_rows_27700.set_geometry('geometry') # keeping original geometry
+    
+    missing_rows_27700['buffered'] = missing_rows_27700.geometry.buffer(i) # buffering
+    missing_rows_27700['buffer_dist_m'] = i
+    missing_rows_27700 = missing_rows_27700.set_geometry('buffered') # setting geometry to buffer
+    
+    # (2) spatial join
+    pois_b_bldngftprnt = gpd.sjoin(gdf_buildings_27700, missing_rows_27700, how='inner', predicate='intersects') # left to keep building footprint geometry
+    poi_buffered.append(pois_b_bldngftprnt) # store assigned pois
+
+    # (3) update sample 
+    missing_rows_27700 = missing_rows_27700[~missing_rows_27700['osmid'].isin(pois_b_bldngftprnt['osmid'])] # dropping assigned osmids from sample
+    print(f'number of unassigned POIs remaining: {len(missing_rows_27700)}')
+    print(f'number of points assigned: {len(pois_b_bldngftprnt)}')
+
+#%%
+poi_buffered_df = pd.concat(poi_buffered, ignore_index=True)
+print('number of records:', len(poi_buffered_df))
+print('number of unique Pois', poi_buffered_df.osmid.nunique()) # more buildings than pois, some pois must be assigned multiple buildings!
+print('number of unique building ids: ', poi_buffered_df.osm_id.nunique())
+print('number of pois still unassigned a polygon after buffering up t0 5m: ', len(missing_rows_27700)) # 98 
+poi_buffered_df.head()
+
+#%% look at poi which has two buildings assigned
+duplicates_poi = poi_buffered_df[poi_buffered_df.duplicated('osmid', keep=False)]
+duplicates_poi # osmid 8592077468
+#%%
+duplicates_poi = poi_buffered_df[poi_buffered_df['osmid'] == 8592077468]
+duplicates_poi.explore()
+
+
+
+#%%
+poi_buffered_df.groupby('buffer_dist_m').size()
+
+#%% 
+import seaborn as sns
+sns.set_style('whitegrid')
+sns.set_context('notebook')
+
+sns.histplot(poi_buffered_df['buffer_dist_m'], bins=5, kde=False)
+
+plt.xlabel('POI buffer distance in m')
+plt.ylabel('Frequency')
+plt.title('buffer distance required to intersect with a building footprint')
+
+plt.show()
+
+
+#%% buffer remaining pois to intesect with stops
+missing_rows_27700 = missing_rows.to_crs(epsg=27700)
+missing_rows_27700['buffered'] = missing_rows_27700.geometry.buffer(50) 
+missing_rows_27700.geometry = missing_rows_27700['buffered']
+
+m = missing_rows_27700.explore()
+missing_rows.explore(m=m, color='red')
+
+#%% merge polygon pois and point pois represented by polygons back together
+ 
+
+#%% 
+#%% pois without a building footprint? - takes too long to buffer all buildings - shows 29.7 swall time but defintley took longer
 %%time
 gdf_buildings_27700 = gdf_buildings.to_crs(epsg=27700)
+del gdf_buildings
 gdf_buildings_27700['buffered'] = gdf_buildings_27700.geometry.buffer(5)
 gdf_buildings_27700.geometry = gdf_buildings_27700['buffered']
 gdf_buildings_27700.head().explore()
-
-
+#%% crashed carnel
+gdf_buildings_27700.drop(columns=['geometry'], inplace=True)
+gdf_buildings_27700.to_file('R:/AdvancedCloaking/Figures/gdf_buildings_27700_5mbuffer', layer='gdf_buildings_27700_5mbuffer', driver='GPKG')
+#########
 
 #%% poi on map before and after adding building footprint
 import folium
@@ -921,7 +1027,7 @@ inset_ax.set_yticks([])
 
 ax.indicate_inset_zoom(inset_ax, edgecolor='black')
 
-#plt.savefig('R:/AdvancedCloaking/Figures/stops_health.png', dpi=300, bbox_inches='tight')  
+#plt.savefig(f'R:/AdvancedCloaking/Figures/{output_folder_now}/{unix_timestamp}_stops_health.png', dpi=300, bbox_inches='tight')  
 plt.show()
 
 
@@ -1234,7 +1340,6 @@ mcp_gdf_poly_u_1.explore(m=m, color='red')
 
 
 #%% plot cloaking area
-import matplotlib.pyplot as plt
 #%% runs forever
 %%time
 mcp_gdf_poly_u_1.set_geometry('mcp_geometry', inplace=True)
