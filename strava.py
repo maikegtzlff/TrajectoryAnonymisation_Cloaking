@@ -1,15 +1,18 @@
+#%% import libraries and set working directory
+import os 
+os.chdir('R:\AdvancedCloaking\data')
 
-#%% 
 import geopandas as gpd
 import pandas as pd
-import os 
-os.chdir('H:/DataProcessing/MovementAnonymisation/SyntheticTrajectories_Writing/')
+import numpy as np
+
+
 from importlib import reload
 
 import warnings
 warnings.filterwarnings("ignore")
 #%%
-strava_gdf = gpd.read_file('C:/Users/mgat650/OneDrive - The University of Auckland/Data/Data/StravaRawTrajectories/Maike_export_240223_London_BritishNationalGrid.gpkg')
+strava_gdf = gpd.read_file('Maike_export_240223_London_BritishNationalGrid.gpkg')
 strava_gdf = strava_gdf[['id', 'capture_time', 'file_name', 'geometry']].copy()
 strava_gdf['capture_time'] = pd.to_datetime(strava_gdf['capture_time'])
 strava_gdf['date'] = strava_gdf['capture_time'].dt.date
@@ -826,7 +829,7 @@ print(len(gdf_healthcare)) # 1779 health POI for all of London
 gdf_healthcare.head()
 
 #%% osm building outlines downloaded from geofabrik
-gdf_buildings = gpd.read_file('Strava/London_POI/25102024_greater-london-latest-free.shp/gis_osm_buildings_a_free_1.shp')
+gdf_buildings = gpd.read_file('London_POI/25102024_greater-london-latest-free.shp/gis_osm_buildings_a_free_1.shp')
 gdf_buildings.head().explore()
 
 #%% link POIs to building footprints
@@ -852,37 +855,82 @@ poi_point = gdf_healthcare_poi[(gdf_healthcare_poi['element_type'] == 'node')]
 
 if (len(poi_polygon) + len(poi_point)) == len(gdf_healthcare_poi):
     print('nothing lost')
-    del gdf_healthcare_poi
+else:
+    print('lost some pois')
+#%%
+print(len(poi_polygon) == poi_polygon.osmid.nunique())
+print(len(poi_point) == poi_point.osmid.nunique())
+print(poi_point.osmid.nunique())
 
 #%% join point poi to building footprint
 %%time
 pois_pb_sjoin = gpd.sjoin(gdf_buildings, poi_point, how='inner', predicate='intersects') # left to keep building footprint geometry
 print(len(poi_point) == len(pois_pb_sjoin)) # false, i.e., some pois do not have a building footprint - investigate
 print(len(poi_point) - len(pois_pb_sjoin))
-#%%
-pois_pb_sjoin.rename(columns={'name_right': 'name_poi'}, inplace=True)
+print(len(pois_pb_sjoin))
+print(pois_pb_sjoin.osmid.nunique())
 
+pois_pb_sjoin.rename(columns={'name_right': 'name_poi'}, inplace=True)
 m = pois_pb_sjoin.explore() # name right is name of poi
 poi_point.explore(m=m, color='red')
 
 
 
+#%%
+if pois_pb_sjoin.osmid.nunique() != len(pois_pb_sjoin):
+    print(len(pois_pb_sjoin))
+    print(pois_pb_sjoin.osmid.nunique())
+    duplicates_poi_pb_join = pois_pb_sjoin[pois_pb_sjoin.duplicated('osmid', keep=False)]
+    print(len(duplicates_poi_pb_join)) #10 building geometries
+    print(duplicates_poi_pb_join[duplicates_poi_pb_join['osmid'].isna()]) # every entry has an osmid
+    print(duplicates_poi_pb_join.osmid.nunique())
+    print(duplicates_poi_pb_join.groupby('osmid').size()) # 5 pois have been assigned 2 buildings each based on intersect
+    
+    # easy fix: disolve buildings with based on osmid
+    duplicates_poi_pb_join_dis = duplicates_poi_pb_join.dissolve(by='osmid', aggfunc='sum') # aggfunc='sum' to prevent loss of osmid. osmid now in index
+    # reset index to get osmid column back
+    duplicates_poi_pb_join_dis.reset_index(inplace=True)
+    print(len(duplicates_poi_pb_join)==len(duplicates_poi_pb_join_dis), 'expected False')
+    print('number of duplicates dropped: ', len(duplicates_poi_pb_join) - len(duplicates_poi_pb_join_dis))
+    print(len(duplicates_poi_pb_join_dis)==duplicates_poi_pb_join_dis.osmid.nunique(), 'expected True - after dissolving geometries based on poi osmid')
+    print('number of pois where geometry had to be dissolved: ', duplicates_poi_pb_join_dis.osmid.nunique())
+
+    # join back to df
+    pois_pb_sjoin_ndp = pois_pb_sjoin.drop_duplicates(subset='osmid', keep=False) # removing all duplicate pois
+    print(len(pois_pb_sjoin_ndp) == pois_pb_sjoin_ndp.osmid.nunique(), 'expected True - after removing duplicate pois')
+    print('number of pois only assigned to one geometry: ', pois_pb_sjoin_ndp.osmid.nunique())
+
+    pois_pb_sjoin_ndp_geom = pd.concat([pois_pb_sjoin_ndp, duplicates_poi_pb_join_dis]) # adding duplicated pois back to df
+    print('expected true', len(pois_pb_sjoin_ndp_geom) == pois_pb_sjoin_ndp_geom.osmid.nunique())
+    print(len(pois_pb_sjoin_ndp_geom))
+    print(pois_pb_sjoin_ndp_geom.osmid.nunique())
+    pois_pb_sjoin_ndp_geom.explore() # point pois assigned to building footprints
+
 
 #########
 #%% look for missing osm id
-missing_rows = poi_point[~poi_point['osmid'].isin(pois_pb_sjoin['osmid'])]
-print(missing_rows.osmid.nunique()) # 130
+missing_rows = poi_point[~poi_point['osmid'].isin(pois_pb_sjoin_ndp_geom['osmid'])]
+
+print(len(poi_point)==poi_point.osmid.nunique())
+print(f'total number of point pois: {len(poi_point)}')
+print(len(pois_pb_sjoin_ndp_geom)==pois_pb_sjoin_ndp_geom.osmid.nunique())
+print(f'number of these assigned to buildings based on intersect: {len(pois_pb_sjoin_ndp_geom)}')
+print(f'expected remaining numbers to be represented by polygons: {len(poi_point)-len(pois_pb_sjoin_ndp_geom)}')
+
+
+
+print(len(missing_rows) == missing_rows.osmid.nunique())
+print(missing_rows.osmid.nunique()) # 128
+print(len(missing_rows))
+
+print(f'number of missing rows identified: {len(missing_rows) == len(poi_point)-len(pois_pb_sjoin_ndp_geom)}, expected True')
+
 missing_rows.explore(color='red') # building and point database might not be up to date - e.g., South camden center for health is permanentely closed plus there is no building footrpint
-#%% assign missing pois 
 
-
-#%%
 #%% increase buffer size up to 30m until poin poi is assigned to one building
-# import numpy as np
-
 # crs must be in m for buffering
 missing_rows_27700 = missing_rows.to_crs(epsg=27700)
-#gdf_buildings_27700 = gdf_buildings.to_crs(epsg=27700)
+gdf_buildings_27700 = gdf_buildings.to_crs(epsg=27700)
 
 poi_buffered = [] # list to store assigned pois
 
@@ -907,26 +955,26 @@ for i in np.arange(1, 5.5, 0.25): # increase buffer size in 0.25m steps to avoid
 
 #%%
 poi_buffered_df = pd.concat(poi_buffered, ignore_index=True)
+print(len(poi_buffered_df)==poi_buffered_df.osmid.nunique()==poi_buffered_df.osm_id.nunique())
 print('number of records:', len(poi_buffered_df))
-print('number of unique Pois', poi_buffered_df.osmid.nunique()) # more buildings than pois, some pois must be assigned multiple buildings!
+print('number of unique Pois', poi_buffered_df.osmid.nunique()) 
 print('number of unique building ids: ', poi_buffered_df.osm_id.nunique())
-print('number of pois still unassigned a polygon after buffering up t0 5m: ', len(missing_rows_27700)) # 98 
+print('number of pois still unassigned a polygon after buffering up to 5m: ', len(missing_rows_27700)) # should be 105, not 128
+
+print(f'total number of pois expected: {len(missing_rows)}')
+print(f'number of points processed: {len(poi_buffered_df)+len(missing_rows_27700)}')
+print(f'number of pois as expected: {len(missing_rows) == len(poi_buffered_df)+len(missing_rows_27700)}')
 poi_buffered_df.head()
 
-#%% look at poi which has two buildings assigned
-duplicates_poi = poi_buffered_df[poi_buffered_df.duplicated('osmid', keep=False)]
-duplicates_poi # osmid 8592077468
-#%%
-duplicates_poi = poi_buffered_df[poi_buffered_df['osmid'] == 8592077468]
-duplicates_poi.explore()
-
-
+#%% look at poi which has two buildings assigned - none when increasing buffer distance by 0.25m
+#duplicates_poi = poi_buffered_df[poi_buffered_df.duplicated('osmid', keep=False)]
+#duplicates_poi # osmid 8592077468
 
 #%%
-poi_buffered_df.groupby('buffer_dist_m').size()
+print(poi_buffered_df.groupby('buffer_dist_m').size())
 
-#%% 
 import seaborn as sns
+import matplotlib.pyplot as plt
 sns.set_style('whitegrid')
 sns.set_context('notebook')
 
@@ -939,33 +987,83 @@ plt.title('buffer distance required to intersect with a building footprint')
 plt.show()
 
 
-#%% buffer remaining pois to intesect with stops
-missing_rows_27700 = missing_rows.to_crs(epsg=27700)
-missing_rows_27700['buffered'] = missing_rows_27700.geometry.buffer(50) 
+#%% BUFFER remaining pois to intesect with stop segments
+missing_rows_27700['buffered'] = missing_rows_27700.geometry.buffer(20) 
 missing_rows_27700.geometry = missing_rows_27700['buffered']
 
 m = missing_rows_27700.explore()
 missing_rows.explore(m=m, color='red')
 
-#%% merge polygon pois and point pois represented by polygons back together
- 
 
-#%% 
-#%% pois without a building footprint? - takes too long to buffer all buildings - shows 29.7 swall time but defintley took longer
-%%time
-gdf_buildings_27700 = gdf_buildings.to_crs(epsg=27700)
-del gdf_buildings
-gdf_buildings_27700['buffered'] = gdf_buildings_27700.geometry.buffer(5)
-gdf_buildings_27700.geometry = gdf_buildings_27700['buffered']
-gdf_buildings_27700.head().explore()
-#%% crashed carnel
-gdf_buildings_27700.drop(columns=['geometry'], inplace=True)
-gdf_buildings_27700.to_file('R:/AdvancedCloaking/Figures/gdf_buildings_27700_5mbuffer', layer='gdf_buildings_27700_5mbuffer', driver='GPKG')
-#########
+#%% get percentage of points assigned to buildings in different distances
+# total poi
+nt_poi = poi_point.osmid.nunique()
+print(f'total number of POINT health related pois: {nt_poi}')
+# % of poi assigned to building footprint because they intersect with footprint
+print(f'number of POINT health related pois matched to building footprint: {round((pois_pb_sjoin_ndp_geom.osmid.nunique()/nt_poi)*100,1)}%')
+
+# % of poi assigned based on different buffer distances
+poi_grouped = poi_buffered_df.groupby('buffer_dist_m').size().reset_index()
+# Calculate the percentage based on the different total
+poi_grouped['percentage'] = (poi_grouped[0] / nt_poi) * 100
+print(f'total percentage of point pois assigned to building footpint based on up to 5m buffer {round((poi_buffered_df.osmid.nunique()/nt_poi)*100,1)}%')
+
+#% poi not assigned 
+print(f'percentage of point pois NOT assigned to building footpint {round((missing_rows_27700.osmid.nunique()/nt_poi)*100,1)}%')
+print('these will be buffered 20m')
+
+
+
+#%% merge polygon pois and point pois represented by polygons back together
+print(len(poi_polygon) + len(poi_point) == poi_polygon.osmid.nunique() + poi_point.osmid.nunique(), 'no duplicate poi geometries')
+n_poi = poi_polygon.osmid.nunique() + poi_point.osmid.nunique()
+
+print('expected length', len(poi_polygon) + len(poi_point))
+print('expected number of total poi', n_poi)
+
+# polygon pois: poi_polygon
+
+# node pois
+print('expected number of point pois: ', poi_point.osmid.nunique())
+
+# pois intersecting with  building footprints: pois_pb_sjoin_ndp_geom
+# pois within 5m to a building: poi_buffered_df
+# pois buffered: missing_rows_27700
+
+
+
+print(len(poi_polygon)+ len(pois_pb_sjoin_ndp_geom)+ len(poi_buffered_df)+ len(missing_rows_27700), f'expected {n_poi}')
+print('points only: ', len(pois_pb_sjoin_ndp_geom)+ len(poi_buffered_df)+ len(missing_rows_27700), f'expected {poi_point.osmid.nunique()}')
+# pois_pb_sjoin_ndp_geom must be correct
+print(len(pois_pb_sjoin_ndp_geom))
+# poi_buffered_df +  missing_rows_27700 = 128
+print(len(poi_buffered_df))
+print(len(missing_rows_27700)) # 128, should be 105!
+
+print(f'number of points processed: {len(poi_buffered_df)+len(missing_rows_27700)}')
+
+for i in [poi_polygon, pois_pb_sjoin_ndp_geom, poi_buffered_df, missing_rows_27700]:
+    print(i.crs)
+    if i.crs != 27700:
+        i.to_crs(27700, inplace=True)
+        print(f'crs changed to {i.crs}')
+
+poi_polygons = pd.concat([poi_polygon, pois_pb_sjoin_ndp_geom, poi_buffered_df, missing_rows_27700])
+print(len(poi_polygons) == (len(poi_polygon) + len(poi_point)))
+
+print(poi_polygons.osmid.nunique() == len(poi_polygons))
+print(poi_polygons.osmid.nunique())
+print(len(poi_polygons))
+print(poi_polygon.osmid.nunique())
+
+#%%
+print(len(poi_polygons))
+print(len(poi_polygon)+len(poi_point))
+
 
 #%% poi on map before and after adding building footprint
 import folium
-m = pois_pb_sjoin.explore(color='red') # pois with building outline
+m = poi_polygons.explore(color='red') # pois with building outline
 gdf_healthcare_poi.explore(m=m) # raw poi
 folium.LayerControl().add_to(m)
 m
