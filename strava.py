@@ -1,6 +1,6 @@
 #%% import libraries and set working directory
 import os 
-os.chdir('R:\AdvancedCloaking\data')
+os.chdir('R:/AdvancedCloaking/data/')
 
 import geopandas as gpd
 import pandas as pd
@@ -993,6 +993,13 @@ missing_rows_27700.geometry = missing_rows_27700['buffered']
 
 m = missing_rows_27700.explore()
 missing_rows.explore(m=m, color='red')
+#%%
+print(missing_rows_27700.geometry.name)
+print(missing_rows_27700.geometry.geom_type.unique())
+
+# BUT
+poi_polygons.geometry.geom_type.unique()
+# WHERE ARE POINTS COMING FROM?!
 
 
 #%% get percentage of points assigned to buildings in different distances
@@ -1068,22 +1075,43 @@ gdf_healthcare_poi.explore(m=m) # raw poi
 folium.LayerControl().add_to(m)
 m
 
+#%% explore geometry of poi_polygons
+poi_polygons.geometry.name # points?
 
 
+#%% must buffer poi polygons (30m)
+print(poi_polygons.crs)# should be 27700 to be in m
 
+buffer_dist_m = 30
+poi_polygons['buffered'] = poi_polygons.geometry.buffer(buffer_dist_m)
+poi_polygons['geom_buffer_dist_m'] = buffer_dist_m
+poi_polygons = poi_polygons.set_geometry('buffered') # setting geometry to buffer
+poi_polygons.explore() 
 
-
-
-
+#%% buffering causes legend issue
+poi_polygons[['geometry', 'buffered']] # why has geometry some points? 
 
 
 #%% health POI at any stop
+print(poi_polygons.crs)
+poi_polygons_3857 = poi_polygons.to_crs(3857)
+print(poi_polygons_3857.crs)
 
+#%%
 fig, ax = plt.subplots(figsize=(10, 10))
 
-# main map
-traj_collection_tc_lines_3857.plot(ax=ax, color='black', edgecolor='none', alpha=0.15, label='Trajectory', zorder=1)
-strava_stop_segments_3857.plot(ax=ax, color='blue', edgecolor='none', alpha=0.7, label='Stop Segment', zorder=2)
+# main map - trajectories
+#traj_collection_tc_lines_3857.plot(ax=ax, color='black', edgecolor='none', alpha=0.15, label='Trajectory', zorder=2)
+#strava_stop_segments_3857.plot(ax=ax, color='blue', edgecolor='none', alpha=0.7, label='Stop Segment', zorder=3)
+
+# main map - sensitive points
+poi_polygons_3857.plot(ax=ax, color='purple', edgecolor='none', alpha=0.7, label='Sensitive POI', zorder=1)
+
+# adding basemap etc
+# set bounds to trajectories
+bounds = traj_collection_tc_lines_3857.total_bounds  # [minx, miny, maxx, maxy]
+ax.set_xlim(bounds[0], bounds[2])  # minx, maxx
+ax.set_ylim(bounds[1], bounds[3])  # miny, maxy
 
 ctx.add_basemap(ax, source=ctx.providers.CartoDB.PositronNoLabels)
 ax.legend(loc='upper right', frameon=True)
@@ -1092,6 +1120,10 @@ ax.add_artist(scalebar)
 ax.set_xticklabels([])  
 ax.set_yticklabels([]) 
 
+
+# inset 1: stop segment crossing sensitive POI
+
+# inset 2: point POI represented by buffered building footprint
 
 
 
