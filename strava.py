@@ -993,14 +993,6 @@ missing_rows_27700.geometry = missing_rows_27700['buffered']
 
 m = missing_rows_27700.explore()
 missing_rows.explore(m=m, color='red')
-#%%
-print(missing_rows_27700.geometry.name)
-print(missing_rows_27700.geometry.geom_type.unique())
-
-# BUT
-poi_polygons.geometry.geom_type.unique()
-# WHERE ARE POINTS COMING FROM?!
-
 
 #%% get percentage of points assigned to buildings in different distances
 # total poi
@@ -1093,46 +1085,69 @@ print(poi_polygons.crs)# should be 27700 to be in m
 buffer_dist_m = 30
 poi_polygons['buffered'] = poi_polygons.geometry.buffer(buffer_dist_m)
 poi_polygons['geom_buffer_dist_m'] = buffer_dist_m
-poi_polygons = poi_polygons.set_geometry('buffered') # setting geometry to buffer
-poi_polygons.explore() 
+poi_polygons_buffered = poi_polygons.set_geometry('buffered') # setting geometry to buffer
+m = poi_polygons_buffered.explore() 
+poi_polygons.explore(m=m, color='red')
 
 
 #%% health POI at any stop
 print(poi_polygons.crs)
-poi_polygons_3857 = poi_polygons.to_crs(3857)
-print(poi_polygons_3857.crs)
+print(poi_polygons_buffered.crs)
 
-#%%
+poi_polygons_3857 = poi_polygons.to_crs(3857)
+poi_polygons_buffered_3857 = poi_polygons_buffered.to_crs(3857)
+
+print(poi_polygons_3857.crs)
+print(poi_polygons_buffered_3857.crs)
+
+#%% polygons are causing legend issues --> manually create legend entry for polygons
+import matplotlib.pyplot as plt
+import geopandas as gpd
+from matplotlib.lines import Line2D
+from matplotlib_scalebar.scalebar import ScaleBar
+import contextily as ctx
+
 fig, ax = plt.subplots(figsize=(10, 10))
 
-# main map - trajectories
-traj_collection_tc_lines_3857.plot(ax=ax, color='black', edgecolor='none', alpha=0.15, label='Trajectory', zorder=2)
-strava_stop_segments_3857.plot(ax=ax, color='blue', edgecolor='none', alpha=0.7, label='Stop Segment', zorder=3)
+# main map: sensitive pois
+poi_polygons_buffered_3857.plot(ax=ax, color='#4B0082', edgecolor='none', alpha=0.7, zorder=1)
+poi_polygons_3857.plot(ax=ax, color='purple', edgecolor='white', alpha=1, zorder=2)
 
-# main map - sensitive points
-poi_polygons_3857.plot(ax=ax, color='purple', edgecolor='none', alpha=0.7, label='Sensitive POI', zorder=1)
+# main map: trajectories and stop segments
+traj_collection_tc_lines_3857.plot(ax=ax, color='black', edgecolor='none', alpha=0.15, zorder=3)
+strava_stop_segments_3857.plot(ax=ax, color='blue', edgecolor='none', alpha=0.7, zorder=4)
 
-# adding basemap etc
-# set bounds to trajectories
+# setting bounds to trajectories
 bounds = traj_collection_tc_lines_3857.total_bounds  # [minx, miny, maxx, maxy]
 ax.set_xlim(bounds[0], bounds[2])  # minx, maxx
 ax.set_ylim(bounds[1], bounds[3])  # miny, maxy
 
+# adding basemap
 ctx.add_basemap(ax, source=ctx.providers.CartoDB.PositronNoLabels)
-ax.legend(loc='upper right', frameon=True)
+
+# custom legend handles
+handles = [
+    Line2D([0], [0], color='purple', alpha=1, lw=5, label='Sensitive POI'),
+    Line2D([0], [0], color='#4B0082', alpha=0.7, lw=3, label='Buffer zone of sensitive POI'),
+    Line2D([0], [0], color='black', alpha=0.15, lw=2, label='Trajectory'),
+    Line2D([0], [0], color='blue', alpha=0.7, lw=2, label='Stop Segment'),
+]
+
+ax.legend(handles=handles, loc='upper right', frameon=True)
+
+# adding scalebar
 scalebar = ScaleBar(1, location='lower right') 
 ax.add_artist(scalebar)
-ax.set_xticklabels([])  
-ax.set_yticklabels([]) 
 
+# hiding tick labels for privacy
+ax.set_xticklabels([])  
+ax.set_yticklabels([])
+
+plt.show()
 
 # inset 1: stop segment crossing sensitive POI
 
 # inset 2: point POI represented by buffered building footprint
-
-
-
-
 
 
 #%% inset map
