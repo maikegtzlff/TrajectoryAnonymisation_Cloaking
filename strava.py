@@ -1021,6 +1021,17 @@ print('these will be buffered 20m')
 
 
 
+#%% fix geometry issue: rename geoemtry columns so that the geometry column for all four df is the same
+for i in [poi_polygon, pois_pb_sjoin_ndp_geom, poi_buffered_df, missing_rows_27700]:
+    print(i.crs)
+    if i.geometry.name != 'geometry':
+        print('must change name of geometry column')
+        i.rename(columns={'geometry': 'geometry_raw', i.geometry.name:'geometry'}, inplace=True)
+        # must set geometry column again
+        #i.set_geometry('geometry')
+        i.geometry = i['geometry']
+
+        print(f'changed geometry column name to: {i.geometry.name}')
 #%% merge polygon pois and point pois represented by polygons back together
 print(len(poi_polygon) + len(poi_point) == poi_polygon.osmid.nunique() + poi_point.osmid.nunique(), 'no duplicate poi geometries')
 n_poi = poi_polygon.osmid.nunique() + poi_point.osmid.nunique()
@@ -1062,8 +1073,9 @@ print(poi_polygons.osmid.nunique() == len(poi_polygons))
 print(poi_polygons.osmid.nunique())
 print(len(poi_polygons))
 print(poi_polygon.osmid.nunique())
-
 #%%
+print('final df', poi_polygons.geometry.geom_type.unique())
+
 print(len(poi_polygons))
 print(len(poi_polygon)+len(poi_point))
 
@@ -1075,10 +1087,6 @@ gdf_healthcare_poi.explore(m=m) # raw poi
 folium.LayerControl().add_to(m)
 m
 
-#%% explore geometry of poi_polygons
-poi_polygons.geometry.name # points?
-
-
 #%% must buffer poi polygons (30m)
 print(poi_polygons.crs)# should be 27700 to be in m
 
@@ -1087,9 +1095,6 @@ poi_polygons['buffered'] = poi_polygons.geometry.buffer(buffer_dist_m)
 poi_polygons['geom_buffer_dist_m'] = buffer_dist_m
 poi_polygons = poi_polygons.set_geometry('buffered') # setting geometry to buffer
 poi_polygons.explore() 
-
-#%% buffering causes legend issue
-poi_polygons[['geometry', 'buffered']] # why has geometry some points? 
 
 
 #%% health POI at any stop
@@ -1101,8 +1106,8 @@ print(poi_polygons_3857.crs)
 fig, ax = plt.subplots(figsize=(10, 10))
 
 # main map - trajectories
-#traj_collection_tc_lines_3857.plot(ax=ax, color='black', edgecolor='none', alpha=0.15, label='Trajectory', zorder=2)
-#strava_stop_segments_3857.plot(ax=ax, color='blue', edgecolor='none', alpha=0.7, label='Stop Segment', zorder=3)
+traj_collection_tc_lines_3857.plot(ax=ax, color='black', edgecolor='none', alpha=0.15, label='Trajectory', zorder=2)
+strava_stop_segments_3857.plot(ax=ax, color='blue', edgecolor='none', alpha=0.7, label='Stop Segment', zorder=3)
 
 # main map - sensitive points
 poi_polygons_3857.plot(ax=ax, color='purple', edgecolor='none', alpha=0.7, label='Sensitive POI', zorder=1)
