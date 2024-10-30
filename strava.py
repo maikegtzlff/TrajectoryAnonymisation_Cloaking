@@ -1100,6 +1100,25 @@ poi_polygons_buffered_3857 = poi_polygons_buffered.to_crs(3857)
 print(poi_polygons_3857.crs)
 print(poi_polygons_buffered_3857.crs)
 
+
+#%%
+#%% get bounds of inset 1
+
+i1 = poi_polygons_buffered_3857[poi_polygons_buffered_3857['name']=='Brunswick Medical Centre']
+bounds_i1 = i1.total_bounds  # [minx, miny, maxx, maxy]
+t1 = traj_collection_tc_lines_3857[traj_collection_tc_lines_3857['tid']=='3174228945_mgat']
+
+m = poi_polygons_buffered_3857.explore()
+poi_polygons_3857.explore(m=m)
+traj_collection_tc_lines_3857.explore(m=m, color='black')
+strava_stop_segments_3857.explore(m=m, color='red')
+# Brunswick Medical centre
+# stop segment 1: tid 3174228945_mgat_2020-03-11 13:42:58
+# stop segment 2: tid 3174228945_mgat_2020-03-11 13:32:41
+# trajectory: 3174228945_mgat
+
+
+
 #%% polygons are causing legend issues --> manually create legend entry for polygons
 import matplotlib.pyplot as plt
 import geopandas as gpd
@@ -1127,8 +1146,8 @@ ctx.add_basemap(ax, source=ctx.providers.CartoDB.PositronNoLabels)
 
 # custom legend handles
 handles = [
-    Line2D([0], [0], color='purple', alpha=1, lw=5, label='Sensitive POI'),
-    Line2D([0], [0], color='#4B0082', alpha=0.7, lw=3, label='Buffer zone of sensitive POI'),
+    Line2D([0], [0], color='purple', alpha=1, lw=10, label='Sensitive POI'),
+    Line2D([0], [0], color='#4B0082', alpha=0.7, lw=10, label='Buffer zone of sensitive POI'),
     Line2D([0], [0], color='black', alpha=0.15, lw=2, label='Trajectory'),
     Line2D([0], [0], color='blue', alpha=0.7, lw=2, label='Stop Segment'),
 ]
@@ -1143,9 +1162,42 @@ ax.add_artist(scalebar)
 ax.set_xticklabels([])  
 ax.set_yticklabels([])
 
-plt.show()
+#plt.show()
 
 # inset 1: stop segment crossing sensitive POI
+# only show that poi and one trajectory?
+inset_ax = inset_axes(ax, width='40%', height='50%', loc='upper left')
+
+poi_polygons_buffered_3857.plot(ax=inset_ax, color='#4B0082', edgecolor='none', alpha=0.7, zorder=1)
+poi_polygons_3857.plot(ax=inset_ax, color='purple', edgecolor='white', alpha=1, zorder=2)
+t1.plot(ax=inset_ax, color='black', edgecolor='none', alpha=0.15, zorder=3)
+strava_stop_segments_3857.plot(ax=inset_ax, color='blue', edgecolor='none', alpha=0.7, zorder=4)
+
+i1_offset=100
+inset_ax.set_xlim(bounds_i1[0]-i1_offset, bounds_i1[2]+i1_offset)  # minx, maxx
+inset_ax.set_ylim(bounds_i1[1]-i1_offset, bounds_i1[3]+i1_offset)  # miny, maxy
+
+title_text = inset_ax.set_title('Stop in proximity to a sensitive POI', fontsize=12, loc='center')
+title_text.set_path_effects([
+    path_effects.withStroke(linewidth=3, foreground='white'),
+    path_effects.Normal()
+])
+
+inset_ax.text(0.05, 0.9, 'a', fontsize=12, weight='bold', transform=inset_ax.transAxes)
+
+#inset_ax.legend(loc='lower left', frameon=False)#, title ='example stop')
+
+ctx.add_basemap(inset_ax, source=ctx.providers.CartoDB.PositronNoLabels)
+inset_ax.set_xticks([])
+inset_ax.set_yticks([])
+
+ax.indicate_inset_zoom(inset_ax, edgecolor='black')
+
+#plt.savefig(f'R:/AdvancedCloaking/Figures/{output_folder_now}/{unix_timestamp}_stops_health.png', dpi=300, bbox_inches='tight')  
+plt.show()
+
+
+
 
 # inset 2: point POI represented by buffered building footprint
 
