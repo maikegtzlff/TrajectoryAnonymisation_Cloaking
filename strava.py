@@ -1103,7 +1103,6 @@ print(poi_polygons_buffered_3857.crs)
 
 #%%
 #%% get bounds of inset 1
-
 i1 = poi_polygons_buffered_3857[poi_polygons_buffered_3857['name']=='Brunswick Medical Centre']
 bounds_i1 = i1.total_bounds  # [minx, miny, maxx, maxy]
 t1 = traj_collection_tc_lines_3857[traj_collection_tc_lines_3857['tid']=='3174228945_mgat']
@@ -1117,6 +1116,21 @@ strava_stop_segments_3857.explore(m=m, color='red')
 # stop segment 2: tid 3174228945_mgat_2020-03-11 13:32:41
 # trajectory: 3174228945_mgat
 
+#%% get bounds for inset 2
+# Regents Park Practice
+i2_poi_nd = poi_point[poi_point['name']=='Regents Park Practice']
+i2_poi_plygn = poi_polygons_3857[poi_polygons_3857['name_poi']=='Regents Park Practice']
+i2_poi_plygn_b = poi_polygons_buffered_3857[poi_polygons_buffered_3857['name_poi']=='Regents Park Practice']
+for i in [i2_poi_nd, i2_poi_plygn, i2_poi_plygn_b]:
+    print(i.crs)
+    if i.crs != 3857:
+        i.to_crs(3857, inplace=True)
+        print(f'changed crs to {i.crs}')
+
+i2_bounds = i2_poi_plygn_b.total_bounds
+
+m= poi_polygons_3857.explore()
+poi_point.explore(m=m, color='red')
 
 
 #%% polygons are causing legend issues --> manually create legend entry for polygons
@@ -1166,7 +1180,7 @@ ax.set_yticklabels([])
 
 # inset 1: stop segment crossing sensitive POI
 # only show that poi and one trajectory?
-inset_ax = inset_axes(ax, width='40%', height='50%', loc='upper left')
+inset_ax = inset_axes(ax, width='30%', height='40%', loc='lower left')
 
 poi_polygons_buffered_3857.plot(ax=inset_ax, color='#4B0082', edgecolor='none', alpha=0.7, zorder=1)
 poi_polygons_3857.plot(ax=inset_ax, color='purple', edgecolor='white', alpha=1, zorder=2)
@@ -1177,13 +1191,15 @@ i1_offset=100
 inset_ax.set_xlim(bounds_i1[0]-i1_offset, bounds_i1[2]+i1_offset)  # minx, maxx
 inset_ax.set_ylim(bounds_i1[1]-i1_offset, bounds_i1[3]+i1_offset)  # miny, maxy
 
-title_text = inset_ax.set_title('Stop in proximity to a sensitive POI', fontsize=12, loc='center')
-title_text.set_path_effects([
-    path_effects.withStroke(linewidth=3, foreground='white'),
-    path_effects.Normal()
-])
-
-inset_ax.text(0.05, 0.9, 'a', fontsize=12, weight='bold', transform=inset_ax.transAxes)
+#title_text = inset_ax.set_title('Stop in proximity to a sensitive POI', fontsize=12, loc='center')
+#title_text.set_path_effects([path_effects.withStroke(linewidth=3, foreground='white'), path_effects.Normal()])
+inset_ax.text(0.05, 0.95, 
+    #'(b) Stop in proximity\n\t\tto a sensitive POI', #tabs showing as squares
+    '(b) Stop in proximity\n      to a sensitive POI',
+    fontsize=12, weight='bold', transform=inset_ax.transAxes,
+    path_effects=[path_effects.withStroke(linewidth=3, foreground='white')],
+    ha='left', va='top'    
+    )
 
 #inset_ax.legend(loc='lower left', frameon=False)#, title ='example stop')
 
@@ -1193,44 +1209,42 @@ inset_ax.set_yticks([])
 
 ax.indicate_inset_zoom(inset_ax, edgecolor='black')
 
-#plt.savefig(f'R:/AdvancedCloaking/Figures/{output_folder_now}/{unix_timestamp}_stops_health.png', dpi=300, bbox_inches='tight')  
-plt.show()
 
 
 
 
 # inset 2: point POI represented by buffered building footprint
+i2_ax = inset_axes(ax, width='30%', height='40%', loc='upper left')
 
+i2_poi_plygn_b.plot(ax=i2_ax, color='#4B0082', edgecolor='none', alpha=0.7, zorder=1, label='buffer of POI')
+i2_poi_plygn.plot(ax=i2_ax, color='purple', edgecolor='white', alpha=1, zorder=2, label='building footprint for POI')
+i2_poi_nd.plot(ax=i2_ax, color='black', edgecolor='white', alpha=1, zorder=3, label ='POI as node')
 
-#%% inset map
-inset_ax = inset_axes(ax, width='40%', height='50%', loc='lower left')
+i2_offset=50
+i2_ax.set_xlim(i2_bounds[0]-i2_offset, i2_bounds[2]+i2_offset)  # minx, maxx
+i2_ax.set_ylim(i2_bounds[1]-i2_offset, i2_bounds[3]+i2_offset)  # miny, maxy
 
-t.plot(ax=inset_ax, color='black', edgecolor='none', alpha=1, label='Trajectory', zorder = 1)
-stop_segment.plot(ax=inset_ax, color='blue', edgecolor='none', label='Stop Segment', alpha=1, zorder = 2)
-stop_id.plot(ax=inset_ax, color='red', edgecolor='white', alpha=1, label='Stop Point', zorder =3)
+i2_ax.text(0.05, 0.95, 
+    '(a) Node represented by\n     polygon',
+    fontsize=12, weight='bold', transform=i2_ax.transAxes,
+    path_effects=[path_effects.withStroke(linewidth=3, foreground='white')],
+    ha='left', va='top'    
+    )
 
-inset_ax.set_xlim(-15900, -15650) 
-inset_ax.set_ylim(6716750, 6717000)
-#inset_ax.set_title('Example stop', fontsize=12, loc='center')
-title_text = inset_ax.set_title('Example stop', fontsize=12, loc='center')
-title_text.set_path_effects([
-    path_effects.withStroke(linewidth=3, foreground='white'),
-    path_effects.Normal()
-])
-inset_ax.legend(loc='lower left', frameon=False)#, title ='example stop')
+i2_ax.legend(loc='lower left', frameon=False)#, title ='Legend')
 
+ctx.add_basemap(i2_ax, source=ctx.providers.CartoDB.PositronNoLabels)
+i2_ax.set_xticks([])
+i2_ax.set_yticks([])
 
-#inset_ax.set_xlim(-15900, -15500) 
-#inset_ax.set_ylim(6716500.0, 6717150.0)
+ax.indicate_inset_zoom(i2_ax, edgecolor='black')
 
-ctx.add_basemap(inset_ax, source=ctx.providers.CartoDB.PositronNoLabels)
-inset_ax.set_xticks([])
-inset_ax.set_yticks([])
-
-ax.indicate_inset_zoom(inset_ax, edgecolor='black')
 
 #plt.savefig(f'R:/AdvancedCloaking/Figures/{output_folder_now}/{unix_timestamp}_stops_health.png', dpi=300, bbox_inches='tight')  
 plt.show()
+
+
+
 
 
 
@@ -1238,12 +1252,6 @@ plt.show()
 #######################################################
 
 
-
-
-
-
-
-#%%
 #%%
 fig, ax = plt.subplots(figsize=(10, 10))
 #strava_3857.plot(ax=ax, color='gray', edgecolor='none', alpha=0.1, label = 'trajectories', zorder=1)
