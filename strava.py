@@ -250,7 +250,7 @@ stop_segment = strava_stop_segments_3857[strava_stop_segments_3857['tid'] == '27
 t = traj_collection_tc_lines_3857[traj_collection_tc_lines_3857['tid'] == stop_id.traj_id.unique()[0]]
 t.explore()
 
-#%% FIGRUE ONE
+#%% FIGURE ONE
 import matplotlib.pyplot as plt
 from mpl_toolkits.axes_grid1.inset_locator import inset_axes
 from matplotlib_scalebar.scalebar import ScaleBar
@@ -385,174 +385,31 @@ rank_clustered_stppts_3857.explore(column='rank_c', cmap='Reds_r', tiles='CartoD
 #%%
 centroids_3857 = centroids.to_crs(3857)
 print(centroids_3857.crs)
-#%% CLUSTERING - FIGURE 1
+
+
+#%% disgitinguish between stop clustered stop segments and noise stop segments
+# link stop points to segments
+#strava_stop_segments_3857.head()
+#rank_clustered_stppts_3857.head() # stops that are not ranked have not been assigned a cluster, i.e., are noise
+print(len(rank_clustered_stppts_3857))
+print(rank_clustered_stppts_3857.stop_id.nunique())
+
+print(len(strava_stop_segments_3857))
+print(strava_stop_segments_3857.tid.nunique())
+
+strava_stop_segments_3857['cluster'] = strava_stop_segments_3857['tid'].isin(rank_clustered_stppts_3857.stop_id.unique())
+strava_stop_segments_3857.head()
+#%%
+strava_stop_segments_3857.groupby('cluster').size()
+# colour stop segments by cluster column
+
+#%% FIGURE 3: SIGNIFICANT LOCATIONS (CLUSTERING)
 fig, ax = plt.subplots(figsize=(10, 10))
 
 # main map
 traj_collection_tc_lines_3857.plot(ax=ax, color='black', edgecolor='none', alpha=0.15, label='Trajectory', zorder=1)
-strava_stop_segments_3857.plot(ax=ax, color='blue', edgecolor='none', alpha=0.7, label='Stop Segment', zorder=2)
-rank_clustered_stppts_3857.plot(ax=ax, column='rank_c', cmap='Greens_r', alpha=1, label='Cluster of stop points (ranked)', zorder=4)
-
-# label clusters
-for x, y, label in zip(centroids_3857.geometry.x, 
-                       centroids_3857.geometry.y, 
-                       centroids_3857['rank'].astype(int)):
-    text = ax.text(x + 150, y +3, label, fontsize=12, ha='right', color='green', fontweight='bold', zorder=5)    
-    text.set_path_effects([
-        path_effects.withStroke(linewidth=3, foreground='white'),
-        path_effects.Normal()
-    ])
-
-
-ctx.add_basemap(ax, source=ctx.providers.CartoDB.PositronNoLabels)
-# legend not showing differences in green
-ax.legend(loc='upper right', frameon=True)
-scalebar = ScaleBar(1, location='lower right') 
-ax.add_artist(scalebar)
-ax.set_xticklabels([])  
-ax.set_yticklabels([]) 
-
-
-plt.savefig(f'R:/AdvancedCloaking/Figures/{output_folder_now}/{unix_timestamp}_Fig2_clusters.png', dpi=300, bbox_inches='tight')  
-
-plt.show
-
-
-#%% #%% CLUSTERING - FIGURE 1a: different greens in legend
-# ensure legends shows all greens
-rank_classes = [1, 2, 3, 4, 5, 6, 7] 
-rank_labels = ['Cluster 1', 'Cluster 2', 'Cluster 3', 'Cluster 4', 'Cluster 5', 'Cluster 6', 'Cluster 7']
-
-# Create color mapping based on the colormap
-colors = [plt.cm.Greens_r(i / len(rank_classes)) for i in range(len(rank_classes))]
-
-fig, ax = plt.subplots(figsize=(10, 10))
-
-# main map
-traj_collection_tc_lines_3857.plot(ax=ax, color='black', edgecolor='none', alpha=0.15, label='Trajectory', zorder=1)
-strava_stop_segments_3857.plot(ax=ax, color='blue', edgecolor='none', alpha=0.7, label='Stop Segment', zorder=2)
-rank_clustered_stppts_3857.plot(ax=ax, column='rank_c', cmap='Greens_r', edgecolor='none', alpha=1, label='Cluster of stop points (ranked)', zorder=4)
-
-# label clusters
-for x, y, label in zip(centroids_3857.geometry.x, 
-                       centroids_3857.geometry.y, 
-                       centroids_3857['rank'].astype(int)):
-    text = ax.text(x + 150, y +3, label, fontsize=12, ha='right', color='green', fontweight='bold', zorder=5)    
-    text.set_path_effects([
-        path_effects.withStroke(linewidth=3, foreground='white'),
-        path_effects.Normal()
-    ])
-
-
-ctx.add_basemap(ax, source=ctx.providers.CartoDB.PositronNoLabels)
-
-# legend not showing differences in green
-legend_elements = [
-    Line2D([0], [0], color='black', label='Trajectory', alpha=0.15),
-    Line2D([0], [0], color='blue', label='Stop Segment', alpha=0.7),
-]
-for color, label in zip(colors, rank_labels):
-    legend_elements.append(Line2D([0], [0], marker='o', color='w', markerfacecolor=color, markersize=10, label=label))
-ax.legend(handles=legend_elements, loc='upper right', frameon=True) # colours do not seem to match perfectly
-
-scalebar = ScaleBar(1, location='lower right') 
-ax.add_artist(scalebar)
-ax.set_xticklabels([])  
-ax.set_yticklabels([]) 
-
-
-plt.savefig(f'R:/AdvancedCloaking/Figures/{output_folder_now}/{unix_timestamp}_Fig2_clusters_legend.png', dpi=300, bbox_inches='tight')  
-
-plt.show
-
-#%% #%% CLUSTERING - FIGURE 1b: distinct colours
-# ensure legends shows all colours
-rank_classes = [1, 2, 3, 4, 5, 6, 7] 
-rank_labels = ['Cluster 1', 'Cluster 2', 'Cluster 3', 'Cluster 4', 'Cluster 5', 'Cluster 6', 'Cluster 7']
-
-# Create color mapping based on the colormap
-colors = [plt.cm.Set1(i) for i in range(len(rank_classes))] 
-
-fig, ax = plt.subplots(figsize=(10, 10))
-
-# main map
-traj_collection_tc_lines_3857.plot(ax=ax, color='black', edgecolor='none', alpha=0.15, label='Trajectory', zorder=1)
-strava_stop_segments_3857.plot(ax=ax, color='blue', edgecolor='none', alpha=0.7, label='Stop Segment', zorder=2)
-for i, color in enumerate(colors):
-    rank_clustered_stppts_3857[rank_clustered_stppts_3857['rank_c'] == rank_classes[i]].plot(ax=ax, color=color, edgecolor='none', alpha=1, zorder=4)
-
-# label clusters
-for x, y, label in zip(centroids_3857.geometry.x, 
-                       centroids_3857.geometry.y, 
-                       centroids_3857['rank'].astype(int)):
-    text = ax.text(x + 150, y +3, label, fontsize=12, ha='right', color='green', fontweight='bold', zorder=5)    
-    text.set_path_effects([
-        path_effects.withStroke(linewidth=3, foreground='white'),
-        path_effects.Normal()
-    ])
-
-
-ctx.add_basemap(ax, source=ctx.providers.CartoDB.PositronNoLabels)
-
-# legend not showing differences in green
-legend_elements = [
-    Line2D([0], [0], color='black', label='Trajectory', alpha=0.15),
-    Line2D([0], [0], color='blue', label='Stop Segment', alpha=0.7),
-]
-for color, label in zip(colors, rank_labels):
-    legend_elements.append(Line2D([0], [0], marker='o', color='w', markerfacecolor=color, markersize=10, label=label))
-ax.legend(handles=legend_elements, loc='upper right', frameon=True) # colours do not seem to match perfectly
-
-scalebar = ScaleBar(1, location='lower right') 
-ax.add_artist(scalebar)
-ax.set_xticklabels([])  
-ax.set_yticklabels([]) 
-
-
-plt.savefig(f'R:/AdvancedCloaking/Figures/{output_folder_now}/{unix_timestamp}_Fig2_clusters_legend_A.png', dpi=300, bbox_inches='tight')  
-
-plt.show
-
- #%% CLUSTERING - FIGURE 1c: one colour, lables only
-fig, ax = plt.subplots(figsize=(10, 10))
-
-# main map
-traj_collection_tc_lines_3857.plot(ax=ax, color='black', edgecolor='none', alpha=0.15, label='Trajectory', zorder=1)
-strava_stop_segments_3857.plot(ax=ax, color='blue', edgecolor='none', alpha=0.7, label='Stop Segment', zorder=2)
-rank_clustered_stppts_3857.plot(ax=ax, color='Green', edgecolor='white', alpha=0.7, label='Cluster of stop points (ranked)', zorder=4)
-
-# label clusters
-for x, y, label in zip(centroids_3857.geometry.x, 
-                       centroids_3857.geometry.y, 
-                       centroids_3857['rank'].astype(int)):
-    text = ax.text(x + 150, y +3, label, fontsize=12, ha='right', color='green', fontweight='bold', zorder=5)    
-    text.set_path_effects([
-        path_effects.withStroke(linewidth=3, foreground='white'),
-        path_effects.Normal()
-    ])
-
-
-ctx.add_basemap(ax, source=ctx.providers.CartoDB.PositronNoLabels)
-# legend not showing differences in green
-ax.legend(loc='upper right', frameon=True)
-scalebar = ScaleBar(1, location='lower right') 
-ax.add_artist(scalebar)
-ax.set_xticklabels([])  
-ax.set_yticklabels([]) 
-
-
-plt.savefig(f'R:/AdvancedCloaking/Figures/{output_folder_now}/{unix_timestamp}_Fig2_clusters_labels.png', dpi=300, bbox_inches='tight')  
-
-plt.show
-
-
-
-#%% figures including inset for one cluster
-fig, ax = plt.subplots(figsize=(10, 10))
-
-# main map
-traj_collection_tc_lines_3857.plot(ax=ax, color='black', edgecolor='none', alpha=0.15, label='Trajectory', zorder=1)
-strava_stop_segments_3857.plot(ax=ax, color='blue', edgecolor='none', alpha=0.7, label='Stop Segment', zorder=2)
+strava_stop_segments_3857[strava_stop_segments_3857['cluster']==True].plot(ax=ax, color='green', edgecolor='none', alpha=0.7, label='significant stop segment', zorder=2)
+strava_stop_segments_3857[strava_stop_segments_3857['cluster']!=True].plot(ax=ax, color='blue', edgecolor='none', alpha=0.7, label='noisey stop segment', zorder=2)
 rank_clustered_stppts_3857.plot(ax=ax, color='Green', edgecolor='white', alpha=0.7, label='Cluster of stop points (ranked)', zorder=4)
 
 # label clusters
@@ -578,8 +435,8 @@ ax.set_yticklabels([])
 inset_ax = inset_axes(ax, width='40%', height='50%', loc='lower left')
 
 #traj_collection_tc_lines_3857.plot(ax=inset_ax, color='black', edgecolor='none', alpha=0.15, label='Trajectory', zorder=1)
-#strava_stop_segments_3857.plot(ax=inset_ax, color='blue', edgecolor='none', alpha=0.7, label='Stop Segment', zorder=2)
 rank_clustered_stppts_3857.plot(ax=inset_ax, color='Green', edgecolor='white', alpha=0.7, label='highest ranked cluster', zorder=4)
+#strava_stop_segments_3857[strava_stop_segments_3857['cluster']==True].plot(ax=inset_ax, color='green', edgecolor='none', alpha=0.7, label='significant stop segment', zorder=2)
 
 inset_ax.set_xlim(-15850, -15550) 
 inset_ax.set_ylim(6716650, 6717050)
@@ -589,6 +446,13 @@ title_text.set_path_effects([
     path_effects.withStroke(linewidth=3, foreground='white'),
     path_effects.Normal()
 ])
+inset_ax.text(0.05, 0.95, 
+    '(a) stop points representing most significant location',#\n     polygon',
+    fontsize=12, weight='bold', transform=inset_ax.transAxes,
+    path_effects=[path_effects.withStroke(linewidth=3, foreground='white')],
+    ha='left', va='top'    
+    ) 
+
 inset_ax.legend(loc='lower left', frameon=True)#, title ='example stop')
 
 
@@ -596,9 +460,9 @@ ctx.add_basemap(inset_ax, source=ctx.providers.CartoDB.PositronNoLabels)
 inset_ax.set_xticks([])
 inset_ax.set_yticks([])
 
-ax.indicate_inset_zoom(inset_ax, edgecolor='black')
+ax.indicate_inset_zoom(inset_ax, edgecolor='black',linewidth=1.5, alpha=1)
 
-plt.savefig(f'R:/AdvancedCloaking/Figures/{output_folder_now}/{unix_timestamp}_Fig2_clusters_labels_inset.png', dpi=300, bbox_inches='tight')  
+#plt.savefig(f'R:/AdvancedCloaking/Figures/{output_folder_now}/{unix_timestamp}_Fig2_clusters_labels_inset.png', dpi=300, bbox_inches='tight')  
 plt.show()
 
 #%% distinct colours and inset
@@ -672,13 +536,15 @@ ax.indicate_inset_zoom(inset_ax, edgecolor='black')
 plt.savefig(f'R:/AdvancedCloaking/Figures/{output_folder_now}/{unix_timestamp}_Fig2_clusters_disinct_inset.png', dpi=300, bbox_inches='tight')  
 plt.show()
 
-#%% inset for Greens
+#%% FINAL FIGURE THREE inset for Greens
 fig, ax = plt.subplots(figsize=(10, 10))
 
 # main map
 traj_collection_tc_lines_3857.plot(ax=ax, color='black', edgecolor='none', alpha=0.15, label='Trajectory', zorder=1)
-strava_stop_segments_3857.plot(ax=ax, color='blue', edgecolor='none', alpha=0.7, label='Stop Segment', zorder=2)
-rank_clustered_stppts_3857.plot(ax=ax, column='rank_c', cmap='Greens_r', alpha=1, label='Cluster of stop points (ranked)', zorder=4)
+#strava_stop_segments_3857.plot(ax=ax, color='blue', edgecolor='none', alpha=0.7, label='Stop Segment', zorder=2)
+rank_clustered_stppts_3857.plot(ax=ax, column='rank_c', cmap='Greens_r', edgecolor='white', alpha=1, label='Cluster of stop points (ranked)', zorder=4)
+strava_stop_segments_3857[strava_stop_segments_3857['cluster']==True].plot(ax=ax, color='green', edgecolor='none', alpha=0.7, label='Stop segment (significant)', zorder=2)
+strava_stop_segments_3857[strava_stop_segments_3857['cluster']!=True].plot(ax=ax, color='blue', edgecolor='none', alpha=0.7, label='Stop segment (noise)', zorder=2)
 
 # label clusters
 for x, y, label in zip(centroids_3857.geometry.x, 
@@ -692,6 +558,8 @@ for x, y, label in zip(centroids_3857.geometry.x,
 
 
 ctx.add_basemap(ax, source=ctx.providers.CartoDB.PositronNoLabels)
+ax.grid(False)
+
 # legend not showing differences in green
 ax.legend(loc='upper right', frameon=True)
 scalebar = ScaleBar(1, location='lower right') 
@@ -699,30 +567,31 @@ ax.add_artist(scalebar)
 ax.set_xticklabels([])  
 ax.set_yticklabels([]) 
 
-
 # inset map
 inset_ax = inset_axes(ax, width='40%', height='50%', loc='lower left')
-
+for spine in inset_ax.spines.values():
+    spine.set_edgecolor('black')  
 #traj_collection_tc_lines_3857.plot(ax=inset_ax, color='black', edgecolor='none', alpha=0.15, label='Trajectory', zorder=1)
 #strava_stop_segments_3857.plot(ax=inset_ax, color='blue', edgecolor='none', alpha=0.7, label='Stop Segment', zorder=2)
-rank_clustered_stppts_3857.plot(ax=inset_ax, column='rank_c', cmap='Greens_r', alpha=1, label='Highest ranked cluster', zorder=4)
+rank_clustered_stppts_3857.plot(ax=inset_ax, column='rank_c', cmap='Greens_r', edgecolor='white', alpha=1, label='Highest ranked cluster', zorder=4)
 
 inset_ax.set_xlim(-15850, -15550) 
 inset_ax.set_ylim(6716650, 6717050)
 
-title_text = inset_ax.set_title('Example frequently visited location', fontsize=12, loc='center')
-title_text.set_path_effects([
-    path_effects.withStroke(linewidth=3, foreground='white'),
-    path_effects.Normal()
-])
+inset_ax.text(0.05, 0.95, 
+    '(a) Stop points forming a \n      cluster at the most \n      frequently visited location',
+    fontsize=12, weight='bold', transform=inset_ax.transAxes,
+    path_effects=[path_effects.withStroke(linewidth=3, foreground='white')],
+    ha='left', va='top', zorder=5    
+    )
 #inset_ax.legend(loc='lower left', frameon=True)#, title ='example stop')
 
 
-ctx.add_basemap(inset_ax, source=ctx.providers.CartoDB.PositronNoLabels)
+ctx.add_basemap(inset_ax, source=ctx.providers.CartoDB.PositronNoLabels, attribution=False)
 inset_ax.set_xticks([])
 inset_ax.set_yticks([])
 
-ax.indicate_inset_zoom(inset_ax, edgecolor='black')
+ax.indicate_inset_zoom(inset_ax, edgecolor='black', linewidth=1.5, alpha=1)
 
 
 plt.savefig(f'R:/AdvancedCloaking/Figures/{output_folder_now}/{unix_timestamp}_Fig2_clusters_greens_inset.png', dpi=300, bbox_inches='tight')  
@@ -1147,8 +1016,8 @@ strava_stop_segments_3857.plot(ax=ax, color='blue', edgecolor='none', alpha=0.7,
 
 # setting bounds to trajectories
 bounds = traj_collection_tc_lines_3857.total_bounds  # [minx, miny, maxx, maxy]
-ax.set_xlim(bounds[0], bounds[2])  # minx, maxx
-ax.set_ylim(bounds[1], bounds[3])  # miny, maxy
+ax.set_xlim(bounds[0]-offset, bounds[2]+offset)  # minx, maxx
+ax.set_ylim(bounds[1]-offset, bounds[3]+offset)  # miny, maxy
 
 # adding basemap
 ctx.add_basemap(ax, source=ctx.providers.CartoDB.PositronNoLabels)
@@ -1204,7 +1073,7 @@ ctx.add_basemap(inset_ax, source=ctx.providers.CartoDB.PositronNoLabels, attribu
 inset_ax.set_xticks([])
 inset_ax.set_yticks([])
 
-ax.indicate_inset_zoom(inset_ax, edgecolor='black', linewidth=3, alpha=1)
+ax.indicate_inset_zoom(inset_ax, edgecolor='black', linewidth=1.5, alpha=1)
 
 
 
@@ -1246,7 +1115,7 @@ ctx.add_basemap(i2_ax, source=ctx.providers.CartoDB.PositronNoLabels, attributio
 i2_ax.set_xticks([])
 i2_ax.set_yticks([])
 
-ax.indicate_inset_zoom(i2_ax, edgecolor='black', linewidth=3, alpha=1)
+ax.indicate_inset_zoom(i2_ax, edgecolor='black', linewidth=1.5, alpha=1)
 
 
 plt.savefig(f'R:/AdvancedCloaking/Figures/{output_folder_now}/{unix_timestamp}_stops_sensitivePOI.svg', dpi=300, bbox_inches='tight')  
