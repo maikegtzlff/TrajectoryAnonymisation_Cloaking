@@ -1132,50 +1132,6 @@ i2_bounds = i2_poi_plygn_b.total_bounds
 m= poi_polygons_3857.explore()
 poi_point.explore(m=m, color='red')
 
-#%% chatgtp: find center point on right edge of polygon
-import geopandas as gpd
-from shapely.geometry import Point
-
-def find_right_edge_center_coordinates(polygon):
-    # Extract coordinates from the polygon
-    coords = list(polygon.geometry.values[0].exterior.coords)
-    
-    # Find the rightmost edge
-    max_x = float('-inf')
-    right_edge = None
-    
-    # Loop through the polygon vertices
-    for i in range(len(coords)):
-        current = coords[i]
-        next_vertex = coords[(i + 1) % len(coords)]
-        
-        if (current[0] > max_x) or (next_vertex[0] > max_x):
-            max_x = max(current[0], next_vertex[0])
-            right_edge = (current, next_vertex)
-
-    # Calculate the midpoint of the right edge
-    if right_edge:
-        x1, y1 = right_edge[0]
-        x2, y2 = right_edge[1]
-        midpoint = ((x1 + x2) / 2, (y1 + y2) / 2)
-        
-        # Return the coordinates as a tuple
-        return midpoint  # (x, y)
-    else:
-        return None
-
-# Example usage:
-polygon = i2_poi_plygn  # Replace with your actual GeoDataFrame
-center_coordinates = find_right_edge_center_coordinates(polygon)
-
-if center_coordinates:
-    x, y = center_coordinates
-    print("X coordinate:", x)
-    print("Y coordinate:", y)
-else:
-    print("No right edge found.")
-
-print(center_coordinates)
 
 #%% polygons are causing legend issues --> manually create legend entry for polygons
 import matplotlib.pyplot as plt
@@ -1271,13 +1227,15 @@ i2_poi_plygn.plot(ax=i2_ax, color='purple', edgecolor='white', alpha=1, zorder=2
 i2_poi_nd.plot(ax=i2_ax, color='black', edgecolor='white', alpha=1, zorder=3, label ='POI as node')
 
 # add line to visualise buffer distance
-l_angle = 45
-rad_angle= np.deg2rad(l_angle)
-
-end_x=center_coordinates[0] + buffer_dist_m * np.cos(rad_angle)
-end_y=center_coordinates[1] + buffer_dist_m * np.cos(rad_angle)
-
-i2_ax.plot([center_coordinates[0], end_x], [center_coordinates[1], end_y], color='black', linestyle='--', zorder=4, label='buffer distance')
+# get parameters for line
+polygon = i2_poi_plygn_b.geometry.iloc[0]
+centroid = polygon.centroid
+rightmost_x = max(polygon.exterior.xy[0])
+x, y = polygon.exterior.xy
+ax.fill(x, y, alpha=0.5, fc='lightblue', ec='black')
+# draw line and add text
+i2_ax.plot([centroid.x, rightmost_x], [centroid.y, centroid.y], color='black', linewidth=2, linestyle= '--', zorder=1, label='buffer distance')
+i2_ax.text((centroid.x + rightmost_x) / 2, centroid.y + 5, f'{buffer_dist_m}m', fontsize=12, ha='left', color='white')
 
 
 i2_offset=50
