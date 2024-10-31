@@ -1132,6 +1132,50 @@ i2_bounds = i2_poi_plygn_b.total_bounds
 m= poi_polygons_3857.explore()
 poi_point.explore(m=m, color='red')
 
+#%% chatgtp: find center point on right edge of polygon
+import geopandas as gpd
+from shapely.geometry import Point
+
+def find_right_edge_center_coordinates(polygon):
+    # Extract coordinates from the polygon
+    coords = list(polygon.geometry.values[0].exterior.coords)
+    
+    # Find the rightmost edge
+    max_x = float('-inf')
+    right_edge = None
+    
+    # Loop through the polygon vertices
+    for i in range(len(coords)):
+        current = coords[i]
+        next_vertex = coords[(i + 1) % len(coords)]
+        
+        if (current[0] > max_x) or (next_vertex[0] > max_x):
+            max_x = max(current[0], next_vertex[0])
+            right_edge = (current, next_vertex)
+
+    # Calculate the midpoint of the right edge
+    if right_edge:
+        x1, y1 = right_edge[0]
+        x2, y2 = right_edge[1]
+        midpoint = ((x1 + x2) / 2, (y1 + y2) / 2)
+        
+        # Return the coordinates as a tuple
+        return midpoint  # (x, y)
+    else:
+        return None
+
+# Example usage:
+polygon = i2_poi_plygn  # Replace with your actual GeoDataFrame
+center_coordinates = find_right_edge_center_coordinates(polygon)
+
+if center_coordinates:
+    x, y = center_coordinates
+    print("X coordinate:", x)
+    print("Y coordinate:", y)
+else:
+    print("No right edge found.")
+
+print(center_coordinates)
 
 #%% polygons are causing legend issues --> manually create legend entry for polygons
 import matplotlib.pyplot as plt
@@ -1157,6 +1201,7 @@ ax.set_ylim(bounds[1], bounds[3])  # miny, maxy
 
 # adding basemap
 ctx.add_basemap(ax, source=ctx.providers.CartoDB.PositronNoLabels)
+ax.grid(False)
 
 # custom legend handles
 handles = [
@@ -1166,7 +1211,7 @@ handles = [
     Line2D([0], [0], color='blue', alpha=0.7, lw=2, label='Stop Segment'),
 ]
 
-ax.legend(handles=handles, loc='upper right', frameon=True)
+ax.legend(handles=handles, loc='upper right', frameon=True, framealpha=1)
 
 # adding scalebar
 scalebar = ScaleBar(1, location='lower right') 
@@ -1181,6 +1226,8 @@ ax.set_yticklabels([])
 # inset 1: stop segment crossing sensitive POI
 # only show that poi and one trajectory?
 inset_ax = inset_axes(ax, width='30%', height='40%', loc='lower left')
+for spine in inset_ax.spines.values():
+    spine.set_edgecolor('black')  
 
 poi_polygons_buffered_3857.plot(ax=inset_ax, color='#4B0082', edgecolor='none', alpha=0.7, zorder=1)
 poi_polygons_3857.plot(ax=inset_ax, color='purple', edgecolor='white', alpha=1, zorder=2)
@@ -1207,7 +1254,7 @@ ctx.add_basemap(inset_ax, source=ctx.providers.CartoDB.PositronNoLabels)
 inset_ax.set_xticks([])
 inset_ax.set_yticks([])
 
-ax.indicate_inset_zoom(inset_ax, edgecolor='black')
+ax.indicate_inset_zoom(inset_ax, edgecolor='black', linewidth=3, alpha=1)
 
 
 
@@ -1215,10 +1262,23 @@ ax.indicate_inset_zoom(inset_ax, edgecolor='black')
 
 # inset 2: point POI represented by buffered building footprint
 i2_ax = inset_axes(ax, width='30%', height='40%', loc='upper left')
+#i2_ax.set_facecolor('black') 
+for spine in i2_ax.spines.values():
+    spine.set_edgecolor('black')  
 
 i2_poi_plygn_b.plot(ax=i2_ax, color='#4B0082', edgecolor='none', alpha=0.7, zorder=1, label='buffer of POI')
 i2_poi_plygn.plot(ax=i2_ax, color='purple', edgecolor='white', alpha=1, zorder=2, label='building footprint for POI')
 i2_poi_nd.plot(ax=i2_ax, color='black', edgecolor='white', alpha=1, zorder=3, label ='POI as node')
+
+# add line to visualise buffer distance
+l_angle = 45
+rad_angle= np.deg2rad(l_angle)
+
+end_x=center_coordinates[0] + buffer_dist_m * np.cos(rad_angle)
+end_y=center_coordinates[1] + buffer_dist_m * np.cos(rad_angle)
+
+i2_ax.plot([center_coordinates[0], end_x], [center_coordinates[1], end_y], color='black', linestyle='--', zorder=4, label='buffer distance')
+
 
 i2_offset=50
 i2_ax.set_xlim(i2_bounds[0]-i2_offset, i2_bounds[2]+i2_offset)  # minx, maxx
@@ -1237,10 +1297,10 @@ ctx.add_basemap(i2_ax, source=ctx.providers.CartoDB.PositronNoLabels)
 i2_ax.set_xticks([])
 i2_ax.set_yticks([])
 
-ax.indicate_inset_zoom(i2_ax, edgecolor='black')
+ax.indicate_inset_zoom(i2_ax, edgecolor='black', linewidth=3, alpha=1)
 
 
-#plt.savefig(f'R:/AdvancedCloaking/Figures/{output_folder_now}/{unix_timestamp}_stops_health.png', dpi=300, bbox_inches='tight')  
+#plt.savefig(f'R:/AdvancedCloaking/Figures/{output_folder_now}/{unix_timestamp}_stops_health.svg', dpi=300, bbox_inches='tight')  
 plt.show()
 
 
