@@ -1177,7 +1177,6 @@ ax.add_artist(scalebar)
 ax.set_xticklabels([])  
 ax.set_yticklabels([])
 
-#plt.show()
 
 # inset 1: stop segment crossing sensitive POI
 # only show that poi and one trajectory?
@@ -1214,11 +1213,9 @@ ax.indicate_inset_zoom(inset_ax, edgecolor='black', linewidth=3, alpha=1)
 
 
 
-
-
 # inset 2: point POI represented by buffered building footprint
 i2_ax = inset_axes(ax, width='30%', height='40%', loc='upper left')
-#i2_ax.set_facecolor('black') 
+
 for spine in i2_ax.spines.values():
     spine.set_edgecolor('black')  
 
@@ -1232,7 +1229,6 @@ polygon = i2_poi_plygn_b.geometry.iloc[0]
 centroid = polygon.centroid
 rightmost_x = max(polygon.exterior.xy[0])
 x, y = polygon.exterior.xy
-ax.fill(x, y, alpha=0.5, fc='lightblue', ec='black')
 # draw line and add text
 i2_ax.plot([centroid.x, rightmost_x], [centroid.y, centroid.y], color='black', linewidth=2, linestyle= '--', zorder=1, label='buffer distance')
 i2_ax.text((centroid.x + rightmost_x) / 2, centroid.y + 5, f'{buffer_dist_m}m', fontsize=12, ha='left', color='white')
@@ -1258,7 +1254,7 @@ i2_ax.set_yticks([])
 ax.indicate_inset_zoom(i2_ax, edgecolor='black', linewidth=3, alpha=1)
 
 
-#plt.savefig(f'R:/AdvancedCloaking/Figures/{output_folder_now}/{unix_timestamp}_stops_health.svg', dpi=300, bbox_inches='tight')  
+#plt.savefig(f'R:/AdvancedCloaking/Figures/{output_folder_now}/{unix_timestamp}_stops_sensitivePOI.svg', dpi=300, bbox_inches='tight')  
 plt.show()
 
 
