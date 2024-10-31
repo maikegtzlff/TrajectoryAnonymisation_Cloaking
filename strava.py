@@ -1250,7 +1250,7 @@ inset_ax.text(0.05, 0.95,
 
 #inset_ax.legend(loc='lower left', frameon=False)#, title ='example stop')
 
-ctx.add_basemap(inset_ax, source=ctx.providers.CartoDB.PositronNoLabels)
+ctx.add_basemap(inset_ax, source=ctx.providers.CartoDB.PositronNoLabels, attribution=False)
 inset_ax.set_xticks([])
 inset_ax.set_yticks([])
 
@@ -1293,7 +1293,7 @@ i2_ax.text(0.05, 0.95,
 
 i2_ax.legend(loc='lower left', frameon=False)#, title ='Legend')
 
-ctx.add_basemap(i2_ax, source=ctx.providers.CartoDB.PositronNoLabels)
+ctx.add_basemap(i2_ax, source=ctx.providers.CartoDB.PositronNoLabels, attribution=False)
 i2_ax.set_xticks([])
 i2_ax.set_yticks([])
 
