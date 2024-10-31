@@ -231,23 +231,6 @@ except FileExistsError:
     print(f"Folder '{path_to_output_folder_now}' already exists.")
 except Exception as e:
     print(f"An error occurred: {e}")
-#%%
-fig, ax = plt.subplots(figsize=(10, 10))
-
-traj_collection_tc_lines_3857.plot(ax=ax, color='black', edgecolor='none', alpha=0.15, label = 'trajectory', zorder=1)
-strava_stop_segments_3857.plot(ax=ax, color='blue', edgecolor='none', alpha=0.7, label='stop segment', zorder=2)
-strava_stop_points_3857.plot(ax=ax, color='red', edgecolor='white', alpha=0.3, label = 'stop point', zorder=3)
-
-ctx.add_basemap(ax, source=ctx.providers.CartoDB.PositronNoLabels)#, zoom=10) # zoom= 10 for city, 15 for neighbourhood, 20 for street level
-ax.legend()
-ax.set_xticklabels([])  
-ax.set_yticklabels([]) 
-scalebar = ScaleBar(1, location='lower right') 
-ax.add_artist(scalebar)
-
-plt.savefig(f'R:/AdvancedCloaking/Figures/{output_folder_now}/{unix_timestamp}_stops.png', dpi=300, bbox_inches='tight')  
-plt.show()
-
 
 
 #%% inset map
@@ -267,7 +250,7 @@ stop_segment = strava_stop_segments_3857[strava_stop_segments_3857['tid'] == '27
 t = traj_collection_tc_lines_3857[traj_collection_tc_lines_3857['tid'] == stop_id.traj_id.unique()[0]]
 t.explore()
 
-#%%
+#%% FIGRUE ONE
 import matplotlib.pyplot as plt
 from mpl_toolkits.axes_grid1.inset_locator import inset_axes
 from matplotlib_scalebar.scalebar import ScaleBar
@@ -282,6 +265,13 @@ strava_stop_segments_3857.plot(ax=ax, color='blue', edgecolor='none', alpha=0.7,
 strava_stop_points_3857.plot(ax=ax, color='red', edgecolor='white', alpha=0.3, label='Stop Point', zorder=3)
 
 ctx.add_basemap(ax, source=ctx.providers.CartoDB.PositronNoLabels)
+# setting bounds to trajectories
+bounds = traj_collection_tc_lines_3857.total_bounds  # [minx, miny, maxx, maxy]
+offset=250
+ax.set_xlim(bounds[0]-offset, bounds[2]+offset)  # minx, maxx
+ax.set_ylim(bounds[1]-offset, bounds[3]+offset)  # miny, maxy
+
+ax.grid(False)
 ax.legend(loc='upper right', frameon=True)
 scalebar = ScaleBar(1, location='lower right') 
 ax.add_artist(scalebar)
@@ -290,6 +280,8 @@ ax.set_yticklabels([])
 
 # inset map
 inset_ax = inset_axes(ax, width='40%', height='50%', loc='lower left')
+for spine in inset_ax.spines.values():
+    spine.set_edgecolor('black')  
 
 t.plot(ax=inset_ax, color='black', edgecolor='none', alpha=1, label='Trajectory', zorder = 1)
 stop_segment.plot(ax=inset_ax, color='blue', edgecolor='none', label='Stop Segment', alpha=1, zorder = 2)
@@ -297,23 +289,25 @@ stop_id.plot(ax=inset_ax, color='red', edgecolor='white', alpha=1, label='Stop P
 
 inset_ax.set_xlim(-15900, -15650) 
 inset_ax.set_ylim(6716750, 6717000)
-#inset_ax.set_title('Example stop', fontsize=12, loc='center')
-title_text = inset_ax.set_title('Example stop', fontsize=12, loc='center')
-title_text.set_path_effects([
-    path_effects.withStroke(linewidth=3, foreground='white'),
-    path_effects.Normal()
-])
+#title_text = inset_ax.set_title('Example stop', fontsize=12, loc='center')
+#title_text.set_path_effects([
+#    path_effects.withStroke(linewidth=3, foreground='white'),
+#    path_effects.Normal()
+#])
+inset_ax.text(0.05, 0.95, 
+    '(a) one stop segment',
+    fontsize=12, weight='bold', transform=inset_ax.transAxes,
+    path_effects=[path_effects.withStroke(linewidth=3, foreground='white')],
+    ha='left', va='top'    
+    )
+
 inset_ax.legend(loc='lower left', frameon=False)#, title ='example stop')
 
-
-#inset_ax.set_xlim(-15900, -15500) 
-#inset_ax.set_ylim(6716500.0, 6717150.0)
-
-ctx.add_basemap(inset_ax, source=ctx.providers.CartoDB.PositronNoLabels)
+ctx.add_basemap(inset_ax, source=ctx.providers.CartoDB.PositronNoLabels, attribution=False)
 inset_ax.set_xticks([])
 inset_ax.set_yticks([])
 
-ax.indicate_inset_zoom(inset_ax, edgecolor='black')
+ax.indicate_inset_zoom(inset_ax, edgecolor='black', linewidth=1.5, alpha=1)
 
 plt.savefig(f'R:/AdvancedCloaking/Figures/{output_folder_now}/{unix_timestamp}_stops_inset.png', dpi=300, bbox_inches='tight')  
 plt.show()
@@ -1133,7 +1127,8 @@ m= poi_polygons_3857.explore()
 poi_point.explore(m=m, color='red')
 
 
-#%% polygons are causing legend issues --> manually create legend entry for polygons
+#%% FIGURE 5 SENSITIVE POIs
+# polygons are causing legend issues --> manually create legend entry for polygons
 import matplotlib.pyplot as plt
 import geopandas as gpd
 from matplotlib.lines import Line2D
@@ -1254,7 +1249,7 @@ i2_ax.set_yticks([])
 ax.indicate_inset_zoom(i2_ax, edgecolor='black', linewidth=3, alpha=1)
 
 
-#plt.savefig(f'R:/AdvancedCloaking/Figures/{output_folder_now}/{unix_timestamp}_stops_sensitivePOI.svg', dpi=300, bbox_inches='tight')  
+plt.savefig(f'R:/AdvancedCloaking/Figures/{output_folder_now}/{unix_timestamp}_stops_sensitivePOI.svg', dpi=300, bbox_inches='tight')  
 plt.show()
 
 
