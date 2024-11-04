@@ -1145,7 +1145,7 @@ split_segment = trips_lines[trips_lines['tid'].str.startswith(split_segment_id)]
 split_segment.explore(column='tid', cmap='Set1', legend=True, tiles='CartoDB positron')
 #%% set crs for mapping
 split_segment_3857 = split_segment.to_crs(3857)
-split_segment_3857['segment'] = ['segment 1', 'segment 2']
+split_segment_3857['segment'] = ['segment A', 'segment B']
 split_segment_3857
 #%% look at same trajectory before splitting
 day_segments = traj_collection_tc_lines_3857[traj_collection_tc_lines_3857['tid']==split_segment_id]
@@ -1161,7 +1161,11 @@ trips_stops_lines = trips_stops.to_traj_gdf()
 trips_stops_lines_3857 = trips_stops_lines.to_crs(3857)
 #%% only look at specific trajectory
 trips_stops_lines_3857_id = trips_stops_lines_3857[trips_stops_lines_3857['tid'].str.startswith(split_segment_id)]
-trips_stops_lines_3857_id['segment'] = ['segment 1', 'segment 2', 'segment 3', 'segment 4', 'segment 5', 'segment 6', 'segment 7']
+#%%
+trips_stops_lines_3857_id['segment'] = ['movement A1', 'movement B1', 'movement B2', 'movement B3', 'movement B4', 'movement B5', 'movement B6']
+trips_stops_lines_3857_id.explore(tooltip='segment', column='segment', cmap='Set1', legend=True, tiles='CartoDB positron')
+
+
 #%%
 m=day_segments_3857.explore(color='black', style_kwds={'weight': 15, 'opacity': 0.5 }, tiles='CartoDB positron')
 trips_stops_lines_3857_id.explore(m=m, column='tid', cmap='Set1', style_kwds={'weight': 5}, legend=True, tiles='CartoDB positron')
@@ -1177,63 +1181,157 @@ missing_stop_segments = detector.get_stop_segments(
 missing_stop_segments_lines = missing_stop_segments.to_traj_gdf()
 missing_stop_segments_lines_3857 = missing_stop_segments_lines.to_crs(3857)
 #%%
+missing_stop_segments_lines_3857['segment']=['stop B1', 'stop B2', 'stop B3', 'stop B4', 'stop B5', 'stop B6']
+
+#%%
 m = trips_stops_lines_3857_id.explore(color='blue', alpha=0.3, name='movement')
 missing_stop_segments_lines_3857.explore(m=m, color='red', alpha=0.3, name='stops')
 
 folium.LayerControl().add_to(m)
 m
 
-
+#%% select missing stops in the south
+stops_south = missing_stop_segments_lines_3857[missing_stop_segments_lines_3857['tid'].isin(['2772834906_mgat_2019-10-08 12:54:43', '2772834906_mgat_2019-10-08 12:57:41', '2772834906_mgat_2019-10-08 13:01:23', '2772834906_mgat_2019-10-08 15:15:03' ])]
+stops_south.explore()
+#%%
+stops_north = missing_stop_segments_lines_3857[~missing_stop_segments_lines_3857['tid'].isin(['2772834906_mgat_2019-10-08 12:54:43', '2772834906_mgat_2019-10-08 12:57:41', '2772834906_mgat_2019-10-08 13:01:23', '2772834906_mgat_2019-10-08 15:15:03' ])]
+stops_north.explore()
 #%% final figure for segmentation
-fig, axs = plt.subplots(1, 3, figsize=(15, 10)) # 1,3 for 3
+import matplotlib.cm as cm
+#%%
+fig, axs = plt.subplots(1, 3, figsize=(11, 8)) 
 
 # (a) "raw" trajectory
 # lines
 day_segments_3857.plot(ax=axs[0], color='black', alpha=.3, zorder=1)
-ctx.add_basemap(axs[0], source=ctx.providers.CartoDB.PositronNoLabels, attribution=False)
+ctx.add_basemap(axs[0], source=ctx.providers.CartoDB.PositronNoLabels)#, attribution=False)
 axs[0].set_xticks([])
 axs[0].set_yticks([])
-axs[0].set_title('(a) daily trajectory')
+axs[0].set_title('(a) daily trajectory')#, fontsize=16)
 #axs[0].text(-1, -0.02, '1 trajectory', ha='center', va='top', transform=axs[1].transAxes)
 
 # points
 
 # (b) segmented at gaps
 # lines
-split_segment_3857.plot(column='segment', ax=axs[1], cmap='Spectral', alpha=1, zorder=1, legend=True)
+split_segment_3857.plot(column='segment', ax=axs[1], cmap='seismic', alpha=1, zorder=1, legend=False)
 
 ctx.add_basemap(axs[1], source=ctx.providers.CartoDB.PositronNoLabels, attribution=False)
 axs[1].set_xticks([])
 axs[1].set_yticks([])
-axs[1].set_title('(b) split at observation gap')
+axs[1].set_title('(b) split at observation gap')#, fontsize=16)
 #axs[1].text(0.5, -0.02, '2 sub-trajectories', ha='center', va='top', transform=axs[1].transAxes)
+
+# labels insted of legend
+x_adjustments = [-450, -10]  
+y_adjustments = [0, 0]     
+# label color matching cmap
+viridis = cm.get_cmap('seismic', 2)  
+# labeling
+for i, (x, y, label) in enumerate(zip(split_segment_3857.geometry.centroid.x,  
+                                       split_segment_3857.geometry.centroid.y,
+                                       split_segment_3857['segment'])): 
+    color = viridis(i) 
+    text = axs[1].annotate(
+        label,
+        xy=(x + x_adjustments[i], y + y_adjustments[i]), 
+        fontsize=10,
+        ha='left',
+        color=color,
+        path_effects=[path_effects.withStroke(linewidth=4, foreground='white')])
+    text.set_alpha(0.7) 
 
 # points
 
 # (c) split at stops
-#trips_stops_lines_3857_id.plot(column='segment', ax=axs[2], cmap='Spectral', alpha=1, zorder=1, legend=True)
+#trips_stops_lines_3857_id.plot(column='segment', ax=axs[2], cmap='viridis', alpha=1, zorder=1, legend=True)
 trips_stops_lines_3857_id.plot(ax=axs[2], color='black', alpha=.3, label='movement segment',legend=True)
 missing_stop_segments_lines_3857.plot(ax=axs[2], color='blue', label='stop segment', legend=True)
 ctx.add_basemap(axs[2], source=ctx.providers.CartoDB.PositronNoLabels, attribution=False)
 axs[2].set_xticks([])
 axs[2].set_yticks([])
-axs[2].set_title('(c) split at stops')
+axs[2].set_title('(c) split at stops')#, fontsize=16)
 axs[2].legend(loc='lower left', frameon=True)#, title ='Legend')
 #axs[2].text(2, -0.02, '7 sub-trajectories', ha='center', va='top', transform=axs[1].transAxes)
 
+# inset for (c)
+inset_ax = inset_axes(axs[2], width='250%', height='250%', loc='lower left', bbox_to_anchor=(1.05, 0.05, 0.3, 0.4), bbox_transform=axs[2].transAxes)
+
+for spine in inset_ax.spines.values():
+    spine.set_edgecolor('black')  
+
+#trips_stops_lines_3857_id.plot(column='segment', ax=inset_ax, cmap='viridis', alpha=1, zorder=1, legend=False)
+trips_stops_lines_3857_id.plot(ax=inset_ax, color='black', alpha=.3, label='movement segment',legend=True)
+stops_north.plot(ax=inset_ax, color='blue', label='stop segment', legend=True)
+
+# Set inset limits
+south_offset = 50
+# setting bounds to trajectories
+bounds_south = stops_north.total_bounds  # [minx, miny, maxx, maxy]
+inset_ax.set_xlim(bounds_south[0]-south_offset, bounds_south[2]+south_offset)  # minx, maxx
+inset_ax.set_ylim(bounds_south[1]-south_offset, bounds_south[3]+south_offset)  # miny, maxy
+
+# Title for inset
+#inset_ax.text(0.05, 0.95, 'movement and stop segments',
+#              fontsize=12, weight='bold', transform=inset_ax.transAxes,
+#              path_effects=[path_effects.withStroke(linewidth=3, foreground='white')],
+#              ha='left', va='top')
+for x, y, label in zip(trips_stops_lines_3857_id.geometry.centroid.x, 
+                        trips_stops_lines_3857_id.geometry.centroid.y, 
+                        trips_stops_lines_3857_id['segment']):
+    text = inset_ax.annotate(label, xy=(x +10, y + 0.01), fontsize=10, ha='left', color='black',
+    path_effects=[path_effects.withStroke(linewidth=4, foreground='white')])
+    text.set_alpha(0.7)
+# get missing movement segments
+for x, y, label in zip(trips_stops_lines_3857_id.geometry.centroid.x, 
+                        trips_stops_lines_3857_id.geometry.centroid.y, 
+                        trips_stops_lines_3857_id['segment']):
+    text = inset_ax.annotate(label, xy=(x +10, y -180), fontsize=10, ha='left', color='black',path_effects=[path_effects.withStroke(linewidth=4, foreground='white')])
+    text.set_alpha(0.7)
+
+for line, label in zip(trips_stops_lines_3857_id.geometry, 
+                        trips_stops_lines_3857_id['segment']):
+    end_point = line.coords[-1]  
+    x, y = end_point
+    text = inset_ax.annotate(
+        label,
+        xy=(x -80, y -70),  
+        fontsize=10,
+        ha='left',
+        color='black',
+        path_effects=[path_effects.withStroke(linewidth=4, foreground='white')])
+    text.set_alpha(0.7)
+
+# label stop segments
+for x, y, label in zip(stops_north.geometry.centroid.x, 
+                        stops_north.geometry.centroid.y, 
+                        stops_north['segment']):
+    inset_ax.annotate(label, xy=(x -10, y + 0.01), fontsize=10, ha='right', color='blue', path_effects=[path_effects.withStroke(linewidth=4, foreground='white')])
+
+# Adding basemap to inset
+ctx.add_basemap(inset_ax, source=ctx.providers.CartoDB.PositronNoLabels, attribution=False)
+inset_ax.set_xticks([])
+inset_ax.set_yticks([])
+
+# Indicate zoom area
+axs[2].indicate_inset_zoom(inset_ax, edgecolor='black', linewidth=1.5, alpha=1)
+
+
 #plt.tight_layout()
 plt.subplots_adjust(wspace=0.02) 
+plt.savefig(f'R:/AdvancedCloaking/Figures/{output_folder_now}/{unix_timestamp}_segmentation.svg', dpi=300, bbox_inches='tight')  
+
 plt.show()
-#%% test
-fig, ax = plt.subplots(figsize=(10, 10))
-trips_stops_lines_3857_id.plot(ax=ax, color='black', alpha=1, label='movement', legend=True)
-missing_stop_segments_lines_3857.plot(ax=ax, color='red', alpha=1, label='stop', legend=True)
-ctx.add_basemap(ax, source=ctx.providers.CartoDB.PositronNoLabels, attribution=False) # basemap not showing --> crs
-ax.set_xticks([])
-ax.set_yticks([])
 
+#%% get length and number of trajectories
 
+print(f'length of total: {day_segments_3857.length.unique()}')
+print(f'length of splits: {split_segment_3857.length.unique()}')
+print(f'number of movement segments {trips_stops_lines_3857_id.tid.nunique()}')
+print(f'number of stop segments {missing_stop_segments_lines_3857.tid.nunique()}')
 
+print(f'median length of movement segments {trips_stops_lines_3857_id.length.median()}')
+print(f'median length of stop segments {missing_stop_segments_lines_3857.length.median()}')
 
 
 #######################################################
@@ -1310,6 +1408,7 @@ scalebar = ScaleBar(1, location='lower right')
 ax.add_artist(scalebar)
 
 plt.show()
+
 #%% load mcp
 import pyarrow
 print(pyarrow.__version__)
