@@ -1125,6 +1125,115 @@ plt.show()
 
 
 
+#%% trajectory segmentation
+print(type(traj_collection))
+print(traj_collection)
+print(traj_collection.trajectories[0])
+#%% 17:33
+%%time
+# (1) splitting at observation gaps: 1 hour
+trips = mpd.ObservationGapSplitter(traj_collection).split(gap=timedelta(minutes=60))
+print('number of segments added based on an 1 hour observation gap:', len(trips)-len(traj_collection))
+trips # 1 more
+#%% look at split trajectory (for figure)
+trips_lines = trips.to_traj_gdf()
+# to_point_gdf
+
+#%% look at full trajectory of the split segment
+split_segment_id = trips_lines[~trips_lines['tid'].str.endswith('0')].tid.unique()[0][:-2]
+split_segment = trips_lines[trips_lines['tid'].str.startswith(split_segment_id)]
+split_segment.explore(column='tid', cmap='Set1', legend=True, tiles='CartoDB positron')
+#%% set crs for mapping
+split_segment_3857 = split_segment.to_crs(3857)
+split_segment_3857['segment'] = ['segment 1', 'segment 2']
+split_segment_3857
+#%% look at same trajectory before splitting
+day_segments = traj_collection_tc_lines_3857[traj_collection_tc_lines_3857['tid']==split_segment_id]
+day_segments_3857 = day_segments.to_crs(3857)
+day_segments_3857.explore()
+
+#%% (2) splitting at stops: 90 seconds in 50m
+%%time
+trips_stops = mpd.StopSplitter(trips).split(max_diameter=50, min_duration=timedelta(minutes=1.5)) #, min_length=0)
+print('number of segments added based on segmentation at stops:', len(trips_stops)-len(trips)) # 431
+print(trips_stops) # 557 trajectories vs 126
+trips_stops_lines = trips_stops.to_traj_gdf()
+trips_stops_lines_3857 = trips_stops_lines.to_crs(3857)
+#%% only look at specific trajectory
+trips_stops_lines_3857_id = trips_stops_lines_3857[trips_stops_lines_3857['tid'].str.startswith(split_segment_id)]
+trips_stops_lines_3857_id['segment'] = ['segment 1', 'segment 2', 'segment 3', 'segment 4', 'segment 5', 'segment 6', 'segment 7']
+#%%
+m=day_segments_3857.explore(color='black', style_kwds={'weight': 15, 'opacity': 0.5 }, tiles='CartoDB positron')
+trips_stops_lines_3857_id.explore(m=m, column='tid', cmap='Set1', style_kwds={'weight': 5}, legend=True, tiles='CartoDB positron')
+#%%
+#%% find missing trajectory points (i.e. stop segments)
+%%time
+# specific trajectory
+my_traj = traj_collection.get_trajectory('2772834906_mgat')
+detector = mpd.TrajectoryStopDetector(my_traj)
+missing_stop_segments = detector.get_stop_segments(
+    min_duration=timedelta(seconds=90), max_diameter=50)
+
+missing_stop_segments_lines = missing_stop_segments.to_traj_gdf()
+missing_stop_segments_lines_3857 = missing_stop_segments_lines.to_crs(3857)
+#%%
+m = trips_stops_lines_3857_id.explore(color='blue', alpha=0.3, name='movement')
+missing_stop_segments_lines_3857.explore(m=m, color='red', alpha=0.3, name='stops')
+
+folium.LayerControl().add_to(m)
+m
+
+
+#%% final figure for segmentation
+fig, axs = plt.subplots(1, 3, figsize=(15, 10)) # 1,3 for 3
+
+# (a) "raw" trajectory
+# lines
+day_segments_3857.plot(ax=axs[0], color='black', alpha=.3, zorder=1)
+ctx.add_basemap(axs[0], source=ctx.providers.CartoDB.PositronNoLabels, attribution=False)
+axs[0].set_xticks([])
+axs[0].set_yticks([])
+axs[0].set_title('(a) daily trajectory')
+#axs[0].text(-1, -0.02, '1 trajectory', ha='center', va='top', transform=axs[1].transAxes)
+
+# points
+
+# (b) segmented at gaps
+# lines
+split_segment_3857.plot(column='segment', ax=axs[1], cmap='Spectral', alpha=1, zorder=1, legend=True)
+
+ctx.add_basemap(axs[1], source=ctx.providers.CartoDB.PositronNoLabels, attribution=False)
+axs[1].set_xticks([])
+axs[1].set_yticks([])
+axs[1].set_title('(b) split at observation gap')
+#axs[1].text(0.5, -0.02, '2 sub-trajectories', ha='center', va='top', transform=axs[1].transAxes)
+
+# points
+
+# (c) split at stops
+#trips_stops_lines_3857_id.plot(column='segment', ax=axs[2], cmap='Spectral', alpha=1, zorder=1, legend=True)
+trips_stops_lines_3857_id.plot(ax=axs[2], color='black', alpha=.3, label='movement segment',legend=True)
+missing_stop_segments_lines_3857.plot(ax=axs[2], color='blue', label='stop segment', legend=True)
+ctx.add_basemap(axs[2], source=ctx.providers.CartoDB.PositronNoLabels, attribution=False)
+axs[2].set_xticks([])
+axs[2].set_yticks([])
+axs[2].set_title('(c) split at stops')
+axs[2].legend(loc='lower left', frameon=True)#, title ='Legend')
+#axs[2].text(2, -0.02, '7 sub-trajectories', ha='center', va='top', transform=axs[1].transAxes)
+
+#plt.tight_layout()
+plt.subplots_adjust(wspace=0.02) 
+plt.show()
+#%% test
+fig, ax = plt.subplots(figsize=(10, 10))
+trips_stops_lines_3857_id.plot(ax=ax, color='black', alpha=1, label='movement', legend=True)
+missing_stop_segments_lines_3857.plot(ax=ax, color='red', alpha=1, label='stop', legend=True)
+ctx.add_basemap(ax, source=ctx.providers.CartoDB.PositronNoLabels, attribution=False) # basemap not showing --> crs
+ax.set_xticks([])
+ax.set_yticks([])
+
+
+
 
 
 #######################################################
