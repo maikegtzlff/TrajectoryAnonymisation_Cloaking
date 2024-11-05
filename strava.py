@@ -1334,9 +1334,62 @@ print(f'median length of movement segments {trips_stops_lines_3857_id.length.med
 print(f'median length of stop segments {missing_stop_segments_lines_3857.length.median()}')
 
 
+
+
+#%% combine movement and stop segments to link to sensitive pois
+%%time
+# find missing trajectory points (i.e. stop segments) for all trajectories
+print(traj_collection)
+detector = mpd.TrajectoryStopDetector(traj_collection)
+all_missing_stop_segments = detector.get_stop_segments(min_duration=timedelta(seconds=90), max_diameter=50)
+print(all_missing_stop_segments) # should be more trajectories than before
+all_missing_stop_segments_lines = all_missing_stop_segments.to_traj_gdf()
+print(len(all_missing_stop_segments_lines))
+all_missing_stop_segments_pts = all_missing_stop_segments.to_point_gdf()
+#%%
+all_missing_stop_segments_pts.reset_index(inplace=True)
+# points of stop segments can be grouped by tid to identify stops --> tid= segment id
+#%% combine stops and movement
+all_missing_stop_segments_pts['segment_type'] ='stop'
+all_missing_stop_segments_lines['segment_type'] ='stop'
+
+print(trips_stops)
+trips_stops_points = trips_stops.to_point_gdf()
+trips_stops_points.reset_index(inplace=True)
+trips_stops_points['segment_type'] ='movement'
+trips_stops_lines['segment_type'] ='movement'
+trips_stops_points.head()
+#%% combine stops and movement
+t_segments = pd.concat([trips_stops_points, all_missing_stop_segments_pts])
+#t_segments.head()
+t_segments.sample(n=20000).explore(column='segment_type', cmap='Set1')
+#%% segment id is the same for points and lines. Work with lines to identify segments to be removed, then remove points based on segment id
+#trips_stops_lines.head()
+#all_missing_stop_segments_lines.head()
+t_segments_lines = pd.concat([trips_stops_lines, all_missing_stop_segments_lines])
+t_segments_lines.explore(column='segment_type', cmap='Set1')
+# order segments by time - so that stops and movement segments are in correct order
+# datetime , then tid
+#%% find longer stops intersecting with sensitive POIs
+# buffer of POI
+poi_polygons_buffered
+# longer stops
+strava_stop_segments_27700 = strava_stop_segments.to_crs(27700)
+# identify stop segments intersecting with buffered pois
+strava_stop_segments_27700['intersects_poi'] = strava_stop_segments_27700.apply(
+    lambda line: poi_polygons_buffered.geometry.intersects(line.geometry).any(),
+    axis=1)
+print(strava_stop_segments_27700.intersects_poi.unique())
+#%%
+m = poi_polygons_buffered.explore(tiles='CartoDB positron')
+strava_stop_segments_27700.explore(m=m, column='intersects_poi', cmap='Set1')
+
+#here
+
+
+
+
 #######################################################
-
-
 #%%
 fig, ax = plt.subplots(figsize=(10, 10))
 #strava_3857.plot(ax=ax, color='gray', edgecolor='none', alpha=0.1, label = 'trajectories', zorder=1)
