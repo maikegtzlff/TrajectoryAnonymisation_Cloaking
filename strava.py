@@ -1384,6 +1384,42 @@ print(strava_stop_segments_27700.intersects_poi.unique())
 m = poi_polygons_buffered.explore(tiles='CartoDB positron')
 strava_stop_segments_27700.explore(m=m, column='intersects_poi', cmap='Set1')
 
+#%% only interested in stop segments where intersect is true
+strava_stop_segments_27700_poi = strava_stop_segments_27700[strava_stop_segments_27700['intersects_poi'] ==True]
+print(len(strava_stop_segments_27700_poi))
+strava_stop_segments_27700_poi.head()
+#%% find matching segments (spatial and temporal, and user for other data samples)
+# sensitive trajectories: strava_stop_segments_27700_poi
+# segments: t_segments_lines
+
+# temporal only approach: start time could be the same
+merged_df = pd.merge(strava_stop_segments_27700_poi, t_segments_lines, on='tid', how='inner')
+print(len(strava_stop_segments_27700_poi))
+print(len(merged_df)) # only two have the same start time
+
+#%% spatial approach
+# get both gdf in same crs
+t_segments_lines_27700 = t_segments_lines.to_crs(27700)
+# lines must partiall overlap
+m = t_segments_lines_27700.explore(color='yellow', tiles='CartoDB positron')
+m
+#%% total alignment, but could be for multiple entries in one df
+strava_stop_segments_27700_poi.explore(m=m, color='red')
+#%%spatial join?
+sjoined_gdf = gpd.sjoin(strava_stop_segments_27700_poi, t_segments_lines_27700, how='inner', predicate='intersects')
+print(len(sjoined_gdf))
+#%% spatial join 
+m = t_segments_lines_27700.explore(color='yellow', tiles='CartoDB positron')
+strava_stop_segments_27700_poi.explore(m=m, color='red', alpha=.5)
+sjoined_gdf.explore(m=m, color='blue', alpha=.5)
+folium.LayerControl().add_to(m)
+m
+#%% spatial join works, look at segment ids
+sjoined_gdf.head() #_left and _right?
+#%%
+print(sjoined_gdf['tid_left'].equals(sjoined_gdf['tid_right']))
+#%%
+sjoined_gdf.explore(tiles='CartoDB positron', column='tid_left', cmap='set1')
 #here
 
 
