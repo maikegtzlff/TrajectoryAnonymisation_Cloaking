@@ -1409,21 +1409,92 @@ strava_stop_segments_27700_poi.explore(m=m, color='red')
 sjoined_gdf = gpd.sjoin(strava_stop_segments_27700_poi, t_segments_lines_27700, how='inner', predicate='intersects')
 print(len(sjoined_gdf))
 #%% spatial join 
-m = t_segments_lines_27700.explore(color='yellow', tiles='CartoDB positron')
-strava_stop_segments_27700_poi.explore(m=m, color='red', alpha=.5)
+#m = t_segments_lines_27700.explore(color='yellow', tiles='CartoDB positron')
+m = t_segments_lines_27700.explore(column='tid', cmap='Set1', legend=False, 
+                tiles='CartoDB.Positron')
+strava_stop_segments_27700_poi.explore(m=m, color='black', alpha=.5, linewidth=50)
 sjoined_gdf.explore(m=m, color='blue', alpha=.5)
 folium.LayerControl().add_to(m)
-m
+m # perfect alignment of stop segments and spatial join
 #%% spatial join works, look at segment ids
 sjoined_gdf.head() #_left and _right?
 #%%
-print(sjoined_gdf['tid_left'].equals(sjoined_gdf['tid_right']))
+print(sjoined_gdf['tid_left'].equals(sjoined_gdf['tid_right'])) # does not have to be the same
+# only interested in the from the segmented trajectory
+# which is t_segments_lines_27700, aka tid_right
 #%%
-sjoined_gdf.explore(tiles='CartoDB positron', column='tid_left', cmap='set1')
+print(len(strava_stop_segments_27700_poi))
+print(strava_stop_segments_27700_poi.tid.nunique())
+print(sjoined_gdf['tid_left'].nunique())
+print(sjoined_gdf['tid_right'].nunique())
+sjoined_gdf.groupby('tid_left')['tid_right'].nunique() # each stop segment at a poi (tid_left) has multiple trajectory segments assigned
+# too many trajectory segments assigned per poi?
+#%%
+print(len(sjoined_gdf))
+print(sjoined_gdf.geometry.nunique())
+print(strava_stop_segments_27700_poi.length.median())
+#%%
+tid = sjoined_gdf['tid_left'].sample(n=1).iloc[0]
+strava_stop_segments_27700_poi_tid = strava_stop_segments_27700_poi[strava_stop_segments_27700_poi['tid']==tid]
+strava_stop_segments_27700_poi_tid['id'] = strava_stop_segments_27700_poi_tid['tid'].str.extract(r'(^[^_]*_mgat)')
+id = strava_stop_segments_27700_poi_tid['id'].unique()[0]
+strava_stop_segments_27700_poi_tid.head()
+#%% look at all trajectory segments for that day
+t_segments_lines_27700['id'] = t_segments_lines_27700['tid'].str.extract(r'(^[^_]*_mgat)')
+t_segments_lines_27700_tid = t_segments_lines_27700[t_segments_lines_27700['id']==id]
+t_segments_lines_27700_tid.head()
+#%%
+m=t_segments_lines_27700_tid.explore(column='tid', cmap='Set1', tiles='CartoDB positron')
+strava_stop_segments_27700_poi_tid.explore(m=m, color='black')
+folium.LayerControl().add_to(m)
+m
+# stop at sensitive poi (black) is part of brown and blue segment - brown is insignificant stop, blue is movement
+# (2890234716_mgat_0_2019-11-25 10:48:03, 2890234716_mgat_2019-11-25 10:51:31)
+#%% perform spatial join only for same ids? - still problematic because trajectories do intersect
+# look at individual points instead? unlikely to be the exact same point
+
+# test spatial join
+sjoined_tid_gdf = gpd.sjoin(strava_stop_segments_27700_poi_tid, t_segments_lines_27700_tid, how='inner', predicate='intersects')
+#sjoined_tid_gdf = gpd.sjoin(t_segments_lines_27700_tid, strava_stop_segments_27700_poi_tid, how='inner', predicate='intersects', lsuffix='left', rsuffix='right')
+sjoined_tid_gdf.head()
+#%%
+m = sjoined_tid_gdf.explore(column='tid_left', cmap='Set1', tiles='CartoDB positron')
+strava_stop_segments_27700_poi_tid.explore(m=m)
+#%% this works:
+# buffer stop segment at POI slightly to link it to trajectory segments
+strava_stop_segments_27700_poi_tid_b = strava_stop_segments_27700_poi_tid.copy()
+strava_stop_segments_27700_poi_tid_b['geometry'] = strava_stop_segments_27700_poi_tid_b['geometry'].buffer(0.01) #1cm buffer
+# clip lines to each buffered line
+clipped_lines = []
+for _, polygon in strava_stop_segments_27700_poi_tid_b.iterrows():
+    clipped = gpd.clip(t_segments_lines_27700_tid, polygon.geometry)
+    clipped_lines.append(clipped)
+clipped_lines_gdf = gpd.GeoDataFrame(pd.concat(clipped_lines, ignore_index=True))
+#clipped_lines_gdf.explore(column='tid', cmap='Set1')
+# length of intersection must be at least 0.5m
+clipped_lines_gdf['length_intersect'] = clipped_lines_gdf.length # get length
+clipped_lines_gdf = clipped_lines_gdf[clipped_lines_gdf['length_intersect'] >= .5] # drop lines under 0.5m length
+clipped_lines_gdf.head()
+
+
+#%% also works, must have a copy of the geometry column - more precise than the buffering workaround
+# make a copy of geometry_right
+#t_segments_lines_27700_tid['geometry_segment'] = t_segments_lines_27700_tid['geometry']
+strava_stop_segments_27700_poi_tid['geometry_stop'] = strava_stop_segments_27700_poi_tid['geometry']
+test_sjoined_tid_gdf = gpd.sjoin(t_segments_lines_27700_tid, strava_stop_segments_27700_poi_tid, how='inner', predicate='intersects')
+test_sjoined_tid_gdf.head()
+#%%
+# Compute the intersection geometry and length
+test_sjoined_tid_gdf['intersection'] = test_sjoined_tid_gdf.apply(lambda row: row['geometry'].intersection(row['geometry_stop']), axis=1)
+test_sjoined_tid_gdf['intersection_length'] = test_sjoined_tid_gdf['intersection'].length
+test_sjoined_tid_gdf.head()
+#%%
+# Filter the results to only include intersections of at least 1 meter
+test_sjoined_tid_gdf = test_sjoined_tid_gdf[test_sjoined_tid_gdf['intersection_length'] >= 0.5]
+print(test_sjoined_tid_gdf.head())
+test_sjoined_tid_gdf.explore(column='tid_left', cmap='Set1', tiles='CartoDB positron')
 #here
-
-
-
+# make this work for the full df
 
 #######################################################
 #%%
