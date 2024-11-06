@@ -1226,12 +1226,12 @@ axs[1].set_title('(b) split at observation gap')#, fontsize=16)
 x_adjustments = [-450, -10]  
 y_adjustments = [0, 0]     
 # label color matching cmap
-viridis = cm.get_cmap('seismic', 2)  
+seismic = cm.get_cmap('seismic', 2)  
 # labeling
 for i, (x, y, label) in enumerate(zip(split_segment_3857.geometry.centroid.x,  
                                        split_segment_3857.geometry.centroid.y,
                                        split_segment_3857['segment'])): 
-    color = viridis(i) 
+    color = seismic(i) 
     text = axs[1].annotate(
         label,
         xy=(x + x_adjustments[i], y + y_adjustments[i]), 
@@ -1533,7 +1533,160 @@ poi_segments = pd.concat(poi_segments_l)
 poi_segments # tids to remove from data sample as linked to sensitive pois
 #%%
 poi_segments.explore(column='tid', cmap='Set1', tiles='CartoDB positron') # too many segments forach to have a different colour
-#here: remove tid of sensitive pois from point trajectory sample
+
+
+
+#%% update Figure 5: sensitive poi
+# get segmented t1
+t1_tid = t1.tid.unique()[0]
+t1_poi_segments = poi_segments[poi_segments['id']==t1_tid]
+t1_poi_segments_3857 = t1_poi_segments.to_crs(3857)
+t1_poi_segments.explore(column='tid', cmap='Set1', tiles='CartoDB positron')
+#%% plotting fig 5
+fig, ax = plt.subplots(figsize=(10, 10))
+
+# main map: sensitive pois
+poi_polygons_buffered_3857.plot(ax=ax, color='#4B0082', edgecolor='none', alpha=0.7, zorder=1)
+poi_polygons_3857.plot(ax=ax, color='purple', edgecolor='white', alpha=1, zorder=2)
+
+# main map: trajectories and stop segments
+traj_collection_tc_lines_3857.plot(ax=ax, color='black', edgecolor='none', alpha=0.15, zorder=3)
+strava_stop_segments_3857.plot(ax=ax, color='blue', edgecolor='none', alpha=0.7, zorder=4)
+
+# setting bounds to trajectories
+bounds = traj_collection_tc_lines_3857.total_bounds  # [minx, miny, maxx, maxy]
+ax.set_xlim(bounds[0]-offset, bounds[2]+offset)  # minx, maxx
+ax.set_ylim(bounds[1]-offset, bounds[3]+offset)  # miny, maxy
+
+# adding basemap
+ctx.add_basemap(ax, source=ctx.providers.CartoDB.PositronNoLabels)
+ax.grid(False)
+
+# custom legend handles
+handles = [
+    Line2D([0], [0], color='purple', alpha=1, lw=10, label='Sensitive POI'),
+    Line2D([0], [0], color='#4B0082', alpha=0.7, lw=10, label='Buffer zone of sensitive POI'),
+    Line2D([0], [0], color='black', alpha=0.15, lw=2, label='Trajectory'),
+    Line2D([0], [0], color='blue', alpha=0.7, lw=2, label='Stop Segment'),
+]
+
+ax.legend(handles=handles, loc='upper right', frameon=True, framealpha=1)
+
+# adding scalebar
+scalebar = ScaleBar(1, location='lower right') 
+ax.add_artist(scalebar)
+
+# hiding tick labels for privacy
+ax.set_xticklabels([])  
+ax.set_yticklabels([])
+
+
+# inset 1: stop segment crossing sensitive POI
+# only show that poi and one trajectory?
+inset_ax = inset_axes(ax, width='30%', height='40%', loc='lower left')
+for spine in inset_ax.spines.values():
+    spine.set_edgecolor('black')  
+
+poi_polygons_buffered_3857.plot(ax=inset_ax, color='#4B0082', edgecolor='none', alpha=0.7, zorder=1)
+poi_polygons_3857.plot(ax=inset_ax, color='purple', edgecolor='white', alpha=1, zorder=2)
+t1.plot(ax=inset_ax, color='black', edgecolor='none', alpha=0.15, zorder=3)
+# segmented t1
+#t1_poi_segments_3857.plot(ax=inset_ax, color='black', edgecolor='none', alpha=0.15, zorder=3)
+seismic_2 = cm.get_cmap('seismic', 8)  
+
+t1_poi_segments_3857.plot(
+    ax=inset_ax,
+    column='tid',  
+    cmap=seismic_2, #'seismic',        
+    alpha=1,            
+    legend=False,           
+    zorder=4               
+)
+
+
+
+
+
+strava_stop_segments_3857.plot(ax=inset_ax, color='blue', edgecolor='none', alpha=1, zorder=5)
+
+i1_offset=100
+inset_ax.set_xlim(bounds_i1[0]-i1_offset, bounds_i1[2]+i1_offset)  # minx, maxx
+inset_ax.set_ylim(bounds_i1[1]-i1_offset, bounds_i1[3]+i1_offset)  # miny, maxy
+#bounds_i1t = t1_poi_segments_3857.total_bounds
+#inset_ax.set_xlim(bounds_i1t[0]-i1_offset, bounds_i1t[2]+i1_offset)  # minx, maxx
+#inset_ax.set_ylim(bounds_i1t[1]-i1_offset, bounds_i1t[3]+i1_offset)  # miny, maxy
+
+
+#title_text = inset_ax.set_title('Stop in proximity to a sensitive POI', fontsize=12, loc='center')
+#title_text.set_path_effects([path_effects.withStroke(linewidth=3, foreground='white'), path_effects.Normal()])
+inset_ax.text(0.05, 0.95, 
+    #'(b) Stop in proximity\n\t\tto a sensitive POI', #tabs showing as squares
+    '(b) Stop in proximity\n      to a sensitive POI',
+    fontsize=12, weight='bold', transform=inset_ax.transAxes,
+    path_effects=[path_effects.withStroke(linewidth=3, foreground='white')],
+    ha='left', va='top', zorder=6    
+    ) # herehere
+
+#inset_ax.legend(loc='lower left', frameon=False)#, title ='example stop')
+
+ctx.add_basemap(inset_ax, source=ctx.providers.CartoDB.PositronNoLabels, attribution=False)
+inset_ax.set_xticks([])
+inset_ax.set_yticks([])
+
+ax.indicate_inset_zoom(inset_ax, edgecolor='black', linewidth=1.5, alpha=1)
+
+
+
+# inset 2: point POI represented by buffered building footprint
+i2_ax = inset_axes(ax, width='30%', height='40%', loc='upper left')
+
+for spine in i2_ax.spines.values():
+    spine.set_edgecolor('black')  
+
+i2_poi_plygn_b.plot(ax=i2_ax, color='#4B0082', edgecolor='none', alpha=0.7, zorder=1, label='buffer of POI')
+i2_poi_plygn.plot(ax=i2_ax, color='purple', edgecolor='white', alpha=1, zorder=2, label='building footprint for POI')
+i2_poi_nd.plot(ax=i2_ax, color='black', edgecolor='white', alpha=1, zorder=3, label ='POI as node')
+
+# add line to visualise buffer distance
+# get parameters for line
+polygon = i2_poi_plygn_b.geometry.iloc[0]
+centroid = polygon.centroid
+rightmost_x = max(polygon.exterior.xy[0])
+x, y = polygon.exterior.xy
+# draw line and add text
+i2_ax.plot([centroid.x, rightmost_x], [centroid.y, centroid.y], color='black', linewidth=2, linestyle= '--', zorder=1, label='buffer distance')
+i2_ax.text((centroid.x + rightmost_x) / 2, centroid.y + 5, f'{buffer_dist_m}m', fontsize=12, ha='left', color='white')
+
+
+i2_offset=50
+i2_ax.set_xlim(i2_bounds[0]-i2_offset, i2_bounds[2]+i2_offset)  # minx, maxx
+i2_ax.set_ylim(i2_bounds[1]-i2_offset, i2_bounds[3]+i2_offset)  # miny, maxy
+
+i2_ax.text(0.05, 0.95, 
+    '(a) Node represented by\n     polygon',
+    fontsize=12, weight='bold', transform=i2_ax.transAxes,
+    path_effects=[path_effects.withStroke(linewidth=3, foreground='white')],
+    ha='left', va='top'    
+    )
+
+i2_ax.legend(loc='lower left', frameon=False)#, title ='Legend')
+
+ctx.add_basemap(i2_ax, source=ctx.providers.CartoDB.PositronNoLabels, attribution=False)
+i2_ax.set_xticks([])
+i2_ax.set_yticks([])
+
+ax.indicate_inset_zoom(i2_ax, edgecolor='black', linewidth=1.5, alpha=1)
+
+
+#plt.savefig(f'R:/AdvancedCloaking/Figures/{output_folder_now}/{unix_timestamp}_stops_sensitivePOI.svg', dpi=300, bbox_inches='tight')  
+plt.show()
+
+
+
+
+
+
+#%%here: remove tid of sensitive pois from point trajectory sample
 
 
 
