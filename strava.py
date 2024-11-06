@@ -1435,9 +1435,9 @@ print(sjoined_gdf.geometry.nunique())
 print(strava_stop_segments_27700_poi.length.median())
 
 #%% lengths of trajectory segments 
-print(t_segments_id.length.min()) # 0.2m is not useful
-print(t_segments_id.length.median())
-len(t_segments_id[t_segments_id['length']<50]) # only one segment is under 50m
+print(t_segments_lines_27700.length.min()) # 0.06m is not useful
+print(t_segments_lines_27700.length.median())
+len(t_segments_lines_27700[t_segments_lines_27700['length']<50]) # 108 segments under 50m
 
 #%% better to do it by stop id, so that segments directly before and after can be identified
 # trajectory segments: t_segments_lines_27700
@@ -1687,8 +1687,12 @@ axs[0].set_title('(a) before')#, fontsize=16)
 poi_polygons_buffered_3857.plot(ax=axs[0], color='#4B0082', edgecolor='none', alpha=0.7, zorder=1, label = 'Buffer zone of sensitive POI')
 poi_polygons_3857.plot(ax=axs[0], color='purple', edgecolor='white', alpha=1, zorder=2, label= 'Sensitive POI')
 
-t1.plot(ax=axs[0], color='black', edgecolor='none', alpha=1, zorder=3, label = 'Trajectory')
-t1_poi_segments_3857.plot(ax=axs[0], column='tid', cmap=seismic_2, alpha=1, zorder=4, label = 'Sub-trajectories linked to POI')
+
+#t1.plot(ax=axs[0], color='black', edgecolor='none', alpha=1, zorder=3, label = 'Trajectory')
+t1_segmented_3857 = t1_segmented.to_crs(3857)
+t1_segmented_3857.plot(ax=axs[0], column='tid', cmap='viridis', alpha=1, zorder=4, label = 'Sub-trajectories linked to POI')
+t1_poi_segments_3857.plot(ax=axs[0], color='black', alpha=0.15, linewidth=5, zorder=3, label = 'Sub-trajectories linked to POI')
+
 
 # get stop segment of this trajectory only
 #strava_stop_segments_3857.plot(ax=ax, color='blue', edgecolor='none', alpha=1, zorder=5, label='Stop Segment')
@@ -1700,8 +1704,18 @@ bounds_i1t = t1.total_bounds
 axs[0].set_xlim(bounds_i1t[0]-i1_offset, bounds_i1t[2]+i1_offset)  # minx, maxx
 axs[0].set_ylim(bounds_i1t[1]-i1_offset, bounds_i1t[3]+i1_offset)  # miny, maxy
 
-# MUST FIX LEGEND
-axs[0].legend(loc='upper right', frameon=True)#, title ='example stop')
+# custom legend 
+handles = [
+    Line2D([0], [0], color='purple', alpha=1, lw=10, label='Sensitive POI'),
+    Line2D([0], [0], color='#4B0082', alpha=0.7, lw=10, label='Buffer zone of sensitive POI'),
+    Line2D([0], [0], color='black', alpha=1, lw=2, label='Trajectory'),
+    Line2D([0], [0], color='blue', alpha=0.7, lw=2, label='Stop Segment'),
+    Line2D([0], [0], color='black', alpha=0.15, lw=5, label='sub-trajectories linked to sensitive POI'),
+]
+axs[0].legend(handles=handles, loc='upper right', frameon=True, framealpha=1)
+
+scalebar = ScaleBar(1, location='lower right') 
+axs[0].add_artist(scalebar)
 
 ctx.add_basemap(axs[0], source=ctx.providers.CartoDB.PositronNoLabels)
 axs[0].set_xticks([])
@@ -1717,16 +1731,19 @@ poi_polygons_3857.plot(ax=axs[1], color='purple', edgecolor='white', alpha=1, zo
 
 
 # workaround: cut by buffering 'sensitive' sub-trajectories
-t1_poi_segments_3857_buffered = t1_poi_segments_3857.buffer(distance=0.1) 
-t1_poi_segments_3857_buffered = gpd.GeoDataFrame(t1_poi_segments_3857_buffered, columns=['geometry'])
+#t1_poi_segments_3857_buffered = t1_poi_segments_3857.buffer(distance=0.1) 
+#t1_poi_segments_3857_buffered = gpd.GeoDataFrame(t1_poi_segments_3857_buffered, columns=['geometry'])
+#line_with_intersection = t1.geometry.intersection(t1_poi_segments_3857_buffered.geometry.unary_union)
+#line_without_intersection = t1.geometry.difference(t1_poi_segments_3857_buffered.geometry.unary_union)
+#t1_erased = gpd.GeoDataFrame(geometry=line_without_intersection)
+#t1_erased.plot(ax=axs[1], color='black', edgecolor='none', alpha=1, zorder=3, label = 'Trajectory')
 
-line_with_intersection = t1.geometry.intersection(t1_poi_segments_3857_buffered.geometry.unary_union)
-line_without_intersection = t1.geometry.difference(t1_poi_segments_3857_buffered.geometry.unary_union)
-t1_erased = gpd.GeoDataFrame(geometry=line_without_intersection)
+# select id's not in list
+seg_poi = t1_poi_segments_3857.tid.unique()
+seg_erased = t1_segmented_3857[~t1_segmented_3857['tid'].isin(seg_poi)]
+seg_erased.plot(ax=axs[1], column='tid', cmap='viridis', alpha=1, zorder=3, label = 'Trajectory')
 
-t1_erased.plot(ax=axs[1], color='black', edgecolor='none', alpha=1, zorder=3, label = 'Trajectory')
-# MUST FIX LEGEND
-axs[1].legend(loc='upper right', frameon=True)#, title ='example stop')
+#axs[1].legend(loc='upper right', frameon=True)#, title ='example stop')
 
 axs[1].set_xlim(bounds_i1t[0]-i1_offset, bounds_i1t[2]+i1_offset)  # minx, maxx
 axs[1].set_ylim(bounds_i1t[1]-i1_offset, bounds_i1t[3]+i1_offset)  # miny, maxy
@@ -1744,9 +1761,20 @@ plt.savefig(f'R:/AdvancedCloaking/Figures/{output_folder_now}/{unix_timestamp}_s
 #%%
 print('length before protecting POI', t1.length.unique()[0]/1000, 'km')
 print('length after protecting POI', t1_erased.length.unique()[0]/1000, 'km')
+#%% number of subtrajectories removed
+# total number of subtrajectories
+t1_segmented = t_segments_lines_27700[t_segments_lines_27700['id']==t1_tid]
+print(t1_segmented.tid.nunique())
+# number of subtrajectories removed
+print(t1_poi_segments_3857.tid.nunique())
+print(t1_segmented.tid.nunique()- t1_poi_segments_3857.tid.nunique())
 
-#%%here: remove tid of sensitive pois from point trajectory sample
 
+
+#%% remove tid of sensitive pois from point trajectory sample
+
+
+#here
 
 
 
