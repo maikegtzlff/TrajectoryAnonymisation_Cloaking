@@ -1433,68 +1433,119 @@ sjoined_gdf.groupby('tid_left')['tid_right'].nunique() # each stop segment at a 
 print(len(sjoined_gdf))
 print(sjoined_gdf.geometry.nunique())
 print(strava_stop_segments_27700_poi.length.median())
-#%%
-tid = sjoined_gdf['tid_left'].sample(n=1).iloc[0]
-strava_stop_segments_27700_poi_tid = strava_stop_segments_27700_poi[strava_stop_segments_27700_poi['tid']==tid]
-strava_stop_segments_27700_poi_tid['id'] = strava_stop_segments_27700_poi_tid['tid'].str.extract(r'(^[^_]*_mgat)')
-id = strava_stop_segments_27700_poi_tid['id'].unique()[0]
-strava_stop_segments_27700_poi_tid.head()
-#%% look at all trajectory segments for that day
+
+#%% lengths of trajectory segments 
+print(t_segments_id.length.min()) # 0.2m is not useful
+print(t_segments_id.length.median())
+len(t_segments_id[t_segments_id['length']<50]) # only one segment is under 50m
+
+#%% better to do it by stop id, so that segments directly before and after can be identified
+# trajectory segments: t_segments_lines_27700
+# stop segments at sensitive poi: strava_stop_segments_27700_poi
+
+# get more generic id to match stop segments to main trajectory segments
 t_segments_lines_27700['id'] = t_segments_lines_27700['tid'].str.extract(r'(^[^_]*_mgat)')
-t_segments_lines_27700_tid = t_segments_lines_27700[t_segments_lines_27700['id']==id]
-t_segments_lines_27700_tid.head()
-#%%
-m=t_segments_lines_27700_tid.explore(column='tid', cmap='Set1', tiles='CartoDB positron')
-strava_stop_segments_27700_poi_tid.explore(m=m, color='black')
-folium.LayerControl().add_to(m)
-m
-# stop at sensitive poi (black) is part of brown and blue segment - brown is insignificant stop, blue is movement
-# (2890234716_mgat_0_2019-11-25 10:48:03, 2890234716_mgat_2019-11-25 10:51:31)
-#%% perform spatial join only for same ids? - still problematic because trajectories do intersect
-# look at individual points instead? unlikely to be the exact same point
-
-# test spatial join
-sjoined_tid_gdf = gpd.sjoin(strava_stop_segments_27700_poi_tid, t_segments_lines_27700_tid, how='inner', predicate='intersects')
-#sjoined_tid_gdf = gpd.sjoin(t_segments_lines_27700_tid, strava_stop_segments_27700_poi_tid, how='inner', predicate='intersects', lsuffix='left', rsuffix='right')
-sjoined_tid_gdf.head()
-#%%
-m = sjoined_tid_gdf.explore(column='tid_left', cmap='Set1', tiles='CartoDB positron')
-strava_stop_segments_27700_poi_tid.explore(m=m)
-#%% this works:
-# buffer stop segment at POI slightly to link it to trajectory segments
-strava_stop_segments_27700_poi_tid_b = strava_stop_segments_27700_poi_tid.copy()
-strava_stop_segments_27700_poi_tid_b['geometry'] = strava_stop_segments_27700_poi_tid_b['geometry'].buffer(0.01) #1cm buffer
-# clip lines to each buffered line
-clipped_lines = []
-for _, polygon in strava_stop_segments_27700_poi_tid_b.iterrows():
-    clipped = gpd.clip(t_segments_lines_27700_tid, polygon.geometry)
-    clipped_lines.append(clipped)
-clipped_lines_gdf = gpd.GeoDataFrame(pd.concat(clipped_lines, ignore_index=True))
-#clipped_lines_gdf.explore(column='tid', cmap='Set1')
-# length of intersection must be at least 0.5m
-clipped_lines_gdf['length_intersect'] = clipped_lines_gdf.length # get length
-clipped_lines_gdf = clipped_lines_gdf[clipped_lines_gdf['length_intersect'] >= .5] # drop lines under 0.5m length
-clipped_lines_gdf.head()
+strava_stop_segments_27700_poi['id'] = strava_stop_segments_27700_poi['tid'].str.extract(r'(^[^_]*_mgat)')
 
 
-#%% also works, must have a copy of the geometry column - more precise than the buffering workaround
-# make a copy of geometry_right
-#t_segments_lines_27700_tid['geometry_segment'] = t_segments_lines_27700_tid['geometry']
-strava_stop_segments_27700_poi_tid['geometry_stop'] = strava_stop_segments_27700_poi_tid['geometry']
-test_sjoined_tid_gdf = gpd.sjoin(t_segments_lines_27700_tid, strava_stop_segments_27700_poi_tid, how='inner', predicate='intersects')
-test_sjoined_tid_gdf.head()
+# make a copy of geometry_right to keep after join
+strava_stop_segments_27700_poi['geometry_stop'] = strava_stop_segments_27700_poi['geometry']
+
+# intersect lines of stops at sensitive points with lines of trajectory segments
+# group by id, only lines with the same "main" id should be intersected
+grouped = strava_stop_segments_27700_poi.groupby('tid')
+poi_segments_l = []
+
+for stopseg, group in grouped:
+    print(f'tid of stop segment: {stopseg}')
+    # get matching trajectory segments
+    stopseg_id = group.id.unique()[0]
+    t_segments_id = t_segments_lines_27700[t_segments_lines_27700['id']== stopseg_id]
+    # sort by start time, reset index
+    t_segments_id.sort_values(by='start_t', ascending=True, inplace=True)
+    t_segments_id.reset_index(drop=True, inplace=True)
+    t_segments_id.reset_index(drop=False, inplace=True)
+
+   
+    # join stop segment(s) to trajectory
+    segments_joined = gpd.sjoin(t_segments_id, group, how='inner', predicate='intersects')
+    # get length of intersecting lines
+    segments_joined['intersection'] = segments_joined.apply(lambda row: row['geometry'].intersection(row['geometry_stop']), axis=1)
+    segments_joined['intersection_length'] = segments_joined['intersection'].length
+
+    # only keep intersections of at least 0.5 meter
+    final_segments_joined = segments_joined[segments_joined['intersection_length'] >= 0.5]
+    print('number of segments not matching stop segment', len(segments_joined) - len(final_segments_joined))
+
+    # if segment length is under 500m: identify previous/next subtrajectory
+    # to get previous segment: index.min() - 1
+    # to get next segment: index.max() + 1
+    final_segments_joined['segment_poi']='direct'
+
+    last_segment = final_segments_joined['index'].max()
+    first_segment = final_segments_joined['index'].min().min()
+    final_segments_joined['segment_poi_order'] = final_segments_joined['index'].apply(lambda x: 'last' if x == last_segment 
+                                else 'first' if x == first_segment 
+                                else 'inbetween')
+
+    i_p_segment = first_segment - 1
+    i_n_segment = last_segment + 1
+    print(f'index of previous segment: {i_p_segment}')
+    print(f'index of next segment: {i_n_segment}')
+
+    # getting previous/next segment if length of segment is under 500m
+    seg_first = final_segments_joined[(final_segments_joined['segment_poi_order'] == 'first') & (final_segments_joined['length_left'] < 500)]
+    seg_last = final_segments_joined[(final_segments_joined['segment_poi_order'] == 'last') & (final_segments_joined['length_left'] < 500)]
+    # rename columns for concat
+    final_segments_joined.rename(columns={'tid_left': 'tid', 'start_t_left': 'start_t', 'end_t_left':'end_t', 'length_left':'length', 'direction_left':'direction', 'id_left':'id'}, inplace=True)
+
+
+    if not seg_first.empty:
+        previous_seg = t_segments_id[t_segments_id['index']==i_p_segment]
+        previous_seg['segment_poi']='before'
+        previous_seg['segment_poi_order']='before'
+        print('found previous segment')
+        if (previous_seg['length']<10).any():
+            print('previous segment is too short')
+            # get previous segment
+            previous_seg_2 = t_segments_id[t_segments_id['index']==i_p_segment-1]
+            previous_seg_2['segment_poi']='before 2'
+            previous_seg_2['segment_poi_order']='before 2'
+            previous_seg = pd.concat([previous_seg, previous_seg_2],axis=0, ignore_index=True)
+        print('joining previous segment to gdf')
+        final_segments_joined = pd.concat([final_segments_joined, previous_seg], axis=0, ignore_index=True)
+
+    if not seg_last.empty:
+        next_seg = t_segments_id[t_segments_id['index']==i_n_segment]
+        next_seg['segment_poi']='after'
+        next_seg['segment_poi_order']='after'
+        if (next_seg['length']<10).any():
+            # get previous segment
+            next_seg_2 = t_segments_id[t_segments_id['index']==i_n_segment+1]
+            next_seg_2['segment_poi']='after 2'
+            next_seg_2['segment_poi_order']='after 2'
+            next_seg = pd.concat([next_seg, next_seg_2],axis=0, ignore_index=True)
+        final_segments_joined = pd.concat([final_segments_joined, next_seg], axis=0, ignore_index=True)
+
+    poi_segments_l.append(final_segments_joined)
+    print()
+poi_segments = pd.concat(poi_segments_l)
+poi_segments # tids to remove from data sample as linked to sensitive pois
 #%%
-# Compute the intersection geometry and length
-test_sjoined_tid_gdf['intersection'] = test_sjoined_tid_gdf.apply(lambda row: row['geometry'].intersection(row['geometry_stop']), axis=1)
-test_sjoined_tid_gdf['intersection_length'] = test_sjoined_tid_gdf['intersection'].length
-test_sjoined_tid_gdf.head()
-#%%
-# Filter the results to only include intersections of at least 1 meter
-test_sjoined_tid_gdf = test_sjoined_tid_gdf[test_sjoined_tid_gdf['intersection_length'] >= 0.5]
-print(test_sjoined_tid_gdf.head())
-test_sjoined_tid_gdf.explore(column='tid_left', cmap='Set1', tiles='CartoDB positron')
-#here
-# make this work for the full df
+poi_segments.explore(column='tid', cmap='Set1', tiles='CartoDB positron') # too many segments forach to have a different colour
+#here: remove tid of sensitive pois from point trajectory sample
+
+
+
+
+
+
+
+
+
+
+
+
 
 #######################################################
 #%%
