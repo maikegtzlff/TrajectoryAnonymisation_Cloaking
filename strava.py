@@ -1600,14 +1600,11 @@ t1_poi_segments_3857.plot(
     cmap=seismic_2, #'seismic',        
     alpha=1,            
     legend=False,           
-    zorder=4               
+    zorder=4,
+    linewidth=10               
 )
 
-
-
-
-
-strava_stop_segments_3857.plot(ax=inset_ax, color='blue', edgecolor='none', alpha=1, zorder=5)
+strava_stop_segments_3857.plot(ax=inset_ax, color='blue', edgecolor='none', alpha=1, zorder=5, linewidth=4)
 
 i1_offset=100
 inset_ax.set_xlim(bounds_i1[0]-i1_offset, bounds_i1[2]+i1_offset)  # minx, maxx
@@ -1634,7 +1631,6 @@ inset_ax.set_xticks([])
 inset_ax.set_yticks([])
 
 ax.indicate_inset_zoom(inset_ax, edgecolor='black', linewidth=1.5, alpha=1)
-
 
 
 # inset 2: point POI represented by buffered building footprint
@@ -1678,13 +1674,76 @@ i2_ax.set_yticks([])
 ax.indicate_inset_zoom(i2_ax, edgecolor='black', linewidth=1.5, alpha=1)
 
 
-#plt.savefig(f'R:/AdvancedCloaking/Figures/{output_folder_now}/{unix_timestamp}_stops_sensitivePOI.svg', dpi=300, bbox_inches='tight')  
+plt.savefig(f'R:/AdvancedCloaking/Figures/{output_folder_now}/{unix_timestamp}_stops_sensitivePOI.svg', dpi=300, bbox_inches='tight')  
 plt.show()
 
 
+#%% additional Figure to figure 5
+fig, axs = plt.subplots(1, 2, figsize=(11, 8)) 
+
+axs[0].set_title('(a) before')#, fontsize=16)
+
+# map one before protecting sensitive location
+poi_polygons_buffered_3857.plot(ax=axs[0], color='#4B0082', edgecolor='none', alpha=0.7, zorder=1, label = 'Buffer zone of sensitive POI')
+poi_polygons_3857.plot(ax=axs[0], color='purple', edgecolor='white', alpha=1, zorder=2, label= 'Sensitive POI')
+
+t1.plot(ax=axs[0], color='black', edgecolor='none', alpha=1, zorder=3, label = 'Trajectory')
+t1_poi_segments_3857.plot(ax=axs[0], column='tid', cmap=seismic_2, alpha=1, zorder=4, label = 'Sub-trajectories linked to POI')
+
+# get stop segment of this trajectory only
+#strava_stop_segments_3857.plot(ax=ax, color='blue', edgecolor='none', alpha=1, zorder=5, label='Stop Segment')
+subset_strava_stop_segments_3857 = strava_stop_segments_3857[strava_stop_segments_3857['tid'].str.startswith(t1.tid.unique()[0])]
+subset_strava_stop_segments_3857.plot(ax=axs[0], color='blue', edgecolor='none', alpha=1, zorder=5, label='Stop Segment')
+
+i1_offset=100
+bounds_i1t = t1.total_bounds
+axs[0].set_xlim(bounds_i1t[0]-i1_offset, bounds_i1t[2]+i1_offset)  # minx, maxx
+axs[0].set_ylim(bounds_i1t[1]-i1_offset, bounds_i1t[3]+i1_offset)  # miny, maxy
+
+# MUST FIX LEGEND
+axs[0].legend(loc='upper right', frameon=True)#, title ='example stop')
+
+ctx.add_basemap(axs[0], source=ctx.providers.CartoDB.PositronNoLabels)
+axs[0].set_xticks([])
+axs[0].set_yticks([])
 
 
 
+# map 2 after protecting sensitive location
+axs[1].set_title('(b) after')#, fontsize=16)
+
+poi_polygons_buffered_3857.plot(ax=axs[1], color='#4B0082', edgecolor='none', alpha=0.7, zorder=1, label = 'Buffer zone of sensitive POI')
+poi_polygons_3857.plot(ax=axs[1], color='purple', edgecolor='white', alpha=1, zorder=2, label= 'Sensitive POI')
+
+
+# workaround: cut by buffering 'sensitive' sub-trajectories
+t1_poi_segments_3857_buffered = t1_poi_segments_3857.buffer(distance=0.1) 
+t1_poi_segments_3857_buffered = gpd.GeoDataFrame(t1_poi_segments_3857_buffered, columns=['geometry'])
+
+line_with_intersection = t1.geometry.intersection(t1_poi_segments_3857_buffered.geometry.unary_union)
+line_without_intersection = t1.geometry.difference(t1_poi_segments_3857_buffered.geometry.unary_union)
+t1_erased = gpd.GeoDataFrame(geometry=line_without_intersection)
+
+t1_erased.plot(ax=axs[1], color='black', edgecolor='none', alpha=1, zorder=3, label = 'Trajectory')
+# MUST FIX LEGEND
+axs[1].legend(loc='upper right', frameon=True)#, title ='example stop')
+
+axs[1].set_xlim(bounds_i1t[0]-i1_offset, bounds_i1t[2]+i1_offset)  # minx, maxx
+axs[1].set_ylim(bounds_i1t[1]-i1_offset, bounds_i1t[3]+i1_offset)  # miny, maxy
+
+ctx.add_basemap(axs[1], source=ctx.providers.CartoDB.PositronNoLabels)
+axs[1].set_xticks([])
+axs[1].set_yticks([])
+
+
+#plt.tight_layout()
+plt.subplots_adjust(wspace=0.02) 
+plt.savefig(f'R:/AdvancedCloaking/Figures/{output_folder_now}/{unix_timestamp}_sensitivePOIafter.svg', dpi=300, bbox_inches='tight')  
+
+
+#%%
+print('length before protecting POI', t1.length.unique()[0]/1000, 'km')
+print('length after protecting POI', t1_erased.length.unique()[0]/1000, 'km')
 
 #%%here: remove tid of sensitive pois from point trajectory sample
 
