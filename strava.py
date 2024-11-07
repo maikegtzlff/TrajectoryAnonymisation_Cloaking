@@ -1771,7 +1771,7 @@ print(t1_segmented.tid.nunique()- t1_poi_segments_3857.tid.nunique())
 
 
 
-#%% remove tid of sensitive pois from point trajectory sample
+#%% REMOVE TID OF SENSITIVE POIS FROM POINT TRAJECTORY SAMPLE 
 # poi_segments # tids to remove from data sample as linked to sensitive pois
 tid_poi_sen = poi_segments.tid.unique()
 
@@ -1798,6 +1798,11 @@ print('propotion of points linked to sensitive poi', ((len(t_segments) - len(t_s
 #%% look at one id to make sure everything worked as expected
 t_segments_poi_removed['id_day'] = t_segments_poi_removed['tid'].str.extract(r'(^[^_]*_mgat)')
 t_segments_poi_removed[t_segments_poi_removed['id_day'] == t1_tid].explore() # worked
+
+#%% data to cloak
+# t_segments_poi_removed # no information on cluster. must know cluster/significant location
+# rank_clustered_stppts_3857 # clusters before removing sensitive poi
+#%%
 #here
 
 
@@ -1811,78 +1816,8 @@ t_segments_poi_removed[t_segments_poi_removed['id_day'] == t1_tid].explore() # w
 
 
 
+
 #######################################################
-#%%
-fig, ax = plt.subplots(figsize=(10, 10))
-#strava_3857.plot(ax=ax, color='gray', edgecolor='none', alpha=0.1, label = 'trajectories', zorder=1)
-#strava_stop_segments_3857.plot(ax=ax, color='black', edgecolor='none', alpha=0.7, label='stop segments', zorder=2)
-traj_collection_tc_lines_3857.plot(ax=ax, color='gray', edgecolor='none', alpha=0.7, label = 'trajectories', zorder=1)
-strava_stop_segments_tc_lines_3857.plot(ax=ax, color='black', edgecolor='none', alpha=0.7, label='stop segments', zorder=2)
-rank_clustered_stppts_3857.plot(ax=ax, column='rank', cmap='viridis', edgecolor='none', alpha=0.7, zorder=3, legend=True)
-#rank_clustered_stppts_3857.plot(ax=ax, color='red', edgecolor='white', alpha=0.7, zorder=3, label='clustered stop points')
-
-for x, y, label in zip(cluster_centroid_ranked_3857.geometry.x, 
-                       cluster_centroid_ranked_3857.geometry.y, 
-                       cluster_centroid_ranked_3857['rank'].astype(int)):
-    text = ax.text(x +2.5, y +2.5, label, fontsize=12, ha='right', color='red', fontweight='bold')    
-    text.set_path_effects([
-        path_effects.withStroke(linewidth=3, foreground='white'),
-        path_effects.Normal()
-    ])
-
-ctx.add_basemap(ax, source=ctx.providers.CartoDB.PositronNoLabels)# zoom=10) # zoom= 10 for city, 15 for neighbourhood, 20 for street level
-
-# inset map
-# area for the inset
-inset_area = [-15900, -15500, 6.71650*1e6, 6.71715*1e6]  # [xmin, xmax, ymin, ymax]
-ax_inset = inset_axes(ax, width='35%', height='35%', loc='upper left')
-
-
-# plotting inset area
-#strava_3857.plot(ax=ax_inset, color='gray', edgecolor='none', alpha=0.1)#, label = 'trajectories')
-#strava_stop_segments_3857.plot(ax=ax_inset, color='black', edgecolor='none', alpha=0.7)#, label='stop segments')
-traj_collection_tc_lines_3857.plot(ax=ax_inset, color='gray', edgecolor='none', alpha=0.1, zorder=1)#, label = 'trajectories')
-strava_stop_segments_tc_lines_3857.plot(ax=ax_inset, color='black', edgecolor='none', alpha=0.7, zorder=2)#, label='stop segments')
-#rank_clustered_stppts_3857.plot(ax=ax_inset, color='red', edgecolor='white', alpha=0.7, legend=True, zorder=3)#, label='cluster')
-rank_clustered_stppts_3857.plot(ax=ax_inset, column='rank', cmap='viridis', edgecolor='none', alpha=0.7, zorder=3, legend=False)
-
-ax_inset.set_xlim(inset_area[0], inset_area[1])
-ax_inset.set_ylim(inset_area[2], inset_area[3])
-ax_inset.set_xticks([])
-ax_inset.set_yticks([])
-#ax_inset.legend(loc='lower left')
-#legend = ax_inset.get_legend()
-#legend.set_title('clusters') 
-#for handle in legend.legend_handles:
-#    handle.set_markersize(5)
-#for text in legend.get_texts():
-#    text.set_fontsize('small') 
-#legend.get_title().set_fontsize('small') 
-#ctx.add_basemap(ax_inset, source=ctx.providers.CartoDB.PositronNoLabels)#, zoom=20)
-ax_inset.text(x=inset_area[0] + 150, 
-               y= inset_area[3]- 0.00005*1e6, 
-               s='Cluster #1', 
-               fontsize=12, 
-               color='black', 
-               bbox=dict(facecolor='white', alpha=0.5, boxstyle='round,pad=0.3'),
-               ha='center',  
-               va='center')  
-#rectangle representing the inset area
-#rect = Rectangle((inset_area[0], inset_area[2]), 
-#                 inset_area[1] - inset_area[0], 
-#                 inset_area[3] - inset_area[2], 
-#                 linewidth=1.5, edgecolor='black', facecolor='none', linestyle='-')
-#ax.add_patch(rect)
-ax.indicate_inset_zoom(ax_inset, edgecolor='black')
-
-# map settings
-ax.legend(loc='upper right')
-ax.set_xticklabels([])  
-ax.set_yticklabels([]) 
-scalebar = ScaleBar(1, location='lower right') 
-ax.add_artist(scalebar)
-
-plt.show()
 
 #%% load mcp
 import pyarrow
