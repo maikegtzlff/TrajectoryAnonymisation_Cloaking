@@ -1531,7 +1531,7 @@ for stopseg, group in grouped:
     print()
 poi_segments = pd.concat(poi_segments_l)
 poi_segments # tids to remove from data sample as linked to sensitive pois
-#%%
+#%% 
 poi_segments.explore(column='tid', cmap='Set1', tiles='CartoDB positron') # too many segments forach to have a different colour
 
 
@@ -1772,8 +1772,32 @@ print(t1_segmented.tid.nunique()- t1_poi_segments_3857.tid.nunique())
 
 
 #%% remove tid of sensitive pois from point trajectory sample
+# poi_segments # tids to remove from data sample as linked to sensitive pois
+tid_poi_sen = poi_segments.tid.unique()
+
+# want to remove points from sample, not lines
+# prep: combine movement segments and stop segments
+
+# stop segments: all_missing_stop_segments_pts
+# movement segments: trips_stops_points
+# combined: t_segments
+
+print(len(t_segments))
+print(t_segments.tid.nunique()) # multiple points build one trajectory segment
+
+# remove trajectory points of sensitive pois
+t_segments_poi_removed = t_segments[~t_segments['tid'].isin(tid_poi_sen)] # dropping assigned osmids from sample
+print('number of trajectory points left', len(t_segments_poi_removed)) # number of trajectory points left
+print('number of trajectories left', t_segments_poi_removed.tid.nunique()) # number of trajectory segments left
+
+# get percentage of points linked to sensitive POI - aka those removed
+print(len(t_segments) - len(t_segments_poi_removed)) # 9486
+print('propotion of points linked to sensitive poi', ((len(t_segments) - len(t_segments_poi_removed))/ len(t_segments) )*100)
 
 
+#%% look at one id to make sure everything worked as expected
+t_segments_poi_removed['id_day'] = t_segments_poi_removed['tid'].str.extract(r'(^[^_]*_mgat)')
+t_segments_poi_removed[t_segments_poi_removed['id_day'] == t1_tid].explore() # worked
 #here
 
 
