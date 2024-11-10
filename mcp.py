@@ -14,7 +14,7 @@ def get_mcp(gdf, mcp_level):
 
     # MCP is the convex hull of those cluster points closest to the centroid
     # get centroid of cluster
-    sigloc_centroid = gdf.geometry.unary_union.centroid  # unary_union to create a single MultiPoint geometry
+    sigloc_centroid = gdf.geometry.union_all().centroid  # union_all() to create a single MultiPoint geometry
     # get distances to centroid
     stp_points = np.array([point.coords[0] for point in gdf.geometry])
     dist_to_centroid = np.linalg.norm(stp_points - np.array([sigloc_centroid.x, sigloc_centroid.y]), axis=1)
@@ -25,7 +25,7 @@ def get_mcp(gdf, mcp_level):
     mcp_stp_points_gdf = gdf.iloc[sorted_indices[:n_stp_points_mcp]] 
 
     # get convex hull for subset of points
-    mcp = mcp_stp_points_gdf.geometry.unary_union.convex_hull
+    mcp = mcp_stp_points_gdf.geometry.union_all().convex_hull
     mcp_gdf = gpd.GeoDataFrame(geometry=[mcp], crs=gdf.crs)
 
     # add info on cluster to mcp
@@ -34,6 +34,8 @@ def get_mcp(gdf, mcp_level):
     mcp_gdf['mcp_level'] = mcp_level
 
     return(mcp_gdf)
+
+
 #%%
 get_mcp(random_sigloc_4326, 90)
 
@@ -49,7 +51,7 @@ gdf.plot(ax=ax, color='blue', alpha=0.5, label="Original Points")
 hull_gdf.plot(ax=ax, color='red', alpha=0.3, edgecolor='black', label="95% Convex Hull")
 
 # Plot the full convex hull of all points (for comparison)
-full_hull = gdf.geometry.unary_union.convex_hull
+full_hull = gdf.geometry.union_all().convex_hull
 full_hull_polygon = full_hull
 gpd.GeoDataFrame(geometry=[full_hull_polygon], crs=gdf.crs).plot(ax=ax, color='green', alpha=0.3, edgecolor='black', linestyle='--', label="Full Convex Hull")
 
