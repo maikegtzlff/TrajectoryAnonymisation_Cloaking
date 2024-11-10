@@ -5,8 +5,7 @@ import numpy as np
 import matplotlib.pyplot as plt
 from shapely.geometry import Point, Polygon
 
-gdf = random_sigloc_4326.copy()
-
+#%% function to get mcp
 def get_mcp(gdf, mcp_level, projected_crs = 3395):
 
     cluster_id = gdf.cluster_id.unique()[0]
@@ -46,13 +45,25 @@ def get_mcp(gdf, mcp_level, projected_crs = 3395):
 
     return(mcp_gdf)
 
-#%%
-get_mcp(random_sigloc_4326, 90, 27700)
 
-#%%
-def get_mcp_by_loc(gdf_user, mcp_level):
+#%% function to get mcp for each significant location of a user
+def get_mcp_u(gdf_u, mcp_level, projected_crs = 3395, cluster_id = 'cluster_id'):
+    grouped = gdf_u.groupby(cluster_id)
+    mcp_l = []
+    n_sigloc = gdf_u.cluster_id.nunique()
+    n = 0
 
-    get_mcp(grouped, 90)
+    for cluster_id, group in grouped:
+        n = n + 1
+        print(f'processing ignificant location {cluster_id}, {n}/{n_sigloc}')
+
+        mcp_sigloc = get_mcp(group, mcp_level, projected_crs)
+        mcp_l.append(mcp_sigloc)
+    mcp_u = pd.concat(mcp_l)
+    return(mcp_u)
+
+#%% testing function
+get_mcp_u(rank_clustered_stppts_red, 90, 27700)
 
 
 #%% code for figures
