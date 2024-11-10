@@ -7,37 +7,52 @@ from shapely.geometry import Point, Polygon
 
 gdf = random_sigloc_4326.copy()
 
-def get_mcp(gdf, mcp_level):
+def get_mcp(gdf, mcp_level, projected_crs = 3395):
 
     cluster_id = gdf.cluster_id.unique()[0]
-    print(cluster_id)
+    print(f'getting MCP of significant location: {cluster_id}')
+
+    # ensure crs is projected so that measurements are in meters
+    if gdf.crs.is_geographic:
+        print(f'Reprojecting to EPSG:{projected_crs}')
+        gdf_projected = gdf.to_crs(epsg=projected_crs )  
+    else:
+        gdf_projected = gdf  
+
 
     # MCP is the convex hull of those cluster points closest to the centroid
     # get centroid of cluster
-    sigloc_centroid = gdf.geometry.union_all().centroid  # union_all() to create a single MultiPoint geometry
+    sigloc_centroid = gdf_projected.geometry.union_all().centroid  # union_all() to create a single MultiPoint geometry
     # get distances to centroid
-    stp_points = np.array([point.coords[0] for point in gdf.geometry])
+    stp_points = np.array([point.coords[0] for point in gdf_projected.geometry])
     dist_to_centroid = np.linalg.norm(stp_points - np.array([sigloc_centroid.x, sigloc_centroid.y]), axis=1)
     sorted_indices = np.argsort(dist_to_centroid)
     # subset points within MCP level
     n_stp_points = len(stp_points)
     n_stp_points_mcp = int(mcp_level * n_stp_points)  # MCP% of the points
-    mcp_stp_points_gdf = gdf.iloc[sorted_indices[:n_stp_points_mcp]] 
+    mcp_stp_points_gdf = gdf_projected.iloc[sorted_indices[:n_stp_points_mcp]] 
 
     # get convex hull for subset of points
     mcp = mcp_stp_points_gdf.geometry.union_all().convex_hull
-    mcp_gdf = gpd.GeoDataFrame(geometry=[mcp], crs=gdf.crs)
+    mcp_gdf = gpd.GeoDataFrame(geometry=[mcp], crs=gdf_projected.crs)
 
     # add info on cluster to mcp
     mcp_gdf['cluster_id'] = cluster_id
-    mcp_gdf['rank'] = gdf['rank'].unique()[0]
+    mcp_gdf['rank'] = gdf_projected['rank'].unique()[0]
     mcp_gdf['mcp_level'] = mcp_level
+
+    # calculate area of mcp
+    mcp_gdf['mcp_area_m2'] = mcp_gdf.geometry.area # in units of crs
 
     return(mcp_gdf)
 
+#%%
+get_mcp(random_sigloc_4326, 90, 27700)
 
 #%%
-get_mcp(random_sigloc_4326, 90)
+def get_mcp_by_loc(gdf_user, mcp_level):
+
+    get_mcp(grouped, 90)
 
 
 #%% code for figures
