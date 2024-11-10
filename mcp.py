@@ -1,5 +1,6 @@
 
 #%%
+import pandas as pd
 import geopandas as gpd
 import numpy as np
 import matplotlib.pyplot as plt
@@ -61,41 +62,3 @@ def get_mcp_u(gdf_u, mcp_level, projected_crs = 3395, cluster_id = 'cluster_id')
         mcp_l.append(mcp_sigloc)
     mcp_u = pd.concat(mcp_l)
     return(mcp_u)
-
-#%% testing function
-get_mcp_u(rank_clustered_stppts_red, 90, 27700)
-
-
-#%% code for figures
-# Step 6: Plot the results
-fig, ax = plt.subplots()
-
-# Plot the original points
-gdf.plot(ax=ax, color='blue', alpha=0.5, label="Original Points")
-
-# Plot the 95% convex hull (as a polygon)
-hull_gdf.plot(ax=ax, color='red', alpha=0.3, edgecolor='black', label="95% Convex Hull")
-
-# Plot the full convex hull of all points (for comparison)
-full_hull = gdf.geometry.union_all().convex_hull
-full_hull_polygon = full_hull
-gpd.GeoDataFrame(geometry=[full_hull_polygon], crs=gdf.crs).plot(ax=ax, color='green', alpha=0.3, edgecolor='black', linestyle='--', label="Full Convex Hull")
-
-# Plot the centroid
-ax.scatter(sigloc_centroid.x, sigloc_centroid.y, color='orange', zorder=5, label="Centroid", marker='o')
-
-# Set plot labels and title
-plt.xlabel('X')
-plt.ylabel('Y')
-plt.title('Convex Hull Covering 95% of Points (with Centroid)')
-plt.legend()
-plt.show()
-
-# Output the GeoDataFrame with the 95% convex hull polygon
-print(hull_gdf) # add cluster_id, rank, and level of MCP to returned gdf
-
-#%%
-m = hull_gdf.explore(tiles='CartoDB Positron')
-random_sigloc_4326.explore(m=m, color='red')
-
-
