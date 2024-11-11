@@ -349,7 +349,7 @@ rank_clustered_stppts_red.groupby('cluster_id')['stop_id'].size()
 
 #%% colour by  rank
 rank_clustered_stppts_3857 = rank_clustered_stppts.to_crs(epsg=3857)
-cluster_centroid_ranked_3857 =cluster_centroid_ranked.to_crs(epsg=3857)
+cluster_centroid_ranked_3857 = cluster_centroid_ranked.to_crs(epsg=3857)
 
 #%% look into problem with centroids
 c = clst.get_cluster_centroid(rank_clustered_stppts_3857)
@@ -1800,8 +1800,10 @@ t_segments_poi_removed['id_day'] = t_segments_poi_removed['tid'].str.extract(r'(
 t_segments_poi_removed[t_segments_poi_removed['id_day'] == t1_tid].explore() # worked
 
 #%% data to cloak
-# t_segments_poi_removed # no information on cluster. must know cluster/significant location
-# rank_clustered_stppts_3857 # clusters before removing sensitive poi
+# trajectories to be cloaked: t_segments_poi_removed
+# significant locations (clustered stop points): rank_clustered_stppts_3857 
+
+
 #%%
 #here
 
@@ -1819,25 +1821,58 @@ t_segments_poi_removed[t_segments_poi_removed['id_day'] == t1_tid].explore() # w
 
 #######################################################
 
-#%% load mcp
-import pyarrow
-print(pyarrow.__version__)
-mcp = gpd.read_parquet('output/mcp_95_u_km2_strava_stpts_60m_min5.parquet')
-mcp.explore()
+#%% CALCULATE MCP
+import mcp as mcp
+reload(mcp)
 
 #%%
-mcp = gpd.read_file('output/mcp_strava_stpts_60m_min5.gpkg', layer='mcp_strava_stpts_60m_min5')
-mcp.rename(columns={'id':'cluster_id', 'area':'area_km2'})
-print(mcp.crs)
-mcp
-#%%
+mgat_mcp = mcp.get_mcp_u(rank_clustered_stppts_red, 90, 27700)
+m = mgat_mcp.explore(tiles='CartoDB Positron')
+rank_clustered_stppts_red.explore(m=m, color='red')
+m # not working, all stppts within mcp
 
-mcp.explore()
+#%% figures of mcp
+#%% testing function
+mgat_mcp = get_mcp_u(rank_clustered_stppts_red, 0.90, 27700)
+print(type(mgat_mcp))
+mgat_mcp.explore(tiles='CartoDB Positron')
+
+#%% code for figures
+# Step 6: Plot the results
+fig, ax = plt.subplots()
+
+# Plot the original points
+gdf.plot(ax=ax, color='blue', alpha=0.5, label="Original Points")
+
+# Plot the 95% convex hull (as a polygon)
+hull_gdf.plot(ax=ax, color='red', alpha=0.3, edgecolor='black', label="95% Convex Hull")
+
+# Plot the full convex hull of all points (for comparison)
+full_hull = gdf.geometry.union_all().convex_hull
+full_hull_polygon = full_hull
+gpd.GeoDataFrame(geometry=[full_hull_polygon], crs=gdf.crs).plot(ax=ax, color='green', alpha=0.3, edgecolor='black', linestyle='--', label="Full Convex Hull")
+
+# Plot the centroid
+ax.scatter(sigloc_centroid.x, sigloc_centroid.y, color='orange', zorder=5, label="Centroid", marker='o')
+
+# Set plot labels and title
+plt.xlabel('X')
+plt.ylabel('Y')
+plt.title('Convex Hull Covering 95% of Points (with Centroid)')
+plt.legend()
+plt.show()
+
+# Output the GeoDataFrame with the 95% convex hull polygon
+print(hull_gdf) # add cluster_id, rank, and level of MCP to returned gdf
+
 #%%
-mcp_3857 = mcp.to_crs(3857)
-m = mcp.explore()
-rank_clustered_stppts_3857.explore(m=m, color='red')
-m
+m = hull_gdf.explore(tiles='CartoDB Positron')
+random_sigloc_4326.explore(m=m, color='red')
+
+
+#######################################################
+
+
 
 #%% CLOAKING
 # nf active trajectories
