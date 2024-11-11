@@ -1804,22 +1804,7 @@ t_segments_poi_removed[t_segments_poi_removed['id_day'] == t1_tid].explore() # w
 # significant locations (clustered stop points): rank_clustered_stppts_3857 
 
 
-#%%
-#here
-
-
-
-
-
-
-
-
-
-
-
-
-
-#######################################################
+###################################################
 
 #%% CALCULATE MCP
 import mcp as mcp
@@ -2092,7 +2077,9 @@ plt.show()
 
 
 
-
+#%%
+m = traj_3.explore(tiles='CartoDB Positron')
+t_cloaked.explore(m=m, color='red')
 
 
 #######################################################
@@ -2100,146 +2087,38 @@ plt.show()
 
 
 #%% CLOAKING
-# nf active trajectories
-traj_collection_tc_pts = traj_collection.to_point_gdf()
-traj_collection_tc_pts.head()
-#%% cloak one user multiple times to show how cloaking area changes
 import c_cloaking_functions_vis as clk_area
-
-#%%
-print(traj_collection_tc_pts.crs)
-print(rank_clustered_stppts.crs)
-print(mcp.crs)
-mcp_4326 = mcp.to_crs(4326)
-print(mcp_4326.crs)
+# cloak one user multiple times to show how cloaking area changes
+# trajectories to be cloaked: t_segments_poi_removed
+# significant locations (clustered stop points): rank_clustered_stppts_3857 
+print(t_segments_poi_removed.crs)
+print(rank_clustered_stppts_3857.crs)
+print(mgat_mcp.crs)
 
 #%% CLOAKING MANUALLY
 # (1) use local crs, so units are m
-traj_collection_tc_pts_27700 = traj_collection_tc_pts.to_crs(27700)
-rank_clustered_stppts_27700 = rank_clustered_stppts.to_crs(27700)
-mcp_27700 = mcp.to_crs(27700)
+traj_collection_tc_pts_27700 = t_segments_poi_removed.to_crs(27700)
+rank_clustered_stppts_27700 = rank_clustered_stppts_3857.to_crs(27700)
+mcp_27700 = mgat_mcp.to_crs(27700)
+print(traj_collection_tc_pts_27700.crs)
+print(rank_clustered_stppts_27700.crs)
+print(mcp_27700.crs)
+
 #%%
-# (2) get centroid of MCP and displace
-mcp_27700['MCP_type'] = '95% MCP'
-mcp_27700_centroid = clk_area.get_mcp_info_f(mcp_27700)
-mcp_27700_centroid.explore()
-#%% show clustered stop points, mcp and original centroid
-fig, ax = plt.subplots(figsize=(10, 10))
+# (2) get centroid of MCP
+#mcp_27700['MCP_type'] = '95% MCP' aka ['mcp level']
+mcp_27700_centroid = clk_area.get_mcp_info_f(mcp_27700) # centroid as geometry, length
+mcp_27700_centroid.explore(tiles='CartoDB Positron')
 
-traj_collection_tc_lines_3857.plot(ax=ax, color='gray', edgecolor='none', alpha=0.7, label = 'trajectories', zorder=1)
-strava_stop_segments_tc_lines_3857.plot(ax=ax, color='black', edgecolor='none', alpha=0.7, label='stop segments', zorder=2)
-rank_clustered_stppts_3857.plot(ax=ax, column='rank', cmap='viridis', edgecolor='none', alpha=0.7, zorder=3)
-for x, y, label in zip(cluster_centroid_ranked_3857.geometry.x, 
-                       cluster_centroid_ranked_3857.geometry.y, 
-                       cluster_centroid_ranked_3857['rank'].astype(int)):
-    text = ax.text(x +2.5, y +2.5, label, fontsize=12, ha='right', color='red', fontweight='bold')    
-    text.set_path_effects([
-        path_effects.withStroke(linewidth=3, foreground='white'),
-        path_effects.Normal()
-    ])
-
-#mcp_3857 = mcp.to_crs(3857)
-mcp_3857_centroid = mcp_27700_centroid.to_crs(3857)
-mcp_3857.plot(ax=ax, color='red', edgecolor='none', alpha=0.7, label='95% MCP', zorder=4)
-mcp_3857_centroid.plot(ax=ax, color='red', edgecolor='white', alpha=1, label='MCP original centroid', zorder=5)
-
-
-
-ctx.add_basemap(ax, source=ctx.providers.CartoDB.PositronNoLabels)# zoom=10) # zoom= 10 for city, 15 for neighbourhood, 20 for street level
-
-
-# inset map
-# area for the inset
-inset_area = [-15900, -15500, 6.71650*1e6, 6.71715*1e6]  # [xmin, xmax, ymin, ymax]
-ax_inset = inset_axes(ax, width='35%', height='35%', loc='upper left')
-
-
-# plotting inset area
-traj_collection_tc_lines_3857.plot(ax=ax_inset, color='gray', edgecolor='none', alpha=0.1, zorder=1)#, label = 'trajectories')
-strava_stop_segments_tc_lines_3857.plot(ax=ax_inset, color='black', edgecolor='none', alpha=0.7, zorder=2)#, label='stop segments')
-rank_clustered_stppts_3857.plot(ax=ax_inset, column='rank', cmap='viridis', edgecolor='none', alpha=0.7, zorder=3, legend=False)
-mcp_3857.plot(ax=ax_inset, color='red', edgecolor='none', alpha=0.7,  zorder=4)
-mcp_3857_centroid.plot(ax=ax_inset, color='red', edgecolor='white', alpha=1, zorder=5)
-
-ax_inset.set_xlim(inset_area[0], inset_area[1])
-ax_inset.set_ylim(inset_area[2], inset_area[3])
-ax_inset.set_xticks([])
-ax_inset.set_yticks([])
-
-ax_inset.text(x=inset_area[0] + 150, 
-               y= inset_area[3]- 0.00005*1e6, 
-               s='Cluster #1', 
-               fontsize=12, 
-               color='black', 
-               bbox=dict(facecolor='white', alpha=0.5, boxstyle='round,pad=0.3'),
-               ha='center',  
-               va='center')  
-
-ax.indicate_inset_zoom(ax_inset, edgecolor='black')
-
-# map settings
-ax.legend(loc='upper right')
-ax.set_xticklabels([])  
-ax.set_yticklabels([]) 
-scalebar = ScaleBar(1, location='lower right') 
-ax.add_artist(scalebar)
-
-plt.show()
-
-
-#%% focus vis on clutser 1
-fig, ax_inset = plt.subplots(figsize=(10, 10))
-
-
-# inset map
-# area for the inset
-inset_area = [-15900, -15500, 6.71650*1e6, 6.71715*1e6]  # [xmin, xmax, ymin, ymax]
-
-# plotting inset area
-traj_collection_tc_lines_3857.plot(ax=ax_inset, color='gray', edgecolor='none', alpha=0.1, zorder=1)#, label = 'trajectories')
-strava_stop_segments_tc_lines_3857.plot(ax=ax_inset, color='black', edgecolor='none', alpha=0.7, zorder=2)#, label='stop segments')
-rank_clustered_stppts_3857.plot(ax=ax_inset, column='rank', cmap='viridis', edgecolor='none', alpha=0.7, zorder=4, legend=False)
-mcp_3857.plot(ax=ax_inset, color='red', edgecolor='none', alpha=0.7,  zorder=3)
-mcp_3857_centroid.plot(ax=ax_inset, color='red', edgecolor='white', alpha=1, zorder=5)
-
-mcp_cntrid_clk_3857 = mcp_cntrid_clk.to_crs(3857)
-mcp_cntrid_clk_3857.plot(ax=ax_inset, color='blue', edgecolor='gray', alpha=0.3, zorder=0)
-
-ax_inset.set_xlim(inset_area[0], inset_area[1])
-ax_inset.set_ylim(inset_area[2], inset_area[3])
-ax_inset.set_xticks([])
-ax_inset.set_yticks([])
-
-ax_inset.text(x=inset_area[0] + 150, 
-               y= inset_area[3]- 0.00005*1e6, 
-               s='Cluster #1', 
-               fontsize=12, 
-               color='black', 
-               bbox=dict(facecolor='white', alpha=0.5, boxstyle='round,pad=0.3'),
-               ha='center',  
-               va='center')  
-
-ax.indicate_inset_zoom(ax_inset, edgecolor='black')
-
-# map settings
-ax_inset.legend(loc='upper right')
-ax_inset.set_xticklabels([])  
-ax_inset.set_yticklabels([]) 
-scalebar = ScaleBar(1, location='lower right') 
-ax_inset.add_artist(scalebar)
-
-# basemap seems to be off when zoomed in
-#ctx.add_basemap(ax_inset, source=ctx.providers.CartoDB.PositronNoLabels)# zoom=10) # zoom= 10 for city, 15 for neighbourhood, 20 for street level
-
-plt.show()
-
-
-#%%  (3) randomly displace centroid and buffer
-reload(clk_area)
+#%%  (3) randomly displace MCP centroid and buffer
 mcp_cntrid_clk = clk_area.get_cloakingbuffer_range(mcp_27700_centroid, range(100,151), 27700)
-mcp_cntrid_clk.explore()
-# randPoint_2193 is randomly displaced centroid
+mcp_cntrid_clk.explore(tiles='CartoDB Positron')
+# randPoint_MCP is randomly displaced centroid
 
+#%% is MCP full covered by cloaking area? or is this ensured later?
+m = mcp_cntrid_clk.explore(tiles='CartoDB Positron')
+mcp_27700.explore(m=m, color='red')
+# not fully covered yet! 
 
 
 #%% (3a) repeat process multiple times to showcase extreme displacements
