@@ -9,8 +9,11 @@ from shapely.geometry import Point, Polygon
 #%% function to get mcp
 def get_mcp(gdf, mcp_level, projected_crs = 3395):
 
-    cluster_id = gdf.cluster_id.unique()[0]
-    print(f'getting MCP of significant location: {cluster_id}')
+    # ensure that the mcp level is given in 0.95 and not as 95
+    if mcp_level > 1:
+        mcp_level = mcp_level/100
+    if not (0.5 <= mcp_level <= 0.95):
+        raise ValueError('MCP level must be between 0.5 and 0.95')
 
     # ensure crs is projected so that measurements are in meters
     if gdf.crs.is_geographic:
@@ -18,6 +21,10 @@ def get_mcp(gdf, mcp_level, projected_crs = 3395):
         gdf_projected = gdf.to_crs(epsg=projected_crs )  
     else:
         gdf_projected = gdf  
+    
+    # store information on significant location
+    cluster_id = gdf.cluster_id.unique()[0]
+    print(f'getting MCP of significant location: {cluster_id}')
 
 
     # MCP is the convex hull of those cluster points closest to the centroid
@@ -29,8 +36,11 @@ def get_mcp(gdf, mcp_level, projected_crs = 3395):
     sorted_indices = np.argsort(dist_to_centroid)
     # subset points within MCP level
     n_stp_points = len(stp_points)
-    n_stp_points_mcp = int(mcp_level * n_stp_points)  # MCP% of the points
+    n_stp_points_mcp = int(mcp_level * n_stp_points)  # MCP % of the points
     mcp_stp_points_gdf = gdf_projected.iloc[sorted_indices[:n_stp_points_mcp]] 
+    print(f'len of subst {len(mcp_stp_points_gdf)}')
+    print(f'len before {n_stp_points}')
+
 
     # get convex hull for subset of points
     mcp = mcp_stp_points_gdf.geometry.union_all().convex_hull
