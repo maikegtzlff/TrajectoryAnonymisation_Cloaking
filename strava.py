@@ -1826,48 +1826,273 @@ import mcp as mcp
 reload(mcp)
 
 #%%
-mgat_mcp = mcp.get_mcp_u(rank_clustered_stppts_red, 90, 27700)
+mcp_level = 95
+mgat_mcp = mcp.get_mcp_u(rank_clustered_stppts_red, mcp_level, 27700)
 m = mgat_mcp.explore(tiles='CartoDB Positron')
 rank_clustered_stppts_red.explore(m=m, color='red')
-m # not working, all stppts within mcp
+m 
 
 #%% figures of mcp
-#%% testing function
-mgat_mcp = get_mcp_u(rank_clustered_stppts_red, 0.90, 27700)
-print(type(mgat_mcp))
-mgat_mcp.explore(tiles='CartoDB Positron')
+# looking at one significant location
+mgat_mcp_3 = mgat_mcp[mgat_mcp['cluster_id'] == 'mgat_3'].copy()
+rank_clustered_stppts_red_3 = rank_clustered_stppts_red[rank_clustered_stppts_red['cluster_id']=='mgat_3'].copy()
 
-#%% code for figures
-# Step 6: Plot the results
-fig, ax = plt.subplots()
+mgat_mcp_3.to_crs(3857, inplace = True)
+rank_clustered_stppts_red_3.to_crs(3857, inplace = True)
+print(mgat_mcp_3.crs)
+print(rank_clustered_stppts_red_3.crs)
 
-# Plot the original points
-gdf.plot(ax=ax, color='blue', alpha=0.5, label="Original Points")
+m = mgat_mcp_3.explore(tiles='CartoDB Positron')
+rank_clustered_stppts_red_3.explore(m=m, color='red')
+m 
 
-# Plot the 95% convex hull (as a polygon)
-hull_gdf.plot(ax=ax, color='red', alpha=0.3, edgecolor='black', label="95% Convex Hull")
 
-# Plot the full convex hull of all points (for comparison)
-full_hull = gdf.geometry.union_all().convex_hull
-full_hull_polygon = full_hull
-gpd.GeoDataFrame(geometry=[full_hull_polygon], crs=gdf.crs).plot(ax=ax, color='green', alpha=0.3, edgecolor='black', linestyle='--', label="Full Convex Hull")
 
-# Plot the centroid
-ax.scatter(sigloc_centroid.x, sigloc_centroid.y, color='orange', zorder=5, label="Centroid", marker='o')
+#%% 4 subplots FIGURE EXPLAINING CLOAKING
+import warnings
+warnings.filterwarnings("ignore")
 
-# Set plot labels and title
-plt.xlabel('X')
-plt.ylabel('Y')
-plt.title('Convex Hull Covering 95% of Points (with Centroid)')
-plt.legend()
+fig, axs = plt.subplots(1, 6, figsize=(12, 4)) 
+
+# (a) trajectories at significant location
+t_segments_lines['id_day']= t_segments_lines['tid'].str.extract(r'(^[^_]*_mgat)')
+traj_3 = t_segments_lines[t_segments_lines['id_day'].isin(rank_clustered_stppts_red_3.traj_id.unique())]
+traj_3.to_crs(3857, inplace=True)
+traj_3.plot(ax=axs[0], color='black', alpha=.3, zorder=1, label='trajectory')
+
+# setting bounds to trajectories
+bounds = rank_clustered_stppts_red_3.total_bounds  # [minx, miny, maxx, maxy]
+offset=50
+offset_x = 300
+offset_y = 375
+axs[0].set_xlim(bounds[0]-offset_x, bounds[2]+offset_x)  # minx, maxx
+axs[0].set_ylim(bounds[1]-offset_y, bounds[3]+offset_y)  # miny, maxy
+
+ctx.add_basemap(axs[0], source=ctx.providers.CartoDB.PositronNoLabels, attribution=False)
+
+axs[0].set_xticks([])
+axs[0].set_yticks([])
+axs[0].set_title('(a) trajectories\n before cloaking')#, fontsize=16)
+
+scalebar = ScaleBar(1, location='lower left') 
+axs[0].add_artist(scalebar)
+
+# (b) cluster points and centroid
+# clustered stop points
+rank_clustered_stppts_red_3.plot(ax=axs[1], color='green', alpha=.3, zorder=2, label='stop point')
+# get centroid
+rank_clustered_stppts_red_3_centroid =  rank_clustered_stppts_red_3.dissolve().centroid
+rank_clustered_stppts_red_3_centroid.plot(ax=axs[1], color='green', edgecolor='white', markersize=100, alpha=1, zorder=3, label='cluster centroid', marker='*')
+
+axs[1].set_xticks([])
+axs[1].set_yticks([])
+axs[1].set_title('(b) stop points')#, fontsize=16)
+
+
+# setting bounds to trajectories
+axs[1].set_xlim(bounds[0]-offset, bounds[2]+offset)  # minx, maxx
+axs[1].set_ylim(bounds[1]-offset, bounds[3]+offset)  # miny, maxy
+
+# label for centroid
+centroid_x = rank_clustered_stppts_red_3_centroid.x
+centroid_y = rank_clustered_stppts_red_3_centroid.y
+text = axs[1].text(centroid_x + 5, centroid_y + 5, 'Centroid', fontsize=10, color='green', ha='left', va='bottom')
+text.set_path_effects([
+    path_effects.withStroke(linewidth=3, foreground='white')])
+
+
+ctx.add_basemap(axs[1], source=ctx.providers.CartoDB.PositronNoLabels, attribution=False)
+
+scalebar = ScaleBar(1, location='lower left') 
+axs[1].add_artist(scalebar)
+
+
+# (c) MCP and MCP centroid
+# clustered stop points
+rank_clustered_stppts_red_3.plot(ax=axs[2], color='green', alpha=.3, zorder=2, label='stop point')
+# add centroid
+rank_clustered_stppts_red_3_centroid.plot(ax=axs[2], color='green', edgecolor='white', markersize=100, alpha=1, zorder=3, label='cluster centroid', marker='*')
+
+# add full convex hull?
+#convex_hull = rank_clustered_stppts_red_3.geometry.union_all().convex_hull
+#gpd.GeoDataFrame(geometry=[convex_hull], crs=rank_clustered_stppts_red_3.crs).plot(ax=axs[2], color='red', alpha=0.3, edgecolor='black', linestyle='--', label='Full Convex Hull')
+
+# add MCP
+mgat_mcp_3.plot(ax=axs[2], color='red',  alpha=0.75, zorder=3, label='95% MCP')
+# get MCP centroid
+mgat_mcp_3_centroid =  mgat_mcp_3.dissolve().centroid
+mgat_mcp_3_centroid.plot(ax=axs[2], color='black', edgecolor='white', markersize=100, alpha=1, zorder=4, label='MCP centroid', marker='*')
+# label for MCP centroid
+mgat_mcp_3_centroid_x = mgat_mcp_3_centroid.x
+mgat_mcp_3_centroid_y = mgat_mcp_3_centroid.y
+text = axs[2].text(centroid_x + 5, centroid_y + 5, 'MCP centroid', fontsize=10, color='red', ha='left', va='bottom')
+text.set_path_effects([
+    path_effects.withStroke(linewidth=3, foreground='white')])
+
+axs[2].set_xticks([])
+axs[2].set_yticks([])
+axs[2].set_title(f'(c) {mcp_level}% MCP')#, fontsize=16)
+
+# setting bounds to trajectories
+axs[2].set_xlim(bounds[0]-offset, bounds[2]+offset)  # minx, maxx
+axs[2].set_ylim(bounds[1]-offset, bounds[3]+offset)  # miny, maxy
+
+ctx.add_basemap(axs[2], source=ctx.providers.CartoDB.PositronNoLabels, attribution=False)
+
+scalebar = ScaleBar(1, location='lower left') 
+axs[2].add_artist(scalebar)
+
+
+# (c) displacing MCP centroid randomly
+# B displace centroid of clustered stop points
+import c_cloaking_functions_vis as clk_area
+reload(clk_area)
+
+mgat_mcp_3_info = clk_area.get_mcp_info_f(mgat_mcp_3) # centroid as geometry, length
+# repeatedly displace centroid randomly 
+#displcd_cntrid_l = []
+#for i in range(10):
+#    mgat_mcp_3_info['randPoint_MCP'] = mgat_mcp_3_info.apply(clk_area.randPoint, axis=1) # axis=1 to apply function row-wise
+#    mgat_mcp_3_cntrid_rndm = mgat_mcp_3_info.set_geometry('randPoint_MCP', crs=mgat_mcp_3_info.crs)
+#    displcd_cntrid_l.append(mgat_mcp_3_cntrid_rndm)
+#mgat_mcp_3_displcd_cntrid_l = pd.concat(displcd_cntrid_l)
+#mgat_mcp_3_displcd_cntrid_l.reset_index(inplace=True, drop=True)
+#mgat_mcp_3_displcd_cntrid_l.reset_index(inplace=True)
+
+mgat_mcp_3.plot(ax=axs[3], color='red',  alpha=0.75, zorder=3, label='95% MCP') 
+mgat_mcp_3_displcd_cntrid_l.plot(ax=axs[3], color='red', edgecolor='white', markersize=100, alpha=0.3, zorder=4, label='displaced MCP centroid', marker='*') # # displacement not within MCP - only cloaking area must cover MCP fully
+# add label for random centroid
+#rndm_cntrid = mgat_mcp_3_displcd_cntrid_l.iloc[9]  
+rndm_cntrid = mgat_mcp_3_displcd_cntrid_l[mgat_mcp_3_displcd_cntrid_l['index']==9].copy()
+rndm_cntrid_x = rndm_cntrid['randPoint_MCP'].x
+rndm_cntrid_y = rndm_cntrid['randPoint_MCP'].y
+text = axs[3].text(rndm_cntrid_x +50, rndm_cntrid_y - 90, 'random\n centroid', fontsize=10, color='red', ha='left', va='bottom')
+text.set_path_effects([path_effects.withStroke(linewidth=3, foreground='white')])
+axs[3].annotate('', 
+                xy=(rndm_cntrid_x, rndm_cntrid_y),  # Point to the random centroid
+                xytext=(rndm_cntrid_x+50, rndm_cntrid_y - 50),  # Position of the text
+                arrowprops=dict(facecolor='red', edgecolor='red', arrowstyle='->', lw=1, alpha=0.7))
+
+# add original centroid
+mgat_mcp_3_centroid.plot(ax=axs[3], color='black', edgecolor='white', markersize=100, alpha=1, zorder=5, label='MCP centroid', marker='*')
+#text = axs[3].text(centroid_x + 5, centroid_y + 5, 'MCP centroid', fontsize=10, color='red', ha='left', va='bottom')
+#text.set_path_effects([path_effects.withStroke(linewidth=3, foreground='white')])
+
+axs[3].set_xticks([])
+axs[3].set_yticks([])
+axs[3].set_title('(d) random\n MCP centroids')#, fontsize=16)
+
+# setting bounds to trajectories
+axs[3].set_xlim(bounds[0]-offset, bounds[2]+offset)  # minx, maxx
+axs[3].set_ylim(bounds[1]-offset, bounds[3]+offset)  # miny, maxy
+
+ctx.add_basemap(axs[3], source=ctx.providers.CartoDB.PositronNoLabels, attribution=False)
+
+scalebar = ScaleBar(1, location='lower left') 
+axs[3].add_artist(scalebar)
+
+
+# (d) random cloaking radius
+# get cloaking geometries
+#import random
+#cloaking_dist = range(200,300)
+#mgat_mcp_3_displcd_cntrid_l['cloaking_geometry'] = mgat_mcp_3_displcd_cntrid_l['randPoint_MCP'].apply(lambda geom: geom.buffer(random.choice(cloaking_dist)))
+#mgat_mcp_3_clkng_area = mgat_mcp_3_displcd_cntrid_l.set_geometry('cloaking_geometry', crs=mgat_mcp_3_displcd_cntrid_l.crs)
+#mgat_mcp_3_clkng_area['cloaking_distance_m'] = (mgat_mcp_3_clkng_area['cloaking_geometry'].apply(clk_area.get_polygon_width))/2
+# ensure cloaking area covers MCP fully
+#mgat_mcp_3_clkng_area['mcp_covered'] = mgat_mcp_3_clkng_area.apply(clk_area.check_mcp_fullycloaked, axis=1)
+#mgat_mcp_3_clkng_area_covered = mgat_mcp_3_clkng_area[mgat_mcp_3_clkng_area['mcp_covered'] == True]
+#print(len(mgat_mcp_3_clkng_area_covered))
+
+# more centroids than  cloaking regions, repeat buffering for these centroids
+#if len(mgat_mcp_3_clkng_area_covered) != len(mgat_mcp_3_clkng_area):
+    # identify centroids that must be cloaked again
+#    gdf_cloakingarea_refresh = mgat_mcp_3_clkng_area[mgat_mcp_3_clkng_area['mcp_covered'] != True]
+#    print(len(gdf_cloakingarea_refresh))
+    # buffer again
+#    gdf_cloakingarea_refresh['cloaking_geometry'] = gdf_cloakingarea_refresh['randPoint_MCP'].apply(lambda geom: geom.buffer(random.choice(range(max(cloaking_dist)-50,max(cloaking_dist)))))
+#    gdf_cloakingarea_refresh_clkng_area = gdf_cloakingarea_refresh.set_geometry('cloaking_geometry', crs=gdf_cloakingarea_refresh.crs)
+#    gdf_cloakingarea_refresh_clkng_area['cloaking_distance_m'] = (gdf_cloakingarea_refresh_clkng_area['cloaking_geometry'].apply(clk_area.get_polygon_width))/2
+    # ensure cloaking area covers MCP fully
+#    gdf_cloakingarea_refresh_clkng_area['mcp_covered'] = gdf_cloakingarea_refresh_clkng_area.apply(clk_area.check_mcp_fullycloaked, axis=1)
+#    gdf_cloakingarea_refresh_clkng_area_covered = gdf_cloakingarea_refresh_clkng_area[gdf_cloakingarea_refresh_clkng_area['mcp_covered'] == True]
+#    print(len(gdf_cloakingarea_refresh_clkng_area_covered))
+
+#mgat_mcp_3_clkng_area_covered = pd.concat([mgat_mcp_3_clkng_area_covered, gdf_cloakingarea_refresh_clkng_area_covered])
+#print(len(mgat_mcp_3_clkng_area_covered))
+
+# one more time for remaining 2 displaced centroids
+#if len(mgat_mcp_3_clkng_area_covered) != len(mgat_mcp_3_clkng_area):
+#    print(len(mgat_mcp_3_clkng_area) - len(mgat_mcp_3_clkng_area_covered))
+    # identify centroids that must be cloaked again
+    #gdf_cloakingarea_refresh = mgat_mcp_3_clkng_area[mgat_mcp_3_clkng_area['mcp_covered'] != True]
+#    gdf_cloakingarea_refresh = mgat_mcp_3_clkng_area[~mgat_mcp_3_clkng_area['index'].isin(mgat_mcp_3_clkng_area_covered['index'].unique())]
+#    print(len(gdf_cloakingarea_refresh))
+    # buffer again
+#    gdf_cloakingarea_refresh['cloaking_geometry'] = gdf_cloakingarea_refresh['randPoint_MCP'].apply(lambda geom: geom.buffer(random.choice(range(max(cloaking_dist),max(cloaking_dist)+10))))
+#    gdf_cloakingarea_refresh_clkng_area = gdf_cloakingarea_refresh.set_geometry('cloaking_geometry', crs=gdf_cloakingarea_refresh.crs)
+#    gdf_cloakingarea_refresh_clkng_area['cloaking_distance_m'] = (gdf_cloakingarea_refresh_clkng_area['cloaking_geometry'].apply(clk_area.get_polygon_width))/2
+    # ensure cloaking area covers MCP fully
+#    gdf_cloakingarea_refresh_clkng_area['mcp_covered'] = gdf_cloakingarea_refresh_clkng_area.apply(clk_area.check_mcp_fullycloaked, axis=1)
+#    gdf_cloakingarea_refresh_clkng_area_covered_2 = gdf_cloakingarea_refresh_clkng_area[gdf_cloakingarea_refresh_clkng_area['mcp_covered'] == True]
+#    print(len(gdf_cloakingarea_refresh_clkng_area_covered_2))
+
+#mgat_mcp_3_clkng_area_covered = pd.concat([mgat_mcp_3_clkng_area_covered, gdf_cloakingarea_refresh_clkng_area_covered_2])
+#print(len(mgat_mcp_3_clkng_area_covered)) # one still missing, not visible on figure.
+
+# plot cloaking geometries 
+mgat_mcp_3_clkng_area_covered.plot(ax=axs[4], color='black',  alpha=0.15, zorder=2, label='random cloaking region') 
+# add mcp to show that it is covered
+mgat_mcp_3.plot(ax=axs[4], color='red',  alpha=1, zorder=1, label='95% MCP') 
+# add random centroids which serve as basis for cloaking region
+mgat_mcp_3_displcd_cntrid_l.plot(ax=axs[4], color='red', edgecolor='white', markersize=100, alpha=0.3, zorder=4, label='displaced MCP centroid', marker='*') # # displacement not within MCP - only cloaking area must cover MCP fully
+
+axs[4].set_xticks([])
+axs[4].set_yticks([])
+axs[4].set_title('(e) random\ncloaking regions')#, fontsize=16)
+
+# setting bounds to trajectories
+axs[4].set_xlim(bounds[0]-offset_x, bounds[2]+offset_x)  # minx, maxx
+axs[4].set_ylim(bounds[1]-offset_y, bounds[3]+offset_y)  # miny, maxy
+
+ctx.add_basemap(axs[4], source=ctx.providers.CartoDB.PositronNoLabels, attribution=False)
+
+scalebar = ScaleBar(1, location='lower left') 
+axs[4].add_artist(scalebar)
+
+
+# (e) cloaked trajectory
+# select one cloaking geometry
+rndm_clkg_region = mgat_mcp_3_clkng_area_covered.sample(n=1)
+# erase parts of trajectory that fall within cloaking region
+traj_3_backup = traj_3.copy()
+traj_3_backup['geometry'] = traj_3.geometry.apply(lambda x: x.difference(rndm_clkg_region.geometry.iloc[0]))
+t_cloaked = traj_3_backup[traj_3.geometry.is_valid].reset_index(drop=True)
+
+t_cloaked.plot(ax=axs[5], color='black',  alpha=0.15, zorder=2, label='cloaked_trajectory') 
+
+axs[5].set_xticks([])
+axs[5].set_yticks([])
+axs[5].set_title('(f) trajectories\n after cloaking')#, fontsize=16)
+
+# setting bounds to trajectories
+axs[5].set_xlim(bounds[0]-offset_x, bounds[2]+offset_x)  # minx, maxx
+axs[5].set_ylim(bounds[1]-offset_y, bounds[3]+offset_y)  # miny, maxy
+
+ctx.add_basemap(axs[5], source=ctx.providers.CartoDB.PositronNoLabels, attribution=False)
+
+scalebar = ScaleBar(1, location='lower left') 
+axs[5].add_artist(scalebar)
+
+#plt.tight_layout()
+plt.subplots_adjust(wspace=0.02) 
+plt.savefig(f'R:/AdvancedCloaking/Figures/{output_folder_now}/{unix_timestamp}_cloaking.svg', dpi=300, bbox_inches='tight')  
+
 plt.show()
 
-# Output the GeoDataFrame with the 95% convex hull polygon
-print(hull_gdf) # add cluster_id, rank, and level of MCP to returned gdf
 
-#%%
-m = hull_gdf.explore(tiles='CartoDB Positron')
-random_sigloc_4326.explore(m=m, color='red')
+
+
 
 
 #######################################################
