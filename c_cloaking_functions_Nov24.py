@@ -263,7 +263,7 @@ def get_repeated_cloaked_traj(n: int, t_gdf, sigloc_gdf, siglevel_list: list, mc
 
     return(cloaked_t_siglvl_gdf, t_cloaked_rpt_il_df)
 
-#%% fincal function for cloaking at different cloaking distances
+#%% final function for cloaking at different cloaking distances
 def cloaking_traj(n: int, t_gdf, sigloc_gdf, siglevel_list: list, mcp_level: int, cloakingdist_list: list, expected_crs = 3395, n_iteration = 500, m_increase = 51, cluster_id = 'cluster_id', uid = 'uid'):
     cloaked_t_l = []
     cloaked_t_rpt_il_stats_l = []
