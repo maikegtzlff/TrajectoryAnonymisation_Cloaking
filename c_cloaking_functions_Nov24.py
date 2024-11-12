@@ -132,14 +132,8 @@ def get_increased_cloakingdist(gdf_cloakingarea_refresh, m_increase, og_cloaking
     return mcp_covered_increased
  
 
-#%% 
-
-
-def get_cloaked_traj(t_gdf, sigloc_gdf, mcp_level, cloakingdist, expected_crs = 3395, n_iteration = 500, m_increase=51, cluster_id = 'cluster_id'):
-
-    # check crs is projected for all input gdf
-    t_gdf = crs_is_projected(t_gdf, projected_crs=expected_crs)
-    sigloc_gdf = crs_is_projected(sigloc_gdf, projected_crs=expected_crs)
+#%% function to generate random cloaking geometries
+def get_cloaking_geom_mcp(sigloc_gdf, mcp_level, cloakingdist, expected_crs = 3395, n_iteration = 500, m_increase=51, cluster_id = 'cluster_id'):
 
     # process data by cluster
     grouped_clusters = sigloc_gdf.groupby(cluster_id)
@@ -198,10 +192,38 @@ def get_cloaked_traj(t_gdf, sigloc_gdf, mcp_level, cloakingdist, expected_crs = 
 
 
 
-#%%
+#%% function to cloak trajectory points
+def get_cloaked_traj(t_gdf, sigloc_gdf, mcp_level: int, cloakingdist: range, expected_crs = 3395, n_iteration = 500, m_increase=51, cluster_id = 'cluster_id', uid='uid'):
+    
+    # check crs is projected for all input gdf
+    t_gdf = crs_is_projected(t_gdf, projected_crs=expected_crs)
+    sigloc_gdf = crs_is_projected(sigloc_gdf, projected_crs=expected_crs)
 
+    # cloaking: process trajectories by user
+    grouped_users = t_gdf.groupby(uid)
+    cloaked_traj_l_u = []
+    n_users = t_gdf.uid.nunique()
+    n = 0
 
-    # (2) cloaking: process trajectories by user
+    for uid, user in grouped_users:
+        n = n + 1
+        print(f'processing user {uid}, {n}/{n_users}')
+
+        # (a) get cloaking geometries
+        cloaking_geom = get_cloaking_geom_mcp(sigloc_gdf, mcp_level, cloakingdist, expected_crs, n_iteration, m_increase, cluster_id)
+        # (b) cloaking: delete trajectory point within cloaking areas
+        # identify points to remove from trajectory
+        points_intersect = gpd.sjoin(t_gdf, cloaking_geom, predicate='intersects') 
+        # removing points from trajectory
+        cloaked_t = t_gdf[~t_gdf.point_id.isin(points_intersect.point_id.unique())]
+        # add info on cloaking distance
+        cloaked_t['og_cloaking_range'] = str(cloakingdist)
+
+        cloaked_traj_l_u.append(cloaked_t)
+    
+    cloaked_traj = pd.concat(cloaked_traj_l_u)
+    return(cloaked_traj)
+
 
 
 
