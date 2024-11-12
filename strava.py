@@ -2099,17 +2099,7 @@ reload(mcp)
 %%time
 reload(clk)
 
-cloaked_t_l = []
-cloaked_t_rpt_il_stats_l = []
-
-for cdist in [range(100,151), range(200,300), range(400,500)]:
-    print(cdist)
-    cloaked_t, t_cloaked_rpt_il_stats = clk.get_repeated_cloaked_traj(5, traj_collection_tc_pts_27700, rank_clustered_stppts_27700, [2, 4, 5, 10], 95, cdist, expected_crs = 27700)
-    cloaked_t_l.append(cloaked_t)
-    cloaked_t_rpt_il_stats_l.append(t_cloaked_rpt_il_stats)
-
-cloaked_t_final = pd.concat(cloaked_t_l)
-cloaked_t_rpt_il_stats_final = pd.concat(cloaked_t_rpt_il_stats_l)
+cloaked_t_final, cloaked_t_rpt_il_stats_final = clk.cloaking_traj(5, traj_collection_tc_pts_27700, rank_clustered_stppts_27700, [2, 4, 5, 10], 95, [range(100,151), range(200,301), range(400,501)], expected_crs = 27700)
 
 cloaked_t_rpt_il_stats_final
 #%% export data
