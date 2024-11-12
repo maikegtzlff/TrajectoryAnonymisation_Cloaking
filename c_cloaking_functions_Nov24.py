@@ -15,11 +15,11 @@ reload(mcp)
 #%% function to ensure gdf is projected (--> measurments are in meters)
 def crs_is_projected(gdf, projected_crs=3395): 
     if gdf.crs.is_geographic:
-        print(f'reprojecting to EPSG:{projected_crs}')
+        #print(f'reprojecting to EPSG:{projected_crs}')
         gdf_projected = gdf.to_crs(epsg=projected_crs )  
         return(gdf_projected)
     else:
-        print(f'input is projected, {gdf.crs}')
+        #print(f'input is projected, {gdf.crs}')
         return(gdf)
 
 
@@ -76,7 +76,7 @@ def check_mcp_fullycloaked(row):
 
 #%% function to repeat cloaking up to 500 times or until MCP is covered
 def get_repeat_cloaking_geom(gdf_cloakingarea_refresh, cloakingdist, n_iteration):
-    print('         not all MCPs covered by random cloaking area, re-try up to 500 times')
+    #print('         not all MCPs covered by random cloaking area, re-try up to 500 times')
     # genereate cloaking area until MCP is covered
     i_loop = 0
     covered_arefresh = []
@@ -84,7 +84,7 @@ def get_repeat_cloaking_geom(gdf_cloakingarea_refresh, cloakingdist, n_iteration
     while i_loop <= n_iteration and not gdf_cloakingarea_refresh['mcp_covered'].all():
         # The loop will terminate when either i_loop reaches 500 or all values in 'mcp_covered' are True
         i_loop = i_loop + 1
-        print(f'            iteration: {i_loop}')
+        #print(f'            iteration: {i_loop}')
         # (1a) generate random cloaking area
         # set geometry to MCP centroid
         gdf_cloakingarea_refresh.set_geometry('mcp_centroid_geometry', inplace=True)
@@ -101,8 +101,8 @@ def get_repeat_cloaking_geom(gdf_cloakingarea_refresh, cloakingdist, n_iteration
 
         #print('mcp covered', gdf_cloakingarea_refresh['mcp_covered'].all())
         #print(' ')
-        if i_loop == n_iteration:
-            print(f'stopped while loop after {i_loop}th iteration')
+        #if i_loop == n_iteration:
+            #print(f'stopped while loop after {i_loop}th iteration')
 
         # add MCPs covered in while loop to df
         covered_arefresh_df = pd.concat(covered_arefresh, ignore_index=True)
@@ -111,7 +111,7 @@ def get_repeat_cloaking_geom(gdf_cloakingarea_refresh, cloakingdist, n_iteration
 
 #%% function to increase cloaking distance by 50m
 def get_increased_cloakingdist(gdf_cloakingarea_refresh, m_increase, og_cloakingdist_m, n_iteration):
-    print(f'must increase buffer distance to cover MCP, increasing by {m_increase}m')
+    #print(f'must increase buffer distance to cover MCP, increasing by {m_increase}m')
     # keep increasing until all MCP are covered
     # while - must be covered at some point, right?
     mcp_covered = []
@@ -121,7 +121,7 @@ def get_increased_cloakingdist(gdf_cloakingarea_refresh, m_increase, og_cloaking
         min_cloakingdist =  max(og_cloakingdist_m) 
         max_cloakingdist =  min_cloakingdist + m_increase
         cloakingdist_m = range(min_cloakingdist, max_cloakingdist)
-        print(f'range of increased cloaking distance {cloakingdist_m}')
+        #print(f'range of increased cloaking distance {cloakingdist_m}')
 
         # repeat up to 500 times before adding 50m again
         covered_arefresh_df, gdf_cloakingarea_refresh = get_repeat_cloaking_geom(gdf_cloakingarea_refresh, cloakingdist_m, n_iteration)
@@ -143,7 +143,7 @@ def get_cloaking_geom_mcp(sigloc_gdf, mcp_level, cloakingdist, expected_crs = 33
 
     for cluster_id, cluster in grouped_clusters:
         n = n + 1
-        print(f'processing significant location {cluster_id}, {n}/{n_sigloc}')
+        #print(f'processing significant location {cluster_id}, {n}/{n_sigloc}')
 
         # (1) get cloaking geometry
         # (1a) get polygon representing the significant location/cluster
