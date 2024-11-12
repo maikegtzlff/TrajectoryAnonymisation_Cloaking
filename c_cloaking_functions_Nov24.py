@@ -1,0 +1,219 @@
+#%% import libraries
+import pandas as pd
+import math
+import random
+import geopandas as gpd
+from shapely.geometry import Polygon
+from shapely.affinity import translate
+from shapely import Point
+
+import c_mcp as mcp
+
+from importlib import reload
+reload(mcp)
+
+#%% function to ensure gdf is projected (--> measurments are in meters)
+def crs_is_projected(gdf, projected_crs=3395): 
+    if gdf.crs.is_geographic:
+        print(f'reprojecting to EPSG:{projected_crs}')
+        gdf_projected = gdf.to_crs(epsg=projected_crs )  
+        return(gdf_projected)
+    else:
+        print(f'input is projected, {gdf.crs}')
+        return(gdf)
+
+
+#%% Grant's final randpoint function
+# https://github.com/ptal-io/locationprivacy/blob/main/notebooks/Geomasking.ipynb
+# This function expects a Shapely Point geometry and Buffer radius as input.
+def randPoint(row):
+    # maximum displacement = half the widest length of the mcp
+    # maximum displacement = half the widest length of the mcp
+    # gdf.geometry.name
+    pt = row['mcp_centroid_geometry']
+    maxdisplcmnt=row['length_ll_m']/2
+    mindisplcmnt = 0
+    
+    # Determine radius as the buffer multiplied by a random decimal value between 0 and 1
+    r = (maxdisplcmnt-mindisplcmnt) * random.random() + mindisplcmnt    
+
+    # Generate a random angle (in radians)
+    theta = math.degrees(random.random() * 2 * math.pi)
+    
+    # The random longitude and latitude can then be calculated
+    long_rand = pt.x + r * math.cos(theta)
+    lat_rand = pt.y + r * math.sin(theta)
+    
+    # Return the random Point geometry
+    #print('generated random point')
+    return pd.Series({'rndpt': Point(long_rand, lat_rand)})
+
+#%% function to get cloaking radius
+def get_polygon_width(polygon):
+    if polygon.is_empty:
+        return 0
+    minx, miny, maxx, maxy = polygon.bounds
+    return(maxx - minx)
+
+#%% function to generate cloaking geometry
+def get_cloaking_geom(mcp_sigloc_centroid, cloakingdist: range):
+    # (a) displace centroid
+    mcp_sigloc_centroid['randPoint_MCP'] = mcp_sigloc_centroid.apply(randPoint, axis=1) # axis=1 to apply function row-wise
+    mcp_cntrid_rndm = mcp_sigloc_centroid.set_geometry('randPoint_MCP', crs=mcp_sigloc_centroid.crs) # crs same as input
+    
+    # (b) buffer displaced centroid within range
+    mcp_cntrid_rndm['cloaking_geometry'] = mcp_cntrid_rndm['randPoint_MCP'].apply(lambda geom: geom.buffer(random.choice(cloakingdist)))
+    mcp_cntrid_rndm_buffered = mcp_cntrid_rndm.set_geometry('cloaking_geometry', crs=mcp_cntrid_rndm.crs)
+    # add info on cloaking distance to df
+    mcp_cntrid_rndm_buffered['range_cloaking_distance_m'] = str(cloakingdist)
+    mcp_cntrid_rndm_buffered['cloaking_distance_m'] = (mcp_cntrid_rndm_buffered['cloaking_geometry'].apply(get_polygon_width))/2
+
+    return mcp_cntrid_rndm_buffered
+
+#%% function to check whether cloaking area fully coveres MCP
+def check_mcp_fullycloaked(row):
+    mcp_geom = row['mcp_geometry']
+    cloaking_geom = row['cloaking_geometry']
+    contains = cloaking_geom.contains(mcp_geom)
+    return pd.Series({'mcp_covered': contains})
+
+#%% function to repeat cloaking up to 500 times or until MCP is covered
+def get_repeat_cloaking_geom(gdf_cloakingarea_refresh, cloakingdist, n_iteration):
+    print('         not all MCPs covered by random cloaking area, re-try up to 500 times')
+    # genereate cloaking area until MCP is covered
+    i_loop = 0
+    covered_arefresh = []
+
+    while i_loop <= n_iteration and not gdf_cloakingarea_refresh['mcp_covered'].all():
+        # The loop will terminate when either i_loop reaches 500 or all values in 'mcp_covered' are True
+        i_loop = i_loop + 1
+        print(f'            iteration: {i_loop}')
+        # (1a) generate random cloaking area
+        # set geometry to MCP centroid
+        gdf_cloakingarea_refresh.set_geometry('mcp_centroid_geometry', inplace=True)
+        # generate cloaking area again
+        gdf_cloakingarea_refresh = get_cloaking_geom(gdf_cloakingarea_refresh, cloakingdist)
+        # (2a) make sure condition is met
+        gdf_cloakingarea_refresh['mcp_covered'] = gdf_cloakingarea_refresh.apply(check_mcp_fullycloaked, axis=1)
+        # store and remove MCPs that are covered
+        gdf_cloakingarea_coveredarefresh = gdf_cloakingarea_refresh[gdf_cloakingarea_refresh['mcp_covered'] == True]
+        gdf_cloakingarea_coveredarefresh['mcp_covered_loop'] = i_loop
+        covered_arefresh.append(gdf_cloakingarea_coveredarefresh)
+        #print(f'number of MCPs covered in {i_loop}th try:', len(gdf_cloakingarea_coveredarefresh))
+        gdf_cloakingarea_refresh = gdf_cloakingarea_refresh[gdf_cloakingarea_refresh['mcp_covered'] != True]
+
+        #print('mcp covered', gdf_cloakingarea_refresh['mcp_covered'].all())
+        #print(' ')
+        if i_loop == n_iteration:
+            print(f'stopped while loop after {i_loop}th iteration')
+
+        # add MCPs covered in while loop to df
+        covered_arefresh_df = pd.concat(covered_arefresh, ignore_index=True)
+
+        return covered_arefresh_df, gdf_cloakingarea_refresh
+
+#%% function to increase cloaking distance by 50m
+def get_increased_cloakingdist(gdf_cloakingarea_refresh, m_increase, og_cloakingdist_m, n_iteration):
+    print(f'must increase buffer distance to cover MCP, increasing by {m_increase}m')
+    # keep increasing until all MCP are covered
+    # while - must be covered at some point, right?
+    mcp_covered = []
+
+    while not gdf_cloakingarea_refresh['mcp_covered'].all():
+        # increase the maximum input range to the new minimum, add n_increase (i.e., 50m) as the new maximum
+        min_cloakingdist =  max(og_cloakingdist_m) 
+        max_cloakingdist =  min_cloakingdist + m_increase
+        cloakingdist_m = range(min_cloakingdist, max_cloakingdist)
+        print(f'range of increased cloaking distance {cloakingdist_m}')
+
+        # repeat up to 500 times before adding 50m again
+        covered_arefresh_df, gdf_cloakingarea_refresh = get_repeat_cloaking_geom(gdf_cloakingarea_refresh, cloakingdist_m, n_iteration)
+        covered_arefresh_df['mcp_covered_witin_input_range'] = False
+        mcp_covered.append(covered_arefresh_df)
+        
+    mcp_covered_increased = pd.concat(mcp_covered, ignore_index=True)
+    return mcp_covered_increased
+ 
+
+#%% 
+
+
+def get_cloaked_traj(t_gdf, sigloc_gdf, mcp_level, cloakingdist, expected_crs = 3395, n_iteration = 500, m_increase=51, cluster_id = 'cluster_id'):
+
+    # check crs is projected for all input gdf
+    t_gdf = crs_is_projected(t_gdf, projected_crs=expected_crs)
+    sigloc_gdf = crs_is_projected(sigloc_gdf, projected_crs=expected_crs)
+
+    # process data by cluster
+    grouped_clusters = sigloc_gdf.groupby(cluster_id)
+    mcp_l = []
+    n_sigloc = sigloc_gdf.cluster_id.nunique()
+    n = 0
+
+    for cluster_id, cluster in grouped_clusters:
+        n = n + 1
+        print(f'processing significant location {cluster_id}, {n}/{n_sigloc}')
+
+        # (1) get cloaking geometry
+        # (1a) get polygon representing the significant location/cluster
+        mcp_sigloc_poly = mcp.get_mcp(cluster, mcp_level) # returns MCP geometry, cluster_id and rank, mcp_level and mcp area
+        # (1b) get cloaking geometry
+        # get centroid and width of mcp
+        mcp_sigloc_centroid_gdf = mcp.get_mcp_info(mcp_sigloc_poly) # returns centroid geometry of MCP, as well as info on longest line
+        
+        # randomly displace and buffer centroid to get cloaking geometry
+        cloaking_geom = get_cloaking_geom(mcp_sigloc_centroid_gdf, cloakingdist)
+        # ensure cloaking_geom covers MCP fully
+        cloaking_geom['mcp_covered'] = cloaking_geom.apply(check_mcp_fullycloaked, axis=1)
+        # store geometries that contain mcp
+        gdf_cloakingarea_covered = cloaking_geom[cloaking_geom['mcp_covered'] == True]
+        # for some users/trajectories, the first random cloaking area might cover all MCPs
+        # for others, cloaking areas have to be generated again
+        gdf_cloakingarea_covered['mcp_covered_loop'] = 0
+        gdf_cloakingarea_refresh = cloaking_geom[cloaking_geom['mcp_covered'] != True]
+        
+        if not gdf_cloakingarea_refresh.empty:
+            # repeat cloaking geometry generation up to 500 times
+            covered_arefresh_df, gdf_cloakingarea_nocoverage = get_repeat_cloaking_geom(gdf_cloakingarea_refresh, cloakingdist, n_iteration)
+            # add cloaking geometry to df
+            gdf_cloakingarea_covered_final = pd.concat([gdf_cloakingarea_covered, covered_arefresh_df], ignore_index=True)
+            gdf_cloakingarea_covered_final['mcp_covered_witin_input_range'] = True
+
+            # repeated cloaking area generation 500 times, what if buffer still does not cover MCP?
+            # inrecase buffer distance by 50m
+            if not gdf_cloakingarea_nocoverage.empty:
+                 gdf_cloakingarea_covered_increase = get_increased_cloakingdist(gdf_cloakingarea_nocoverage, m_increase, cloakingdist, n_iteration)
+                 gdf_cloakingarea_covered_final = pd.concat([gdf_cloakingarea_covered_final, gdf_cloakingarea_covered_increase], ignore_index=True)
+
+        # no need to repeat cloaking area generation?
+        else:
+            gdf_cloakingarea_covered_final = gdf_cloakingarea_covered.copy()
+            gdf_cloakingarea_covered_final['mcp_covered_witin_input_range'] = True
+      
+   
+
+
+# test function
+        mcp_l.append(gdf_cloakingarea_covered_final)
+    return mcp_l
+test = get_cloaked_traj(traj_collection_tc_pts_27700, rank_clustered_stppts_27700, 95, range(50,100), 27700)
+#%%
+test_cloaking_geom = pd.concat(test)
+m= test_cloaking_geom.explore(tiles='CartoDB Positron')
+mcp_27700.explore(m=m, color='red')
+
+#%%
+
+
+        # (1c) ensure cloaking geometry covers MCP fully
+
+        # store cloaking geometry
+        #mcp_l.append(mcp_sigloc)
+        
+
+    #mcp_sigloc_poly = pd.concat(mcp_l)
+
+    # (2) cloaking: process trajectories by user
+
+
+
