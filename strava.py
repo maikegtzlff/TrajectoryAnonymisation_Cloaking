@@ -2099,9 +2099,12 @@ reload(mcp)
 %%time
 reload(clk)
 
-cloaked_t_final, cloaked_t_rpt_il_stats_final = clk.cloaking_traj(5, traj_collection_tc_pts_27700, rank_clustered_stppts_27700, [2, 4, 5, 10], 95, [range(100,151), range(200,301), range(400,501)], expected_crs = 27700)
+cloaked_t_final, t_cloaked_rpt_il_df = clk.cloaking_traj(10, traj_collection_tc_pts_27700, rank_clustered_stppts_27700, [2, 4, 5, 10], 95, [range(100,151), range(200,301), range(400,501)], expected_crs = 27700)
 
+#%%
+cloaked_t_rpt_il_stats_final = t_cloaked_rpt_il_df.groupby(['uid', 'siglvl', 'og_cloaking_range'])['il_per_u'].agg(['median', 'min', 'max', 'std']).reset_index()
 cloaked_t_rpt_il_stats_final
+
 #%% export data
 %%time
 cloaked_t_rpt_il_stats_final.to_csv('R:/AdvancedCloaking/stats/t_cloaked_95mcp_rpt_il_stats.csv', index=False)
