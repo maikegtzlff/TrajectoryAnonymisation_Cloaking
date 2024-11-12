@@ -193,7 +193,7 @@ def get_cloaking_geom_mcp(sigloc_gdf, mcp_level, cloakingdist, expected_crs = 33
 
 
 #%% function to cloak trajectory points
-def get_cloaked_traj(t_gdf, sigloc_gdf, siglevel, mcp_level: int, cloakingdist: range, expected_crs = 3395, n_iteration = 500, m_increase=51, cluster_id = 'cluster_id', uid='uid'):
+def get_cloaked_traj(t_gdf, sigloc_gdf, siglevel: int, mcp_level: int, cloakingdist: range, expected_crs = 3395, n_iteration = 500, m_increase=51, cluster_id = 'cluster_id', uid='uid'):
     
     # check crs is projected for all input gdf
     t_gdf = crs_is_projected(t_gdf, projected_crs=expected_crs)
@@ -222,6 +222,7 @@ def get_cloaked_traj(t_gdf, sigloc_gdf, siglevel, mcp_level: int, cloakingdist: 
         # removing points from trajectory
         cloaked_t = t_gdf[~t_gdf.point_id.isin(points_intersect.point_id.unique())]
         # add info on cloaking distance and sig level
+        cloaked_t['mcp_per'] = mcp_level
         cloaked_t['og_cloaking_range'] = str(cloakingdist)
         cloaked_t['siglvl'] = siglevel
 
