@@ -2099,50 +2099,20 @@ reload(mcp)
 %%time
 reload(clk)
 
-n = 5
-t_cloaked_95mcp_100_l_il = []
+cloaked_t_l = []
+cloaked_t_rpt_il_stats_l = []
 
-# for different ranges
+for cdist in [range(100,151), range(200,300), range(400,500)]:
+    print(cdist)
+    cloaked_t, t_cloaked_rpt_il_stats = clk.get_repeated_cloaked_traj(5, traj_collection_tc_pts_27700, rank_clustered_stppts_27700, [2, 4, 5, 10], 95, cdist, expected_crs = 27700)
+    cloaked_t_l.append(cloaked_t)
+    cloaked_t_rpt_il_stats_l.append(t_cloaked_rpt_il_stats)
 
-for i in range(n):
-    print(f'iteration {i}')
+cloaked_t_final = pd.concat(cloaked_t_l)
+cloaked_t_rpt_il_stats_final = pd.concat(cloaked_t_rpt_il_stats_l)
 
-    cloaked_t_siglvl_l = []
-    for siglvl in [2,4,5,10]:
-        cloaked_t = clk.get_cloaked_traj(traj_collection_tc_pts_27700, rank_clustered_stppts_27700, siglvl, 95, range(100,151), expected_crs = 27700, n_iteration = 500, m_increase=51, cluster_id = 'cluster_id', uid='uid')
-        cloaked_t_siglvl_l.append(cloaked_t)
-    cloaked_t_siglvl_gdf = pd.concat(cloaked_t_siglvl_l) # cloaked trajectories, by sig level and range
-    # add info on mcp
-    il = cloaked_t_siglvl_gdf.groupby(['uid', 'siglvl', 'og_cloaking_range'])['il_per_u'].unique().reset_index()
-    il['il_per_u'] = il['il_per_u'].astype(float)
-    il['iteration']=i
-    t_cloaked_95mcp_100_l_il.append(il)
-
-t_cloaked_95mcp_100_l_il_df = pd.concat(t_cloaked_95mcp_100_l_il, ignore_index=True) # information loss for each sig level and range and iteration
-# get median, min, max, std information loss
-t_cloaked_95mcp_100_l_il_stats = t_cloaked_95mcp_100_l_il_df.groupby(['uid', 'siglvl', 'og_cloaking_range'])['il_per_u'].agg(['median', 'min', 'max', 'std']).reset_index()
-t_cloaked_95mcp_100_l_il_stats
-#%%
-cloaked_t_siglvl_gdf.head()
+cloaked_t_rpt_il_stats_final
 #%% export data
 %%time
-t_cloaked_95mcp_100_l_il_stats.to_csv('R:/AdvancedCloaking/stats/t_cloaked_95mcp_1000_l_il_stats.csv', index=False)
-cloaked_t_siglvl_gdf.to_parquet('output/cloaked/strava_cloaked_95mcp_r100150.parquet', engine='pyarrow')  # or 'fastparquet'
-
-    
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
+cloaked_t_rpt_il_stats_final.to_csv('R:/AdvancedCloaking/stats/t_cloaked_95mcp_rpt_il_stats.csv', index=False)
+cloaked_t_final.to_parquet('output/cloaked/strava_cloaked_95mcp.parquet', engine='pyarrow')  
