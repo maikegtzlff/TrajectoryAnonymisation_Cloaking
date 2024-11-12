@@ -219,7 +219,13 @@ def get_cloaked_traj(t_gdf, sigloc_gdf, mcp_level: int, cloakingdist: range, exp
         # add info on cloaking distance
         cloaked_t['og_cloaking_range'] = str(cloakingdist)
 
+        # (c) calculate some metrics after cloaking
+        # (c1) information loss
+        cloaked_t['il_per_u']= round((abs(len(t_gdf) -  len(cloaked_t)) / len(t_gdf)) * 100, 2)
+
+
         cloaked_traj_l_u.append(cloaked_t)
+
     
     cloaked_traj = pd.concat(cloaked_traj_l_u)
     return(cloaked_traj)
