@@ -1807,7 +1807,7 @@ t_segments_poi_removed[t_segments_poi_removed['id_day'] == t1_tid].explore() # w
 ###################################################
 
 #%% CALCULATE MCP
-import mcp as mcp
+import c_mcp as mcp
 reload(mcp)
 
 #%%
@@ -2087,139 +2087,38 @@ t_cloaked.explore(m=m, color='red')
 
 
 #%% CLOAKING
-import c_cloaking_functions_vis as clk_area
-# cloak one user multiple times to show how cloaking area changes
-# trajectories to be cloaked: t_segments_poi_removed
-# significant locations (clustered stop points): rank_clustered_stppts_3857 
-print(t_segments_poi_removed.crs)
-print(rank_clustered_stppts_3857.crs)
-print(mgat_mcp.crs)
+import c_cloaking_functions_Nov24 as clk
+reload(clk)
+reload(mcp)
+#%% 
+%%time
+cloaked_t = clk.get_cloaked_traj(traj_collection_tc_pts_27700, rank_clustered_stppts_27700, 95, range(100,151), expected_crs = 27700, n_iteration = 500, m_increase=51, cluster_id = 'cluster_id', uid='uid')
+print(f'information loss {round((abs(len(traj_collection_tc_pts_27700) -  len(cloaked_t)) / len(traj_collection_tc_pts_27700)) * 100, 2)}%')
 
-#%% CLOAKING MANUALLY
-# (1) use local crs, so units are m
-traj_collection_tc_pts_27700 = t_segments_poi_removed.to_crs(27700)
-rank_clustered_stppts_27700 = rank_clustered_stppts_3857.to_crs(27700)
-mcp_27700 = mgat_mcp.to_crs(27700)
-print(traj_collection_tc_pts_27700.crs)
-print(rank_clustered_stppts_27700.crs)
-print(mcp_27700.crs)
+#%% repeat cloaking 100 times to look at median information (and other metrics)
+%%time
+t_cloaked_95mcp_100_l = []
 
-#%%
-# (2) get centroid of MCP
-#mcp_27700['MCP_type'] = '95% MCP' aka ['mcp level']
-mcp_27700_centroid = clk_area.get_mcp_info_f(mcp_27700) # centroid as geometry, length
-mcp_27700_centroid.explore(tiles='CartoDB Positron')
+for i in range(5):
+    print(f'iteration {i}')
+    cloaked_t = clk.get_cloaked_traj(traj_collection_tc_pts_27700, rank_clustered_stppts_27700, 95, range(100,151), expected_crs = 27700, n_iteration = 500, m_increase=51, cluster_id = 'cluster_id', uid='uid')
+    # calcualte information loss
+    il = round((abs(len(traj_collection_tc_pts_27700) -  len(cloaked_t)) / len(traj_collection_tc_pts_27700)) * 100, 2)
+    il_df = pd.DataFrame({
+        'uid':[]
+        'iteration': [i],
+        'il_per': [il],
+        'cloaking_dist': [str(range(100,151))]})
 
-#%%  (3) randomly displace MCP centroid and buffer
-mcp_cntrid_clk = clk_area.get_cloakingbuffer_range(mcp_27700_centroid, range(100,151), 27700)
-mcp_cntrid_clk.explore(tiles='CartoDB Positron')
-# randPoint_MCP is randomly displaced centroid
+    t_cloaked_95mcp_100_l.append(il_df)
+t_cloaked_95mcp_100_l_df = pd.concat(t_cloaked_95mcp_100_l, ignore_index=True)
 
-#%% is MCP full covered by cloaking area? or is this ensured later?
-m = mcp_cntrid_clk.explore(tiles='CartoDB Positron')
-mcp_27700.explore(m=m, color='red')
-# not fully covered yet! 
-
-
-#%% (3a) repeat process multiple times to showcase extreme displacements
-
-
-
-
-
-
-#%%
-#%% cloaking the same significant locations multiple times to visualise randomness effect
-# ensure mcp geometry is set to polygon
-mcp_gdf_poly = cp_gdf.copy() #.set_geometry('mcp_geometry')
-mcp_gdf_poly.geometry
-#%%
-traj_u = traj_gdf_nf_a_2193[traj_gdf_nf_a_2193['uid'] == '05001957978e7d64c4c542c191feb5e9d5365a13']
-mcp_gdf_poly_u_1 = mcp_gdf_poly[mcp_gdf_poly['cluster_id'] == traj_u.uid.unique()[0] + '_1']
-c_dist_stp_r10_u_1 = c_dist_stp_r10[c_dist_stp_r10['cluster_id'] == traj_u.uid.unique()[0] + '_1'] 
-c_dist_stp_r10_u_1
-#%% trajectory sample clipped to 2km around the cluster centroid
-traj_u_r = gpd.read_file('output/UberNear/oneuser/user_clipped.geojson')
-
-
-#%%
-print(c_dist_stp_r10_u_1.geometry_centroid.nunique())
-c = c_dist_stp_r10_u_1.drop_duplicates(subset='geometry_centroid')
-c_gdf = gpd.GeoDataFrame(c, geometry = gpd.points_from_xy(c.centroid_lng_2193, c.centroid_lat_2193), crs='EPSG:2193') 
-c_gdf
-#c.set_geometry('geometry_centroid')
-#c.geometry
-
-
-#%% repeat cloaking 100 times
-cp_gdf = gpd.read_file('output/UberNear/displacement/mcp/sfdf_cp_2.gpkg')
-cp_gdf['centroid_type']='95mcp_centroid'
-mcp_gdf_poly = cp_gdf.copy()
-
-t_cloaked_95mcp_100_1_l = []
-t_cloakingarea_95mcp_100_1_l = []
-
-for i in range(50):
-    t_cloaked_95mcp_100_1,  t_cloakingarea_95mcp_100_1= clk_area.get_cloaked_traj(traj_u, c_dist_stp_r10, mcp_gdf_poly, 100, 1)
-    t_cloaked_95mcp_100_1['iteration'] = i
-    t_cloakingarea_95mcp_100_1['iteration'] = i
-
-    t_cloaked_95mcp_100_1_l.append(t_cloaked_95mcp_100_1)
-    t_cloakingarea_95mcp_100_1_l.append(t_cloakingarea_95mcp_100_1)
-    # geometry problem 
-    # setting geometry does not work
-    # mcp_gdf_poly = mcp_gdf_poly.set_geometry('mcp_geometry')
-    # reload mcp with raw geometry
-    mcp_gdf_poly = cp_gdf.copy()
-
-t_cloaked_95mcp_100_1_l_gdf = pd.concat(t_cloaked_95mcp_100_1_l, ignore_index=True)
-t_cloakingarea_95mcp_100_1_l_gdf = pd.concat(t_cloakingarea_95mcp_100_1_l, ignore_index=True)
-t_cloakingarea_95mcp_100_1_l_gdf.head()
-
+print('min information loss', t_cloaked_95mcp_100_l_df.il_per.min(), '%')
+print(f'median information loss {t_cloaked_95mcp_100_l_df.il_per.median()}%')
+print(f'max information loss {t_cloaked_95mcp_100_l_df.il_per.max()}%')
+t_cloaked_95mcp_100_l_df.head()
 
 ####
-#%% map cloaking area and mcp
-m = t_cloakingarea_95mcp_100_1_l_gdf.head().explore(legend = False, style_kwds={"fillOpacity": 0.1})
-traj_u.explore(m=m, column='tid', cmap='viridis', legend=False, style_kwds={"fillOpacity": 0.5})
-mcp_gdf_poly_u_1.explore(m=m, color='red')
-
-
-#%% plot cloaking area
-#%% runs forever
-%%time
-mcp_gdf_poly_u_1.set_geometry('mcp_geometry', inplace=True)
-mcp_gdf_poly_u_1.to_file('output/UberNear/oneuser/mcp_u.geojson', driver="GeoJSON")
-
-#%%
-#mcp_gdf_poly_u_1.set_geometry('mcp_geometry', inplace=True)
-
-# Plot trajectory points with transparency
-ax = traj_u_r.plot(color='black', alpha=0.1, markersize=25, label='trajectory')
-
-# Plot polygons with transparency
-t_cloakingarea_95mcp_100_1_l_gdf.head(15).plot(ax=ax, color='blue', alpha=0.1, edgecolor='black', figsize=(10, 6), label='random 100 cloaking area')
-mcp_gdf_poly_u_1.plot(ax=ax, color='red', alpha=0.5, label='95% MCP')
-
-# Set axis limits etc
-ax.set_xlim(1.7685*1e6, 1.7689*1e6)
-ax.set_ylim(-100+5.88e6, 200+5.88e6)
-ax.set_xticks([])
-ax.set_yticks([])
-#ax.legend(['trajectory', '95% MCP', 'randomly placed 100m cloaking area '])
-
-# add custom legend
-from matplotlib.lines import Line2D
-legend_elements = [
-    Line2D([0], [0], color='blue', lw=8, alpha=0.1, label='possible cloaking areas'),
-    Line2D([0], [0], color='red', lw=8, alpha=0.5, label='95% MCP'),
-    Line2D([0], [0], marker='o', color='w', alpha=0.1, label='trajectory', markerfacecolor='black', markersize=5),
-]
-ax.legend(handles=legend_elements, loc='upper right')
-
-
-
-# show plot
-plt.show()
 
 
 
@@ -2235,74 +2134,3 @@ plt.show()
 
 
 
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-#%% GET SUBTRAJETORIES TO REMOVE
-#%% SPLIT TRAJECTORYIES AT GAPS
-# 1 observation gap spillter
-# split the trajectory where then are no observations for at least two minutes
-from datetime import datetime, timedelta
-split = mpd.ObservationGapSplitter(traj_collection_bc).split(gap=timedelta(minutes=2))
-split # 183 trajectories
-
-#%% 2 Stop splitter
-# split the trajectory where observations stay within 30 meters for at least 1 minute
-# could discard created trajectories that are shorter than 500 meters long
-split_stops = mpd.StopSplitter(split).split(max_diameter=65, min_duration=timedelta(minutes=3))#, min_length=500)
-split_stops
-#%%
-split_stops_lines = split_stops.to_traj_gdf()
-#%%
-split_stops_lines.explore()
-#%% align stop segments with subtrajectories
-#%%
-m = split_stops_lines.explore(color='black')
-strava_stop_segments_tc_lines.explore(m=m, alpha=.5)
-
-#%% stop segnents and trajectories should perfectly align -> spatial join to get sub trajectory id?
-# problem: temporal (and multiple users) - spatial join based on each original tid?
-joined_lines = gpd.sjoin(split_stops_lines, strava_stop_segments_tc_lines, how='inner', predicate='intersects', lsuffix='_split', rsuffix='_stopsegment')
-print(len(split_stops_lines))
-print(len(strava_stop_segments_tc_lines))
-print(len(joined_lines))
-print(joined_lines.duplicated(subset=['tid__split']))
-#joined_lines.explore()
-joined_lines.head()
-
-#%% #look at one trajectory
-strava_stop_segments_tc_lines.head()
-
-#%% look at points instead of lines
-
-
-
-
-
-
-
-
-
-
-
-
-#%% remove trajectory segments if they fall within buffered outline of POI building
