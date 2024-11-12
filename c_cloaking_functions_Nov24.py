@@ -260,9 +260,8 @@ def get_repeated_cloaked_traj(n: int, t_gdf, sigloc_gdf, siglevel_list: list, mc
     t_cloaked_rpt_il_df = pd.concat(t_cloaked_rpt_l_il, ignore_index=True) # information loss for each sig level and range and iteration
 
     # get median, min, max, std information loss
-    t_cloaked_rpt_il_stats = t_cloaked_rpt_il_df.groupby(['uid', 'siglvl', 'og_cloaking_range'])['il_per_u'].agg(['median', 'min', 'max', 'std']).reset_index()
 
-    return(cloaked_t_siglvl_gdf, t_cloaked_rpt_il_stats)
+    return(cloaked_t_siglvl_gdf, t_cloaked_rpt_il_df)
 
 #%% fincal function for cloaking at different cloaking distances
 def cloaking_traj(n: int, t_gdf, sigloc_gdf, siglevel_list: list, mcp_level: int, cloakingdist_list: list, expected_crs = 3395, n_iteration = 500, m_increase = 51, cluster_id = 'cluster_id', uid = 'uid'):
