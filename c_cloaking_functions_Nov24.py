@@ -193,7 +193,7 @@ def get_cloaking_geom_mcp(sigloc_gdf, mcp_level, cloakingdist, expected_crs = 33
 
 
 #%% function to cloak trajectory points
-def get_cloaked_traj(t_gdf, sigloc_gdf, mcp_level: int, cloakingdist: range, expected_crs = 3395, n_iteration = 500, m_increase=51, cluster_id = 'cluster_id', uid='uid'):
+def get_cloaked_traj(t_gdf, sigloc_gdf, siglevel, mcp_level: int, cloakingdist: range, expected_crs = 3395, n_iteration = 500, m_increase=51, cluster_id = 'cluster_id', uid='uid'):
     
     # check crs is projected for all input gdf
     t_gdf = crs_is_projected(t_gdf, projected_crs=expected_crs)
@@ -212,14 +212,18 @@ def get_cloaked_traj(t_gdf, sigloc_gdf, mcp_level: int, cloakingdist: range, exp
         # (a) get cloaking geometries
         # subset sig loc by user
         sigloc_gdf_u = sigloc_gdf[sigloc_gdf['uid']==uid]
-        cloaking_geom = get_cloaking_geom_mcp(sigloc_gdf_u, mcp_level, cloakingdist, expected_crs, n_iteration, m_increase, cluster_id)
+        # subset sig loc by significance level
+        sigloc_gdf_u_siglvl = sigloc_gdf_u[sigloc_gdf_u['rank'] <= siglevel]
+        cloaking_geom = get_cloaking_geom_mcp(sigloc_gdf_u_siglvl, mcp_level, cloakingdist, expected_crs, n_iteration, m_increase, cluster_id)
+        
         # (b) cloaking: delete trajectory point within cloaking areas
         # identify points to remove from trajectory
         points_intersect = gpd.sjoin(t_gdf, cloaking_geom, predicate='intersects') 
         # removing points from trajectory
         cloaked_t = t_gdf[~t_gdf.point_id.isin(points_intersect.point_id.unique())]
-        # add info on cloaking distance
+        # add info on cloaking distance and sig level
         cloaked_t['og_cloaking_range'] = str(cloakingdist)
+        cloaked_t['siglvl'] = siglevel
 
         # (c) calculate some metrics after cloaking
         # (c1) information loss
@@ -231,56 +235,3 @@ def get_cloaked_traj(t_gdf, sigloc_gdf, mcp_level: int, cloakingdist: range, exp
     
     cloaked_traj = pd.concat(cloaked_traj_l_u)
     return(cloaked_traj)
-
-
-#%% by significance level
-def get_cloaked_traj_sig(t_gdf, sigloc_gdf, mcp_level: int, cloakingdist: range, siglevel= [2,4,5,10], expected_crs = 3395, n_iteration = 500, m_increase=51, cluster_id = 'cluster_id', uid='uid'):
-    
-    # check crs is projected for all input gdf
-    t_gdf = crs_is_projected(t_gdf, projected_crs=expected_crs)
-    sigloc_gdf = crs_is_projected(sigloc_gdf, projected_crs=expected_crs)
-
-    # get cloaking geom by significance level
-
-    cloaked_traj_siglevel_l = []
-
-    for s in siglevel:
-        print(s)
-        # subset sigloc by sig level
-        sigloc_gdf_siglevel = sigloc_gdf[sigloc_gdf['rank']==s]
-
-        # cloaking: process trajectories by user
-        grouped_users = t_gdf.groupby(uid)
-        cloaked_traj_l_u = []
-        n_users = t_gdf.uid.nunique()
-        n = 0
-
-        for uid, user in grouped_users:
-            n = n + 1
-            print(f'processing user {uid}, {n}/{n_users}')
-            # (a) get cloaking geometries 
-            cloaking_geom = get_cloaking_geom_mcp(sigloc_gdf_siglevel, mcp_level, cloakingdist, expected_crs, n_iteration, m_increase, cluster_id)
-            # (b) cloaking: delete trajectory point within cloaking areas
-            # identify points to remove from trajectory
-            points_intersect = gpd.sjoin(t_gdf, cloaking_geom, predicate='intersects') 
-            # removing points from trajectory
-            cloaked_t = t_gdf[~t_gdf.point_id.isin(points_intersect.point_id.unique())]
-            # add info on signifiance level and cloaking distance
-            cloaked_t['sig_level'] = s
-            cloaked_t['og_cloaking_range'] = str(cloakingdist)
-
-            # (c) calculate some metrics after cloaking
-            # (c1) information loss
-            cloaked_t['il_per_u']= round((abs(len(t_gdf) -  len(cloaked_t)) / len(t_gdf)) * 100, 2)
-
-            cloaked_traj_l_u.append(cloaked_t)
-        cloaked_traj = pd.concat(cloaked_traj_l_u) # for all users at this sig level
-        cloaked_traj_siglevel_l.append(cloaked_traj)
-    cloaked_traj_siglevel = pd.concat(cloaked_traj_siglevel_l)
-
-    return(cloaked_traj_siglevel)
-
-
-
-#%% function to cloak by significance level
-
