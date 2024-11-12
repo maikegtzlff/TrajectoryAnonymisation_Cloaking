@@ -1,0 +1,88 @@
+
+#%%
+import pandas as pd
+import geopandas as gpd
+import numpy as np
+import matplotlib.pyplot as plt
+import shapely
+from shapely.geometry import Point, Polygon
+from shapely import LineString, segmentize
+from itertools import combinations
+
+#%% function to get mcp
+def get_mcp(gdf, mcp_level):
+
+    # ensure that the mcp level is given in 0.95 and not as 95
+    if mcp_level > 1:
+        mcp_level = mcp_level/100
+    if not (0.5 <= mcp_level <= 0.95):
+        raise ValueError('MCP level must be between 0.5 and 0.95')
+    
+    # store information on significant location
+    cluster_id = gdf.cluster_id.unique()[0]
+    print(f'    getting MCP of significant location: {cluster_id}')
+
+
+    # MCP is the convex hull of those cluster points closest to the centroid
+    # get centroid of cluster
+    sigloc_centroid = gdf.geometry.union_all().centroid  # union_all() to create a single MultiPoint geometry
+    # get distances to centroid
+    stp_points = np.array([point.coords[0] for point in gdf.geometry])
+    dist_to_centroid = np.linalg.norm(stp_points - np.array([sigloc_centroid.x, sigloc_centroid.y]), axis=1)
+    sorted_indices = np.argsort(dist_to_centroid)
+    # subset points within MCP level
+    n_stp_points = len(stp_points)
+    n_stp_points_mcp = int(mcp_level * n_stp_points)  # MCP % of the points
+    mcp_stp_points_gdf = gdf.iloc[sorted_indices[:n_stp_points_mcp]] 
+    #print(f'len of subset {len(mcp_stp_points_gdf)}')
+    #print(f'len before {n_stp_points}')
+
+
+    # get convex hull for subset of points
+    mcp = mcp_stp_points_gdf.geometry.union_all().convex_hull
+    mcp_gdf = gpd.GeoDataFrame(geometry=[mcp], crs=gdf.crs)
+
+    # add info on cluster to mcp
+    mcp_gdf['cluster_id'] = cluster_id
+    mcp_gdf['rank'] = gdf['rank'].unique()[0]
+    mcp_gdf['mcp_level'] = mcp_level
+
+    # calculate area of mcp
+    mcp_gdf['mcp_area_m2'] = mcp_gdf.geometry.area # in units of crs
+
+    return mcp_gdf
+
+
+#%% function to get maxium length of mcp (width)
+# https://gis.stackexchange.com/questions/370394/getting-maximum-length-inside-polygon-using-geopandas
+# BERA Aug 3, 2020
+def get_longestline(polygongeometry):
+    """A function which finds the approximate longest line in an input polygon geometry"""
+    #List all coordinates in the polygon exterior
+    all_vertex_coordinates = list(polygongeometry.exterior.coords)
+    #Create line between all combinations of them
+    all_lines = [LineString(vertexpair) for vertexpair in combinations(all_vertex_coordinates, 2)]
+    #Intersect/clip each of them with the input polygon geometry
+    clipped = [polygongeometry.intersection(line) for line in all_lines]
+    #Extract the lines, other possible intersection outputs can be geometry collections and points
+    clipped = [line for line in clipped if isinstance(line, LineString)]
+    #Find the longest line    
+    longest_line = max(clipped, key=lambda x: x.length)
+    return longest_line    
+
+#%% function to get centroid and width of MCP
+def get_mcp_info(mcp_gdf):
+    # Create a column of densified geometry (vertices inserted every x distance)
+    # Shorter length = more accurate longest line but longer computation time
+    mcp_gdf['densified_geometry'] = mcp_gdf.apply(
+        lambda x: shapely.segmentize(geometry=x.geometry, max_segment_length=100), axis=1) # insert extra vertices every 100 m.
+    mcp_gdf['longestline'] = mcp_gdf.densified_geometry.apply(get_longestline)
+    # get length of longest line
+    mcp_gdf['length_ll_m'] = mcp_gdf['longestline'].length
+   
+    # get centroid of mcp and set geometry to centroid
+    mcp_gdf['mcp_centroid_geometry'] = mcp_gdf.centroid
+    mcp_gdf.rename(columns={'geometry':'mcp_geometry'}, inplace=True) # rename original geometry colums
+    mcp_gdf.set_geometry('mcp_centroid_geometry', inplace=True)
+
+    return mcp_gdf
