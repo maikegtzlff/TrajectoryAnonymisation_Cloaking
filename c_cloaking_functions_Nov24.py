@@ -64,9 +64,6 @@ def get_cloaking_geom(mcp_sigloc_centroid, cloakingdist: range):
     # (b) buffer displaced centroid within range
     mcp_cntrid_rndm['cloaking_geometry'] = mcp_cntrid_rndm['randPoint_MCP'].apply(lambda geom: geom.buffer(random.choice(cloakingdist)))
     mcp_cntrid_rndm_buffered = mcp_cntrid_rndm.set_geometry('cloaking_geometry', crs=mcp_cntrid_rndm.crs)
-    # add info on cloaking distance to df
-    mcp_cntrid_rndm_buffered['range_cloaking_distance_m'] = str(cloakingdist)
-    mcp_cntrid_rndm_buffered['cloaking_distance_m'] = (mcp_cntrid_rndm_buffered['cloaking_geometry'].apply(get_polygon_width))/2
 
     return mcp_cntrid_rndm_buffered
 
@@ -146,7 +143,7 @@ def get_cloaked_traj(t_gdf, sigloc_gdf, mcp_level, cloakingdist, expected_crs = 
 
     # process data by cluster
     grouped_clusters = sigloc_gdf.groupby(cluster_id)
-    mcp_l = []
+    cloaking_geom_l = []
     n_sigloc = sigloc_gdf.cluster_id.nunique()
     n = 0
 
@@ -190,28 +187,19 @@ def get_cloaked_traj(t_gdf, sigloc_gdf, mcp_level, cloakingdist, expected_crs = 
             gdf_cloakingarea_covered_final = gdf_cloakingarea_covered.copy()
             gdf_cloakingarea_covered_final['mcp_covered_witin_input_range'] = True
       
+        # add info on cloaking distance to df
+        gdf_cloakingarea_covered_final['og_cloaking_range'] = str(cloakingdist)
+        gdf_cloakingarea_covered_final['cloaking_distance_m'] = (gdf_cloakingarea_covered_final['cloaking_geometry'].apply(get_polygon_width))/2
    
+        cloaking_geom_l.append(gdf_cloakingarea_covered_final)
+    
+    cloaking_geom_covered =pd.concat(cloaking_geom_l)
+    return cloaking_geom_covered
 
 
-# test function
-        mcp_l.append(gdf_cloakingarea_covered_final)
-    return mcp_l
-test = get_cloaked_traj(traj_collection_tc_pts_27700, rank_clustered_stppts_27700, 95, range(50,100), 27700)
-#%%
-test_cloaking_geom = pd.concat(test)
-m= test_cloaking_geom.explore(tiles='CartoDB Positron')
-mcp_27700.explore(m=m, color='red')
 
 #%%
 
-
-        # (1c) ensure cloaking geometry covers MCP fully
-
-        # store cloaking geometry
-        #mcp_l.append(mcp_sigloc)
-        
-
-    #mcp_sigloc_poly = pd.concat(mcp_l)
 
     # (2) cloaking: process trajectories by user
 
