@@ -2087,38 +2087,40 @@ t_cloaked.explore(m=m, color='red')
 
 
 #%% CLOAKING
+# prep data: only one uid column
+# remove duplicate columns
+rank_clustered_stppts_27700 = rank_clustered_stppts.to_crs(epsg=27700)
+rank_clustered_stppts_27700.rename(columns={'uid_x': 'uid'}, inplace=True)
+list(rank_clustered_stppts_27700.columns)
+#%%
 import c_cloaking_functions_Nov24 as clk
-reload(clk)
 reload(mcp)
-#%% 
-%%time
-cloaked_t = clk.get_cloaked_traj(traj_collection_tc_pts_27700, rank_clustered_stppts_27700, 95, range(100,151), expected_crs = 27700, n_iteration = 500, m_increase=51, cluster_id = 'cluster_id', uid='uid')
-print(f'information loss {round((abs(len(traj_collection_tc_pts_27700) -  len(cloaked_t)) / len(traj_collection_tc_pts_27700)) * 100, 2)}%')
-
 #%% repeat cloaking 100 times to look at median information (and other metrics)
 %%time
-t_cloaked_95mcp_100_l = []
+reload(clk)
 
-for i in range(5):
+n = 100
+t_cloaked_95mcp_100_l_il = []
+
+for i in range(n):
     print(f'iteration {i}')
-    cloaked_t = clk.get_cloaked_traj(traj_collection_tc_pts_27700, rank_clustered_stppts_27700, 95, range(100,151), expected_crs = 27700, n_iteration = 500, m_increase=51, cluster_id = 'cluster_id', uid='uid')
-    # calcualte information loss
-    il = round((abs(len(traj_collection_tc_pts_27700) -  len(cloaked_t)) / len(traj_collection_tc_pts_27700)) * 100, 2)
-    il_df = pd.DataFrame({
-        'uid':[]
-        'iteration': [i],
-        'il_per': [il],
-        'cloaking_dist': [str(range(100,151))]})
 
-    t_cloaked_95mcp_100_l.append(il_df)
-t_cloaked_95mcp_100_l_df = pd.concat(t_cloaked_95mcp_100_l, ignore_index=True)
+    cloaked_t_siglvl_l = []
+    for siglvl in [2,4,5,10]:
+        cloaked_t = clk.get_cloaked_traj(traj_collection_tc_pts_27700, rank_clustered_stppts_27700, siglvl, 95, range(100,151), expected_crs = 27700, n_iteration = 500, m_increase=51, cluster_id = 'cluster_id', uid='uid')
+        cloaked_t_siglvl_l.append(cloaked_t)
+    cloaked_t_siglvl_gdf = pd.concat(cloaked_t_siglvl_l)
+    il = cloaked_t_siglvl_gdf.groupby(['uid', 'siglvl', 'og_cloaking_range'])['il_per_u'].unique().reset_index()
+    il['il_per_u'] = il['il_per_u'].astype(float)
+    il['iteration']=i
+    t_cloaked_95mcp_100_l_il.append(il)
 
-print('min information loss', t_cloaked_95mcp_100_l_df.il_per.min(), '%')
-print(f'median information loss {t_cloaked_95mcp_100_l_df.il_per.median()}%')
-print(f'max information loss {t_cloaked_95mcp_100_l_df.il_per.max()}%')
-t_cloaked_95mcp_100_l_df.head()
+t_cloaked_95mcp_100_l_il_df = pd.concat(t_cloaked_95mcp_100_l_il, ignore_index=True)
+# get median, min, max, std information loss
+t_cloaked_95mcp_100_l_il_df.groupby(['uid', 'siglvl', 'og_cloaking_range'])['il_per_u'].agg(['median', 'min', 'max', 'std'])
 
-####
+    
+
 
 
 
