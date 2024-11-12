@@ -2099,8 +2099,10 @@ reload(mcp)
 %%time
 reload(clk)
 
-n = 100
+n = 5
 t_cloaked_95mcp_100_l_il = []
+
+# for different ranges
 
 for i in range(n):
     print(f'iteration {i}')
@@ -2109,15 +2111,23 @@ for i in range(n):
     for siglvl in [2,4,5,10]:
         cloaked_t = clk.get_cloaked_traj(traj_collection_tc_pts_27700, rank_clustered_stppts_27700, siglvl, 95, range(100,151), expected_crs = 27700, n_iteration = 500, m_increase=51, cluster_id = 'cluster_id', uid='uid')
         cloaked_t_siglvl_l.append(cloaked_t)
-    cloaked_t_siglvl_gdf = pd.concat(cloaked_t_siglvl_l)
+    cloaked_t_siglvl_gdf = pd.concat(cloaked_t_siglvl_l) # cloaked trajectories, by sig level and range
+    # add info on mcp
     il = cloaked_t_siglvl_gdf.groupby(['uid', 'siglvl', 'og_cloaking_range'])['il_per_u'].unique().reset_index()
     il['il_per_u'] = il['il_per_u'].astype(float)
     il['iteration']=i
     t_cloaked_95mcp_100_l_il.append(il)
 
-t_cloaked_95mcp_100_l_il_df = pd.concat(t_cloaked_95mcp_100_l_il, ignore_index=True)
+t_cloaked_95mcp_100_l_il_df = pd.concat(t_cloaked_95mcp_100_l_il, ignore_index=True) # information loss for each sig level and range and iteration
 # get median, min, max, std information loss
-t_cloaked_95mcp_100_l_il_df.groupby(['uid', 'siglvl', 'og_cloaking_range'])['il_per_u'].agg(['median', 'min', 'max', 'std'])
+t_cloaked_95mcp_100_l_il_stats = t_cloaked_95mcp_100_l_il_df.groupby(['uid', 'siglvl', 'og_cloaking_range'])['il_per_u'].agg(['median', 'min', 'max', 'std']).reset_index()
+t_cloaked_95mcp_100_l_il_stats
+#%%
+cloaked_t_siglvl_gdf.head()
+#%% export data
+%%time
+t_cloaked_95mcp_100_l_il_stats.to_csv('R:/AdvancedCloaking/stats/t_cloaked_95mcp_1000_l_il_stats.csv', index=False)
+cloaked_t_siglvl_gdf.to_parquet('output/cloaked/strava_cloaked_95mcp_r100150.parquet', engine='pyarrow')  # or 'fastparquet'
 
     
 
