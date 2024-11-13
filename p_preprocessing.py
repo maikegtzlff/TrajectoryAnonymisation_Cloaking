@@ -88,3 +88,16 @@ def get_traj_length_sampling(mpd_traj_collection: mpd.trajectory_collection.Traj
     mpd_traj_collection_gdf = mpd_traj_collection.to_point_gdf()
     mpd_traj_collection_length_sampling = pd.merge(mpd_traj_collection_gdf, traj_collection_df, on='tid', how='inner')
     return(mpd_traj_collection_length_sampling)
+
+#%% function to get datetime from unix timestamp
+from datetime import datetime, timedelta
+
+def get_datetime(df, outputtimezone, outputcolumnname = 'datetime'):
+    # get column name of unix timestamp
+    unix_column = df.filter(like='unix', axis=1).columns.unique()[0]
+
+    df['datetime_gmt'] = pd.to_datetime(df[unix_column], unit='s') 
+    df['datetime_gmt_tz'] = df['datetime_gmt'].dt.tz_localize('UTC')
+    df[outputcolumnname] = df['datetime_gmt_tz'].dt.tz_convert(outputtimezone) 
+
+    return df
