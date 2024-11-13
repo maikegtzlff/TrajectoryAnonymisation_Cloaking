@@ -299,6 +299,7 @@ def cloaking_traj(n: int, t_gdf, sigloc_gdf, siglevel_list: list, mcp_level: int
     cloaked_t_final = pd.concat(cloaked_t_l)
     cloaked_t_rpt_il_stats_final = pd.concat(cloaked_t_rpt_il_stats_l)
     cloaked_t_rpt_changeL_stats_final = pd.concat(cloaked_t_rpt_changeL_stats_l)
+    cloaked_t_rpt_changeL_stats_final['decrease_t_l_per'] = cloaked_t_rpt_changeL_stats_final['diff_t_l_per']*-1
 
     
     return cloaked_t_final, cloaked_t_rpt_il_stats_final, cloaked_t_rpt_changeL_stats_final
