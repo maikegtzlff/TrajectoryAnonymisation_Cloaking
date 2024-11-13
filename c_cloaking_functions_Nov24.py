@@ -309,7 +309,7 @@ import seaborn as sns
 from matplotlib import pyplot as plt
 plt.style.use('ggplot') 
 
-def get_metrics_chart(charttype, df, metric, metrictitle, nit=100, cloakingmethod='og_cloaking_range', palette = 'viridis'):
+def get_metrics_chart(charttype, df, og_df, metric, metrictitle, nit=100, cloakingmethod='og_cloaking_range', palette = 'viridis'):
     # chart type: boxplot or violinplot
     # metric diff_t_l_per for difference in length or il_per_u for information loss
     plt.figure(figsize=(10, 6))
@@ -329,7 +329,7 @@ def get_metrics_chart(charttype, df, metric, metrictitle, nit=100, cloakingmetho
             palette=palette)
 
     plt.legend(title='Level of significance cloaked', title_fontsize='13', fontsize='11')
-    plt.title(f'{metrictitle} after cloaking\n (1 user, {df.tid.nunique()} trajectories before cloaking, 2 sec median sampling rate, {nit} iterations, 95% MCP)')
+    plt.title(f'{metrictitle} after cloaking\n (1 user, {og_df.tid.nunique()} trajectories before cloaking, 2 sec median sampling rate, {nit} iterations, 95% MCP)')
     plt.xlabel('cloaking radius (m)')
     plt.ylabel(f'{metrictitle} (%) by user')
     plt.show()
