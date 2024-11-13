@@ -62,9 +62,10 @@ def get_active_users(df, mindactive=14, minhour=8, maxhour=20, minpointsd=12):
 #%% function to get trajectory length and sampling rate
 import movingpandas as mpd
 
-def get_traj_length_sampling(mpd_traj_collection: mpd.trajectory_collection.TrajectoryCollection):
+def get_traj_length_sampling(mpd_traj_collection: mpd.trajectory_collection.TrajectoryCollection, t='datetime'):
     if type(mpd_traj_collection) is not mpd.trajectory_collection.TrajectoryCollection:
-        raise TypeError('input must be TrajectoryCollection')
+        print('input must be TrajectoryCollection, changing type')
+        mpd_traj_collection = mpd.TrajectoryCollection(mpd_traj_collection, 'tid', t='datetime')
 
     traj_collection_l = [] # empty list
 
