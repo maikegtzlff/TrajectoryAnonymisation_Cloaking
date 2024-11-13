@@ -337,3 +337,68 @@ def get_metrics_chart(charttype, df, og_df, metric, metrictitle, nit=100, cloaki
 
     print(df.groupby([cloakingmethod, 'siglvl'])[metric].median())
 
+#%%
+import seaborn as sns
+from matplotlib import pyplot as plt
+plt.style.use('ggplot') 
+
+def get_metrics_chart_median(charttype, df, og_df, metric, metrictitle, nit=100, cloakingmethod='og_cloaking_range', palette = 'viridis'):
+    # chart type: boxplot or violinplot
+    # metric diff_t_l_per for difference in length or il_per_u for information loss
+    plt.figure(figsize=(10, 6))
+    if charttype == 'boxplot':
+        ax = sns.boxplot(
+            x=cloakingmethod, 
+            y=metric, 
+            hue='siglvl', 
+            data=df,
+            palette=palette)
+
+        # annotate boxplot with median values
+        medians = df.groupby([cloakingmethod, 'siglvl'])[metric].median()
+        # get the center of the boxes
+        og_cloaking_ranges = df[cloakingmethod].unique()
+        xticks = ax.get_xticks()
+        # labeling
+        for i, (og_cloaking_range, siglvl) in enumerate(df.groupby(['og_cloaking_range', 'siglvl']).groups):
+            
+            median_value = medians.loc[og_cloaking_range, siglvl]
+            
+            # only annotate if median value is !0
+            if median_value == 0:
+                continue
+
+            # get offset based on siglvl
+            if siglvl == 4:
+                hue_offset = -0.07
+            elif siglvl == 5:
+                hue_offset = 0.14
+            elif siglvl == 10:
+                hue_offset = 0.34
+            else:
+                hue_offset = -0.3
+
+            # get x-position for matching cloaking method
+            x_pos = xticks[list(og_cloaking_ranges).index(og_cloaking_range)] + hue_offset
+        
+            # add label
+            ax.text(x_pos, median_value, f'{median_value:.2f}', 
+                horizontalalignment='center', verticalalignment='bottom',
+                size=12, color='white', weight='semibold', rotation=90)
+
+    if charttype == 'violinplot':
+        sns.violinplot(
+            x=cloakingmethod, 
+            y=metric, 
+            hue='siglvl', 
+            data=df,
+            palette=palette)
+
+    plt.legend(title='Level of significance cloaked', title_fontsize='13', fontsize='11')
+    plt.title(f'{metrictitle} after cloaking\n (1 user, {og_df.tid.nunique()} trajectories before cloaking, 2 sec median sampling rate, {nit} iterations, 95% MCP)')
+    plt.xlabel('cloaking radius (m)')
+    plt.ylabel(f'{metrictitle} (%) by user')
+    plt.show()
+
+    print(df.groupby([cloakingmethod, 'siglvl'])[metric].median())
+
