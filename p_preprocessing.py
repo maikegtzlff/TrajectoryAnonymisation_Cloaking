@@ -58,3 +58,32 @@ def get_active_users(df, mindactive=14, minhour=8, maxhour=20, minpointsd=12):
         raise ValueError('df is empty, no active users - adjust input parameters')
     else:
         return(df_ndf_active)
+
+#%% function to get trajectory length and sampling rate
+import movingpandas as mpd
+
+def get_traj_length_sampling(mpd_traj_collection: mpd.trajectory_collection.TrajectoryCollection):
+    if type(mpd_traj_collection) is not mpd.trajectory_collection.TrajectoryCollection:
+        raise TypeError('input must be TrajectoryCollection')
+
+    traj_collection_l = [] # empty list
+
+    for traj in mpd_traj_collection:
+        tid = traj.df.tid.unique()[0]
+        #print(tid)
+        # "computed as the median time difference between consecutice rows in th the trajectory's df"
+        # same result as t.df.timedelta.median()
+        t_si = traj.get_sampling_interval()
+        #print(t_si) 
+        # "Length is calculated using CRS units, except if the CRS is geographic (e.g. EPSG:4326 WGS84) then length is calculated in meters."
+        #print(traj.crs) # epsg:4326 -> length in m
+        t_l_m = traj.get_length()
+        #print(t_l_m)
+
+        traj_collection_l.append((tid, t_si, t_l_m )) # save trajectory sampling interval and length to list
+
+    traj_collection_df = pd.DataFrame(traj_collection_l, columns=['tid', 't_si' , 't_l_m'])
+    # add trajectory sampling intervall and trajectory length to tid
+    mpd_traj_collection_gdf = mpd_traj_collection.to_point_gdf()
+    mpd_traj_collection_length_sampling = pd.merge(mpd_traj_collection_gdf, traj_collection_df, on='tid', how='inner')
+    return(mpd_traj_collection_length_sampling)
