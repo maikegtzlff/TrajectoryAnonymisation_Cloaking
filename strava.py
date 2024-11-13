@@ -2151,7 +2151,11 @@ plt.show()
 
 
 
-
+#%%
+reload(clk)
+clk.get_metrics_chart('boxplot', t_cloaked_rpt_changeL_df, 'diff_t_l_per', 'decrease in trajectory length')
+#%%
+clk.get_metrics_chart('violinplot', t_cloaked_rpt_changeL_df, 'diff_t_l_per', 'decrease in trajectory length')
 
 
 
