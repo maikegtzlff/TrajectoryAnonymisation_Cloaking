@@ -2092,13 +2092,23 @@ t_cloaked.explore(m=m, color='red')
 rank_clustered_stppts_27700 = rank_clustered_stppts.to_crs(epsg=27700)
 rank_clustered_stppts_27700.rename(columns={'uid_x': 'uid'}, inplace=True)
 list(rank_clustered_stppts_27700.columns)
+#%% prep data: get trajectory length (movingpandas) and RoG (scikit mobility) before cloaking
+# trajectory length
+traj_collection = mpd.TrajectoryCollection(traj_collection_tc_pts_27700, 'tid', t='datetime')
+print(traj_collection)
+#%%
+%%time
+reload(pping)
+traj_collection_tc_pts_27700_length = pping.get_traj_length_sampling(traj_collection)
+traj_collection_tc_pts_27700_length.head()
+
 #%%
 import c_cloaking_functions_Nov24 as clk
 reload(mcp)
 #%% repeat cloaking 100 times to look at median information (and other metrics)
 %%time
 reload(clk)
-cloaked_t_final, t_cloaked_rpt_il_df = clk.cloaking_traj(100, traj_collection_tc_pts_27700, rank_clustered_stppts_27700, [2, 4, 5, 10], 95, [range(100,151), range(200,301), range(400,501)], expected_crs = 27700)
+cloaked_t_final, t_cloaked_rpt_il_df = clk.cloaking_traj(100, traj_collection_tc_pts_27700_length, rank_clustered_stppts_27700, [2, 4, 5, 10], 95, [range(100,151), range(200,301), range(400,501)], expected_crs = 27700)
 
 #%%
 cloaked_t_rpt_il_stats_final = t_cloaked_rpt_il_df.groupby(['uid', 'og_cloaking_range', 'siglvl'])['il_per_u'].agg(['median', 'min', 'max', 'std']).reset_index()
@@ -2111,7 +2121,7 @@ t_cloaked_rpt_il_df.to_parquet('R:/AdvancedCloaking/stats/t_cloaked_95mcp_rpt_il
 cloaked_t_final.to_parquet('output/cloaked/strava_cloaked_95mcp.parquet', engine='pyarrow')  
 
 #%% number of trajectories
-print(f'number of trajectories before cloaking: {traj_collection_tc_pts_27700.tid.nunique()}')
+print(f'number of trajectories before cloaking: {traj_collection_tc_pts_27700_length.tid.nunique()}')
 print(f'number of trajectories after cloaking: {cloaked_t_final.tid.nunique()}')
 
 #%% visualising metrics boxplot of information loss
