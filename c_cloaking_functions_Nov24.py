@@ -193,6 +193,8 @@ def get_cloaking_geom_mcp(sigloc_gdf, mcp_level, cloakingdist, expected_crs = 33
 
 
 #%% function to cloak trajectory points
+import p_preprocessing as pping
+
 def get_cloaked_traj(t_gdf, sigloc_gdf, siglevel: int, mcp_level: int, cloakingdist: range, expected_crs = 3395, n_iteration = 500, m_increase=51, cluster_id = 'cluster_id', uid='uid'):
     
     # check crs is projected for all input gdf
@@ -229,9 +231,19 @@ def get_cloaked_traj(t_gdf, sigloc_gdf, siglevel: int, mcp_level: int, cloakingd
         # (c) calculate some metrics after cloaking
         # (c1) information loss
         cloaked_t['il_per_u']= round((abs(len(t_gdf) -  len(cloaked_t)) / len(t_gdf)) * 100, 2)
+        
+        # (c2) trajectory length - movingpandas
+        # rename original columns
+        cloaked_t.rename(columns={'t_si': 't_si_raw', 't_l_m': 't_l_m_raw'}, inplace=True)
+        cloaked_t_length = pping.get_traj_length_sampling(cloaked_t)
+        # get difference in trajectory length in percent
+        cloaked_t_length['diff_t_l_per'] = round(((cloaked_t_length['t_l_m'] - cloaked_t_length['t_l_m_raw']) / cloaked_t_length['t_l_m_raw']) * 100 , 2)
 
 
-        cloaked_traj_l_u.append(cloaked_t)
+        # (c3) radius of gyration - scikit mobility
+
+
+        cloaked_traj_l_u.append(cloaked_t_length)
 
     
     cloaked_traj = pd.concat(cloaked_traj_l_u)
