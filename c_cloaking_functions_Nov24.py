@@ -254,6 +254,7 @@ def get_cloaked_traj(t_gdf, sigloc_gdf, siglevel: int, mcp_level: int, cloakingd
 def get_repeated_cloaked_traj(n: int, t_gdf, sigloc_gdf, siglevel_list: list, mcp_level: int, cloakingdist: range, expected_crs = 3395, n_iteration = 500, m_increase = 51, cluster_id = 'cluster_id', uid = 'uid'):
     n = n
     t_cloaked_rpt_l_il = []
+    t_cloaked_rpt_l_chngL = []
 
     for i in range(n):
         print(f'iteration {i}')
@@ -263,30 +264,41 @@ def get_repeated_cloaked_traj(n: int, t_gdf, sigloc_gdf, siglevel_list: list, mc
             cloaked_t = get_cloaked_traj(t_gdf, sigloc_gdf, siglvl, mcp_level, cloakingdist, expected_crs = expected_crs, n_iteration = n_iteration, m_increase = m_increase, cluster_id = cluster_id, uid= uid)
             cloaked_t_siglvl_l.append(cloaked_t)
         cloaked_t_siglvl_gdf = pd.concat(cloaked_t_siglvl_l) # cloaked trajectories, by sig level and range - only keep the last cloaking version
-        # get metrics
+        # get metrics - information loss
         il = cloaked_t_siglvl_gdf.groupby(['uid', 'siglvl', 'og_cloaking_range'])['il_per_u'].unique().reset_index()
         il['il_per_u'] = il['il_per_u'].astype(float)
         il['iteration']=i
         t_cloaked_rpt_l_il.append(il)
+        # get metrics - change in trajectory length
+        chngL = cloaked_t_siglvl_gdf.groupby(['tid', 'siglvl', 'og_cloaking_range'])['diff_t_l_per'].unique().reset_index()
+        chngL['diff_t_l_per'] = chngL['diff_t_l_per'].astype(float)
+        chngL['iteration']=i
+        t_cloaked_rpt_l_chngL.append(chngL)
 
     t_cloaked_rpt_il_df = pd.concat(t_cloaked_rpt_l_il, ignore_index=True) # information loss for each sig level and range and iteration
+    t_cloaked_rpt_chngL_df = pd.concat(t_cloaked_rpt_l_chngL, ignore_index=True)
+
 
     # get median, min, max, std information loss
 
-    return(cloaked_t_siglvl_gdf, t_cloaked_rpt_il_df)
+    return(cloaked_t_siglvl_gdf, t_cloaked_rpt_il_df, t_cloaked_rpt_chngL_df)
 
 #%% final function for cloaking at different cloaking distances
 def cloaking_traj(n: int, t_gdf, sigloc_gdf, siglevel_list: list, mcp_level: int, cloakingdist_list: list, expected_crs = 3395, n_iteration = 500, m_increase = 51, cluster_id = 'cluster_id', uid = 'uid'):
     cloaked_t_l = []
     cloaked_t_rpt_il_stats_l = []
+    cloaked_t_rpt_changeL_stats_l = []
 
     for cdist in cloakingdist_list:
         print(cdist)
-        cloaked_t, t_cloaked_rpt_il_stats = get_repeated_cloaked_traj(n, t_gdf, sigloc_gdf, siglevel_list, mcp_level, cdist, expected_crs = expected_crs, n_iteration = n_iteration, m_increase = m_increase, cluster_id = cluster_id, uid = uid)
+        cloaked_t, t_cloaked_rpt_il_stats, t_cloaked_rpt_chngL_stats = get_repeated_cloaked_traj(n, t_gdf, sigloc_gdf, siglevel_list, mcp_level, cdist, expected_crs = expected_crs, n_iteration = n_iteration, m_increase = m_increase, cluster_id = cluster_id, uid = uid)
         cloaked_t_l.append(cloaked_t)
         cloaked_t_rpt_il_stats_l.append(t_cloaked_rpt_il_stats)
+        cloaked_t_rpt_changeL_stats_l.append(t_cloaked_rpt_chngL_stats)
 
     cloaked_t_final = pd.concat(cloaked_t_l)
     cloaked_t_rpt_il_stats_final = pd.concat(cloaked_t_rpt_il_stats_l)
+    cloaked_t_rpt_changeL_stats_final = pd.concat(cloaked_t_rpt_changeL_stats_l)
+
     
-    return cloaked_t_final, cloaked_t_rpt_il_stats_final
+    return cloaked_t_final, cloaked_t_rpt_il_stats_final, cloaked_t_rpt_changeL_stats_final
