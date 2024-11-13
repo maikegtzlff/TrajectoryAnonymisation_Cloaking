@@ -349,9 +349,12 @@ def get_metrics_chart(charttype, df, og_df, metric, metrictitle, nit=100, add_me
 
                 # get x-position for matching cloaking method
                 x_pos = xticks[list(og_cloaking_ranges).index(og_cloaking_range)] + hue_offset
-            
+                
+                # increase vertical offset from median
+                vertical_offset = 1
+
                 # add label
-                ax.text(x_pos, median_value, f'{median_value:.2f}', 
+                ax.text(x_pos, median_value + vertical_offset, f'{median_value:.2f}', 
                     horizontalalignment='center', verticalalignment='bottom',
                     size=12, color='white', weight='semibold', rotation=90)
 
