@@ -2109,8 +2109,10 @@ reload(mcp)
 #%% repeat cloaking 100 times to look at median information (and other metrics)
 %%time
 reload(clk)
-#cloaked_t_final, t_cloaked_rpt_il_df = clk.cloaking_traj(100, traj_collection_tc_pts_27700_length, rank_clustered_stppts_27700, [2, 4, 5, 10], 95, [range(100,151), range(200,301), range(400,501)], expected_crs = 27700)
-cloaked_t_final, t_cloaked_rpt_il_df, t_cloaked_rpt_changeL_df = clk.cloaking_traj(2, traj_collection_tc_pts_27700_length, rank_clustered_stppts_27700, [2, 4], 95, [ range(200,301), range(400,501)], expected_crs = 27700)
+ni =10
+cloaked_t_final, t_cloaked_rpt_il_df, t_cloaked_rpt_changeL_df = clk.cloaking_traj(ni, traj_collection_tc_pts_27700_length, rank_clustered_stppts_27700, [2, 4, 5, 10], 95, [range(100,151), range(200,301), range(400,501)], expected_crs = 27700)
+# 7 mins for 10 reps of strava sample
+
 #%%
 t_cloaked_rpt_changeL_stats_final = t_cloaked_rpt_changeL_df.groupby(['tid', 'og_cloaking_range', 'siglvl'])['diff_t_l_per'].agg(['median', 'min', 'max', 'std']).reset_index()
 t_cloaked_rpt_changeL_stats_final
@@ -2143,7 +2145,7 @@ sns.boxplot(
     palette='viridis')
 
 plt.legend(title='Level of significance cloaked', title_fontsize='13', fontsize='11')
-plt.title(f'information loss after cloaking\n (1 user, {traj_collection_tc_pts_27700.tid.nunique()} trajectories before cloaking, 2 sec median sampling rate, 100 iterations, 95% MCP)')
+plt.title(f'information loss after cloaking\n (1 user, {traj_collection_tc_pts_27700.tid.nunique()} trajectories before cloaking, 2 sec median sampling rate, {ni} iterations, 95% MCP)')
 plt.xlabel('cloaking radius (m)')
 plt.ylabel('information loss (%) by user')
 
@@ -2153,11 +2155,13 @@ plt.show()
 
 #%%
 reload(clk)
-clk.get_metrics_chart('boxplot', t_cloaked_rpt_changeL_df, 'diff_t_l_per', 'decrease in trajectory length')
+clk.get_metrics_chart('boxplot', t_cloaked_rpt_changeL_df, traj_collection_tc_pts_27700_length,'diff_t_l_per', 'decrease in trajectory length', nit=ni)
 #%%
-clk.get_metrics_chart('violinplot', t_cloaked_rpt_changeL_df, 'diff_t_l_per', 'decrease in trajectory length')
-
-
+clk.get_metrics_chart('violinplot', t_cloaked_rpt_changeL_df, traj_collection_tc_pts_27700_length,'diff_t_l_per', 'decrease in trajectory length', nit=ni)
+#%%
+clk.get_metrics_chart('boxplot', t_cloaked_rpt_il_df, traj_collection_tc_pts_27700_length,'il_per_u', 'information loss', nit=ni)
+#%%
+clk.get_metrics_chart('violinplot', t_cloaked_rpt_il_df, traj_collection_tc_pts_27700_length,'il_per_u', 'information loss', nit=ni)
 
 
 #%% Kruskal Wallis and Smirnov Kolmonorow tests
