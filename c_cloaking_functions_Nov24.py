@@ -334,3 +334,6 @@ def get_metrics_chart(charttype, df, og_df, metric, metrictitle, nit=100, cloaki
     plt.xlabel('cloaking radius (m)')
     plt.ylabel(f'{metrictitle} (%) by user')
     plt.show()
+
+    print(df.groupby([cloakingmethod, 'siglvl'])[metric].median())
+
