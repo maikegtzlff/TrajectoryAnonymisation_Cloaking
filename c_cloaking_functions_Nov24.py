@@ -310,7 +310,7 @@ import seaborn as sns
 from matplotlib import pyplot as plt
 plt.style.use('ggplot') 
 
-def get_metrics_chart(charttype, df, og_df, metric, metrictitle, nit=100, add_median=False, cloakingmethod='og_cloaking_range', palette = 'viridis'):
+def get_metrics_chart(charttype, df, og_df, metric, metrictitle, nit=100, add_median=False, lc='white', cloakingmethod='og_cloaking_range', palette = 'viridis'):
     # chart type: boxplot or violinplot
     # metric diff_t_l_per for difference in length or il_per_u for information loss
     plt.figure(figsize=(10, 6))
@@ -356,7 +356,7 @@ def get_metrics_chart(charttype, df, og_df, metric, metrictitle, nit=100, add_me
                 # add label
                 ax.text(x_pos, median_value + vertical_offset, f'{median_value:.2f}', 
                     horizontalalignment='center', verticalalignment='bottom',
-                    size=12, color='white', weight='semibold', rotation=90)
+                    size=12, color=lc, weight='semibold', rotation=90)
 
     if charttype == 'violinplot':
         sns.violinplot(
