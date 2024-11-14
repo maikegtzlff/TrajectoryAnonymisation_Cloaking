@@ -87,6 +87,9 @@ def get_traj_length_sampling(mpd_traj_collection: mpd.trajectory_collection.Traj
     # add trajectory sampling intervall and trajectory length to tid
     mpd_traj_collection_gdf = mpd_traj_collection.to_point_gdf()
     mpd_traj_collection_length_sampling = pd.merge(mpd_traj_collection_gdf, traj_collection_df, on='tid', how='inner')
+    #print(list(mpd_traj_collection_length_sampling.columns))
+    mpd_traj_collection_length_sampling['dist_u_km'] = mpd_traj_collection_length_sampling['t_l_m'].sum()/1000
+
     return(mpd_traj_collection_length_sampling)
 
 #%% function to get datetime from unix timestamp
@@ -101,3 +104,24 @@ def get_datetime(df, outputtimezone, outputcolumnname = 'datetime'):
     df[outputcolumnname] = df['datetime_gmt_tz'].dt.tz_convert(outputtimezone) 
 
     return df
+
+#%% function to get radius of gyration
+import geopandas as gpd
+import skmob
+from skmob.measures.individual import radius_of_gyration # computes radius of gyration for each user in km
+
+def get_rog_km(gdf: gpd.geodataframe.GeoDataFrame, outputtimezone):
+
+    # prep data to load into skmob format
+    gdf['lat_crs']= gdf.geometry.y
+    gdf['lng_crs']= gdf.geometry.x 
+
+    gdf = get_datetime(gdf,outputtimezone)
+    print(type(gdf))
+    print(gdf.crs)
+
+    # load data into skmob format
+    tdf = skmob.TrajDataFrame(gdf, latitude='lat_crs', longitude = 'lng_crs', datetime='datetime', user_id='uid', trajectory_id='tid', crs= {'init': gdf.crs.to_epsg()}) 
+    return tdf
+
+
