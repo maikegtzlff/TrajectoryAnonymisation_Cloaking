@@ -234,10 +234,16 @@ def get_cloaked_traj(t_gdf, sigloc_gdf, siglevel: int, mcp_level: int, cloakingd
         
         # (c2) trajectory length - movingpandas
         # rename original columns
-        cloaked_t.rename(columns={'t_si': 't_si_raw', 't_l_m': 't_l_m_raw'}, inplace=True)
+        cloaked_t.rename(columns={'t_si': 't_si_raw', 't_l_m': 't_l_m_raw', 'dist_u_km':'dist_u_km_raw'}, inplace=True)
         cloaked_t_length = pping.get_traj_length_sampling(cloaked_t)
         # get difference in trajectory length in percent
-        cloaked_t_length['diff_t_l_per'] = round(((cloaked_t_length['t_l_m'] - cloaked_t_length['t_l_m_raw']) / cloaked_t_length['t_l_m_raw']) * 100 , 2)
+        #cloaked_t_length['diff_t_l_per'] = round(((cloaked_t_length['t_l_m'] - cloaked_t_length['t_l_m_raw']) / cloaked_t_length['t_l_m_raw']) * 100 , 2)
+        # get difference in distance travelled by user
+        cloaked_t_length['decrease_dist_u_per'] = (round(((cloaked_t_length['dist_u_km'] - cloaked_t_length['dist_u_km_raw']) / cloaked_t_length['dist_u_km_raw']) * 100 , 2))*-1
+
+
+        # get total distance by user = sum of all trajectory lengtg (one length per tid)
+        
 
 
         # (c3) radius of gyration - scikit mobility
@@ -270,8 +276,10 @@ def get_repeated_cloaked_traj(n: int, t_gdf, sigloc_gdf, siglevel_list: list, mc
         il['iteration']=i
         t_cloaked_rpt_l_il.append(il)
         # get metrics - change in trajectory length
-        chngL = cloaked_t_siglvl_gdf.groupby(['tid', 'siglvl', 'og_cloaking_range'])['diff_t_l_per'].unique().reset_index()
-        chngL['diff_t_l_per'] = chngL['diff_t_l_per'].astype(float)
+        #chngL = cloaked_t_siglvl_gdf.groupby(['tid', 'siglvl', 'og_cloaking_range'])['diff_t_l_per'].unique().reset_index()
+        #chngL['diff_t_l_per'] = chngL['diff_t_l_per'].astype(float)
+        chngL = cloaked_t_siglvl_gdf.groupby(['uid', 'siglvl', 'og_cloaking_range'])['decrease_dist_u_per'].unique().reset_index()
+        chngL['decrease_dist_u_per'] = chngL['decrease_dist_u_per'].astype(float)
         chngL['iteration']=i
         t_cloaked_rpt_l_chngL.append(chngL)
 
@@ -299,7 +307,8 @@ def cloaking_traj(n: int, t_gdf, sigloc_gdf, siglevel_list: list, mcp_level: int
     cloaked_t_final = pd.concat(cloaked_t_l)
     cloaked_t_rpt_il_stats_final = pd.concat(cloaked_t_rpt_il_stats_l)
     cloaked_t_rpt_changeL_stats_final = pd.concat(cloaked_t_rpt_changeL_stats_l)
-    cloaked_t_rpt_changeL_stats_final['decrease_t_l_per'] = cloaked_t_rpt_changeL_stats_final['diff_t_l_per']*-1
+    #cloaked_t_rpt_changeL_stats_final['decrease_t_l_per'] = cloaked_t_rpt_changeL_stats_final['diff_t_l_per']*-1
+    #cloaked_t_rpt_changeL_stats_final['diff_dist_u_per'] = cloaked_t_rpt_changeL_stats_final['diff_dist_u_per']*-1
 
     
     return cloaked_t_final, cloaked_t_rpt_il_stats_final, cloaked_t_rpt_changeL_stats_final

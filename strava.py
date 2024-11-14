@@ -2097,11 +2097,17 @@ list(rank_clustered_stppts_27700.columns)
 %%time
 reload(pping)
 
-# get traj length 
+# get traj length for oroiginal trajectory
 traj_collection_tc_pts_27700_length = pping.get_traj_length_sampling(traj_collection_tc_pts_27700)
-# add datetime column
+traj_collection_tc_pts_27700_length.head()
+
+#%% add datetime column
 traj_collection_tc_pts_27700 = pping.get_datetime(traj_collection_tc_pts_27700_length, 'Europe/London')
 traj_collection_tc_pts_27700_length.head()
+
+#%%
+print(traj_collection_tc_pts_27700.tid.nunique()) #966
+#%% get total length per user
 
 #%%
 import c_cloaking_functions_Nov24 as clk
@@ -2109,14 +2115,11 @@ reload(mcp)
 #%% repeat cloaking 100 times to look at median information (and other metrics)
 %%time
 reload(clk)
-ni =10
+ni =2
 cloaked_t_final, t_cloaked_rpt_il_df, t_cloaked_rpt_changeL_df = clk.cloaking_traj(ni, traj_collection_tc_pts_27700_length, rank_clustered_stppts_27700, [2, 4, 5, 10], 95, [range(100,151), range(200,301), range(400,501)], expected_crs = 27700)
 # 7 mins for 10 reps of strava sample
 #%%
-t_cloaked_rpt_changeL_df['decrease_t_l_per'] = t_cloaked_rpt_changeL_df['diff_t_l_per']*-1
-t_cloaked_rpt_changeL_df.head()
-#%%
-t_cloaked_rpt_changeL_stats_final = t_cloaked_rpt_changeL_df.groupby(['tid', 'og_cloaking_range', 'siglvl'])['decrease_t_l_per'].agg(['median', 'min', 'max', 'std']).reset_index()
+t_cloaked_rpt_changeL_stats_final = t_cloaked_rpt_changeL_df.groupby(['uid', 'og_cloaking_range', 'siglvl'])['decrease_dist_u_per'].agg(['median', 'min', 'max', 'std']).reset_index()
 t_cloaked_rpt_changeL_stats_final
 #%%
 cloaked_t_rpt_il_stats_final = t_cloaked_rpt_il_df.groupby(['uid', 'og_cloaking_range', 'siglvl'])['il_per_u'].agg(['median', 'min', 'max', 'std']).reset_index()
@@ -2134,29 +2137,15 @@ cloaked_t_final.to_parquet('output/cloaked/strava_cloaked_95mcp.parquet', engine
 
 
 
-#%% total distance travelled by user
-cloaked_t_final.groupby(['uid', 'tid'])['t_l_m'].unique().reset_index()# why does one uid have multiple lengths? - not for raw!
-#%%
-cloaked_t_final[cloaked_t_final['tid'] =='2687298116_mgat_0_2019-09-07 12:24:09'] # different cloaking ranges and significnace levels! - probbably not the case while cloaking
-#%%
-t_l_m_clked = cloaked_t_final.groupby(['og_cloaking_range', 'siglvl' ,'uid', 'tid'])['t_l_m'].unique().reset_index() # one length per tid
-t_l_m_clked.groupby(['og_cloaking_range', 'siglvl' ,'uid'])['t_l_m'].sum() # total distance travelled by user after cloaking
-
-#%%
-t_l_m_raw = cloaked_t_final.groupby(['uid', 'tid'])['t_l_m_raw'].unique().reset_index()
-t_l_m_raw.groupby('uid')['t_l_m_raw'].sum() # total distance travelled by user before cloaking
-
-
-
 #%% number of trajectories
 print(f'number of trajectories before cloaking: {traj_collection_tc_pts_27700_length.tid.nunique()}')
 print(f'number of trajectories after cloaking: {cloaked_t_final.tid.nunique()}')
 
 #%% visualising metrics boxplot 
 reload(clk)
-clk.get_metrics_chart('boxplot', t_cloaked_rpt_changeL_df, traj_collection_tc_pts_27700_length, 'decrease_t_l_per', 'decrease in trajectory length', nit=ni, add_median = True)
+clk.get_metrics_chart('boxplot', t_cloaked_rpt_changeL_df, traj_collection_tc_pts_27700_length, 'decrease_dist_u_per', 'decrease in in distance travelled', nit=ni, add_median = True)
 #%%
-clk.get_metrics_chart('violinplot', t_cloaked_rpt_changeL_df, traj_collection_tc_pts_27700_length, 'decrease_t_l_per', 'decrease in trajectory length', nit=ni)
+clk.get_metrics_chart('violinplot', t_cloaked_rpt_changeL_df, traj_collection_tc_pts_27700_length, 'decrease_dist_u_per', 'decrease in distance travelled', nit=ni)
 #%%
 reload(clk)
 clk.get_metrics_chart('boxplot', t_cloaked_rpt_il_df, traj_collection_tc_pts_27700_length, 'il_per_u', 'information loss', nit=ni, add_median = True)

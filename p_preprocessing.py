@@ -125,3 +125,39 @@ def get_rog_km(gdf: gpd.geodataframe.GeoDataFrame, outputtimezone):
     return tdf
 
 
+
+#%% testing
+# load data into skmob format
+#test = get_rog_km(traj_collection_tc_pts_27700_length, 'Europe/London')
+#test.head()
+#%%
+#traj_collection_tc_pts_27700_length['datetime_o'] = traj_collection_tc_pts_27700_length['datetime'].astype('O')
+#t_df = traj_collection_tc_pts_27700_length.drop('geometry', axis=1)
+#type(t_df)
+#%% works, in EPSG:27700
+#print(strava_gdf.crs)
+#print(type(strava_gdf))
+#strava_gdf['uid']='mgat'
+#test_tdf = skmob.TrajDataFrame(strava_gdf, latitude='lat_27700', longitude = 'lng_27700', datetime='capture_time', user_id='uid', trajectory_id='file_name', crs= {'init':'27700'}) 
+#type(test_tdf)
+#%% only work with columns of interest?
+#s_test = traj_collection_tc_pts_27700_length[['lat_crs', 'lng_crs', 'datetime_o']].copy()
+#print(type(s_test))
+#%%
+#from skmob import TrajDataFrame
+#test_tdf = skmob.TrajDataFrame(traj_collection_tc_pts_27700_length, latitude='lat_crs', longitude = 'lng_crs', datetime='datetime_o', user_id='uid', trajectory_id='tid', crs= {'init':'27700'}) 
+
+#%%  this works
+# download the dataset using pandas
+#url = "https://snap.stanford.edu/data/loc-brightkite_totalCheckins.txt.gz"
+#url = "data/loc-brightkite_totalCheckins.txt.gz"
+#df = pd.read_csv(url, sep='\t', header=0, nrows=500000, 
+                 names=['user', 'check-in_time', "latitude", "longitude", 
+                        "location id"])
+
+# convert the pandas DataFrame into an skmob TrajDataFrame
+#tdf = skmob.TrajDataFrame(df, latitude='latitude', 
+            longitude='longitude', datetime='check-in_time', user_id='user') 
+            # difference: checkin time is object
+#print(tdf.shape)
+#tdf.head()
