@@ -2112,9 +2112,11 @@ reload(clk)
 ni =10
 cloaked_t_final, t_cloaked_rpt_il_df, t_cloaked_rpt_changeL_df = clk.cloaking_traj(ni, traj_collection_tc_pts_27700_length, rank_clustered_stppts_27700, [2, 4, 5, 10], 95, [range(100,151), range(200,301), range(400,501)], expected_crs = 27700)
 # 7 mins for 10 reps of strava sample
-
 #%%
-t_cloaked_rpt_changeL_stats_final = t_cloaked_rpt_changeL_df.groupby(['tid', 'og_cloaking_range', 'siglvl'])['diff_t_l_per'].agg(['median', 'min', 'max', 'std']).reset_index()
+t_cloaked_rpt_changeL_df['decrease_t_l_per'] = t_cloaked_rpt_changeL_df['diff_t_l_per']*-1
+t_cloaked_rpt_changeL_df.head()
+#%%
+t_cloaked_rpt_changeL_stats_final = t_cloaked_rpt_changeL_df.groupby(['tid', 'og_cloaking_range', 'siglvl'])['decrease_t_l_per'].agg(['median', 'min', 'max', 'std']).reset_index()
 t_cloaked_rpt_changeL_stats_final
 #%%
 cloaked_t_rpt_il_stats_final = t_cloaked_rpt_il_df.groupby(['uid', 'og_cloaking_range', 'siglvl'])['il_per_u'].agg(['median', 'min', 'max', 'std']).reset_index()
@@ -2122,46 +2124,31 @@ cloaked_t_rpt_il_stats_final
 
 #%% export data
 %%time
-cloaked_t_rpt_il_stats_final.to_csv('R:/AdvancedCloaking/stats/t_cloaked_95mcp_rpt_il_stats.csv', index=False)
-t_cloaked_rpt_il_df.to_parquet('R:/AdvancedCloaking/stats/t_cloaked_95mcp_rpt_il.parquet', engine='pyarrow')
+cloaked_t_rpt_il_stats_final.to_csv(f'R:/AdvancedCloaking/stats/t_cloaked_95mcp_{ni}rpt_il_stats.csv', index=False)
+t_cloaked_rpt_il_df.to_parquet(f'R:/AdvancedCloaking/stats/t_cloaked_95mcp_{ni}rpt_il.parquet', engine='pyarrow')
+
+t_cloaked_rpt_changeL_stats_final.to_csv(f'R:/AdvancedCloaking/stats/t_cloaked_95mcp_{ni}rpt_changeL_stats.csv', index=False)
+t_cloaked_rpt_changeL_df.to_parquet(f'R:/AdvancedCloaking/stats/t_cloaked_95mcp_{ni}rpt_changeL.parquet', engine='pyarrow')
+
 cloaked_t_final.to_parquet('output/cloaked/strava_cloaked_95mcp.parquet', engine='pyarrow')  
 
 #%% number of trajectories
 print(f'number of trajectories before cloaking: {traj_collection_tc_pts_27700_length.tid.nunique()}')
 print(f'number of trajectories after cloaking: {cloaked_t_final.tid.nunique()}')
 
-#%% visualising metrics boxplot of information loss
-import seaborn as sns
-from matplotlib import pyplot as plt
-plt.style.use('ggplot') 
-
-plt.figure(figsize=(10, 6))
-sns.boxplot(
-#sns.violinplot(
-    x='og_cloaking_range', 
-    y='il_per_u', 
-    hue='siglvl', 
-    data=t_cloaked_rpt_il_df,
-    palette='viridis')
-
-plt.legend(title='Level of significance cloaked', title_fontsize='13', fontsize='11')
-plt.title(f'information loss after cloaking\n (1 user, {traj_collection_tc_pts_27700.tid.nunique()} trajectories before cloaking, 2 sec median sampling rate, {ni} iterations, 95% MCP)')
-plt.xlabel('cloaking radius (m)')
-plt.ylabel('information loss (%) by user')
-
-plt.show()
-
-
-
+#%% visualising metrics boxplot 
+reload(clk)
+clk.get_metrics_chart('boxplot', t_cloaked_rpt_changeL_df, traj_collection_tc_pts_27700_length, 'decrease_t_l_per', 'decrease in trajectory length', nit=ni, add_median = True)
+#%%
+clk.get_metrics_chart('violinplot', t_cloaked_rpt_changeL_df, traj_collection_tc_pts_27700_length, 'decrease_t_l_per', 'decrease in trajectory length', nit=ni)
 #%%
 reload(clk)
-clk.get_metrics_chart('boxplot', t_cloaked_rpt_changeL_df, traj_collection_tc_pts_27700_length,'diff_t_l_per', 'decrease in trajectory length', nit=ni)
+clk.get_metrics_chart('boxplot', t_cloaked_rpt_il_df, traj_collection_tc_pts_27700_length, 'il_per_u', 'information loss', nit=ni, add_median = True)
 #%%
-clk.get_metrics_chart('violinplot', t_cloaked_rpt_changeL_df, traj_collection_tc_pts_27700_length,'diff_t_l_per', 'decrease in trajectory length', nit=ni)
-#%%
-clk.get_metrics_chart('boxplot', t_cloaked_rpt_il_df, traj_collection_tc_pts_27700_length,'il_per_u', 'information loss', nit=ni)
-#%%
-clk.get_metrics_chart('violinplot', t_cloaked_rpt_il_df, traj_collection_tc_pts_27700_length,'il_per_u', 'information loss', nit=ni)
+clk.get_metrics_chart('violinplot', t_cloaked_rpt_il_df, traj_collection_tc_pts_27700_length, 'il_per_u', 'information loss', nit=ni)
+
+
+
 
 
 #%% Kruskal Wallis and Smirnov Kolmonorow tests
