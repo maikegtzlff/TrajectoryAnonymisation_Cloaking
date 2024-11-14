@@ -308,9 +308,11 @@ def cloaking_traj(n: int, t_gdf, sigloc_gdf, siglevel_list: list, mcp_level: int
 #%% function for boxplot or violin chart
 import seaborn as sns
 from matplotlib import pyplot as plt
+import matplotlib.patheffects as path_effects
+
 plt.style.use('ggplot') 
 
-def get_metrics_chart(charttype, df, og_df, metric, metrictitle, nit=100, add_median=False, lc='white', cloakingmethod='og_cloaking_range', palette = 'viridis'):
+def get_metrics_chart(charttype, df, og_df, metric, metrictitle, nit=100, add_median=False, cloakingmethod='og_cloaking_range', palette = 'viridis'):
     # chart type: boxplot or violinplot
     # metric diff_t_l_per for difference in length or il_per_u for information loss
     plt.figure(figsize=(10, 6))
@@ -354,9 +356,11 @@ def get_metrics_chart(charttype, df, og_df, metric, metrictitle, nit=100, add_me
                 vertical_offset = 1
 
                 # add label
-                ax.text(x_pos, median_value + vertical_offset, f'{median_value:.2f}', 
+                text = ax.text(x_pos, median_value + vertical_offset, f'{median_value:.2f}', 
                     horizontalalignment='center', verticalalignment='bottom',
-                    size=12, color=lc, weight='semibold', rotation=90)
+                    size=12, color='black', weight='semibold', rotation=90)
+                # add buffer to label
+                text.set_path_effects([path_effects.withStroke(linewidth=3, foreground='white')])
 
     if charttype == 'violinplot':
         sns.violinplot(
