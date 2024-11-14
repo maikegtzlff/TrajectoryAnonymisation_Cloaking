@@ -2132,6 +2132,22 @@ t_cloaked_rpt_changeL_df.to_parquet(f'R:/AdvancedCloaking/stats/t_cloaked_95mcp_
 
 cloaked_t_final.to_parquet('output/cloaked/strava_cloaked_95mcp.parquet', engine='pyarrow')  
 
+
+
+#%% total distance travelled by user
+cloaked_t_final.groupby(['uid', 'tid'])['t_l_m'].unique().reset_index()# why does one uid have multiple lengths? - not for raw!
+#%%
+cloaked_t_final[cloaked_t_final['tid'] =='2687298116_mgat_0_2019-09-07 12:24:09'] # different cloaking ranges and significnace levels! - probbably not the case while cloaking
+#%%
+t_l_m_clked = cloaked_t_final.groupby(['og_cloaking_range', 'siglvl' ,'uid', 'tid'])['t_l_m'].unique().reset_index() # one length per tid
+t_l_m_clked.groupby(['og_cloaking_range', 'siglvl' ,'uid'])['t_l_m'].sum() # total distance travelled by user after cloaking
+
+#%%
+t_l_m_raw = cloaked_t_final.groupby(['uid', 'tid'])['t_l_m_raw'].unique().reset_index()
+t_l_m_raw.groupby('uid')['t_l_m_raw'].sum() # total distance travelled by user before cloaking
+
+
+
 #%% number of trajectories
 print(f'number of trajectories before cloaking: {traj_collection_tc_pts_27700_length.tid.nunique()}')
 print(f'number of trajectories after cloaking: {cloaked_t_final.tid.nunique()}')
