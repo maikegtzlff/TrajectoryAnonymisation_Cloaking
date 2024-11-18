@@ -152,12 +152,49 @@ def get_rog_km(gdf: gpd.geodataframe.GeoDataFrame, outputtimezone):
 #url = "https://snap.stanford.edu/data/loc-brightkite_totalCheckins.txt.gz"
 #url = "data/loc-brightkite_totalCheckins.txt.gz"
 #df = pd.read_csv(url, sep='\t', header=0, nrows=500000, 
-                 names=['user', 'check-in_time', "latitude", "longitude", 
-                        "location id"])
+#                 names=['user', 'check-in_time', "latitude", "longitude", 
+#                        "location id"])
 
 # convert the pandas DataFrame into an skmob TrajDataFrame
 #tdf = skmob.TrajDataFrame(df, latitude='latitude', 
-            longitude='longitude', datetime='check-in_time', user_id='user') 
+#            longitude='longitude', datetime='check-in_time', user_id='user') 
             # difference: checkin time is object
 #print(tdf.shape)
 #tdf.head()
+
+
+
+#%% function to split trajectories
+import pandas as pd 
+import movingpandas as mpd
+import warnings
+warnings.filterwarnings("ignore")
+from datetime import timedelta
+
+def get_traj_segments(df: mpd.TrajectoryCollection, gap_mins = 60, stop_secs = 90, stop_distm = 50):
+    # ensure data is of class 'movingpandas.trajectory_collection.TrajectoryCollection'
+    if not isinstance(df, mpd.TrajectoryCollection):
+        print('transforming df to type TrajectoryCollection')
+        df = mpd.TrajectoryCollection(df, 'tid', t='datetime', x='lng', y='lat')
+        print(type(df))
+    
+    # (1) splitting at observation gaps: 1 hour
+    trips = mpd.ObservationGapSplitter(df).split(gap=timedelta(minutes=gap_mins))
+
+    # (2) splitting at stops: 90 seconds in 50m
+    trips_stops = mpd.StopSplitter(trips).split(max_diameter=stop_distm, min_duration=timedelta(seconds=stop_secs)) #, min_length=0)
+    traj_seg_points = trips_stops.to_point_gdf()
+    traj_seg_points['segment_type']='movement'
+    traj_seg_points.reset_index(inplace=True)
+
+    # (3) find missing trajectory points (i.e., stop segments)
+    detector = mpd.TrajectoryStopDetector(trips)
+    all_missing_stop_segments = detector.get_stop_segments(min_duration=timedelta(seconds=stop_secs), max_diameter=stop_distm)
+    all_missing_stop_segments_points = all_missing_stop_segments.to_point_gdf()
+    all_missing_stop_segments_points['segment_type']='short stop'
+    all_missing_stop_segments_points.reset_index(inplace=True)
+
+    # join stop segments to movement segments
+    t_segments = pd.concat([traj_seg_points, all_missing_stop_segments_points])
+
+    return(t_segments)
