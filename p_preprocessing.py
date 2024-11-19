@@ -171,6 +171,21 @@ import warnings
 warnings.filterwarnings("ignore")
 from datetime import timedelta
 
+def get_mpd_to_gdf_seg(mpd_df, segment_type):
+    # to points
+    gdf_traj_seg_points = mpd_df.to_point_gdf()
+    gdf_traj_seg_points['segment_type'] = segment_type
+    gdf_traj_seg_points.reset_index(inplace=True)
+    # to lines
+    gdf_traj_seg_lines = mpd_df.to_traj_gdf()
+    gdf_traj_seg_lines['segment_type'] = segment_type
+    gdf_traj_seg_lines.reset_index(inplace=True)
+
+    return gdf_traj_seg_points, gdf_traj_seg_lines
+
+
+
+
 def get_traj_segments(df: mpd.TrajectoryCollection, gap_mins = 60, stop_secs = 90, stop_distm = 50):
     # ensure data is of class 'movingpandas.trajectory_collection.TrajectoryCollection'
     if not isinstance(df, mpd.TrajectoryCollection):
@@ -182,19 +197,18 @@ def get_traj_segments(df: mpd.TrajectoryCollection, gap_mins = 60, stop_secs = 9
     trips = mpd.ObservationGapSplitter(df).split(gap=timedelta(minutes=gap_mins))
 
     # (2) splitting at stops: 90 seconds in 50m
-    trips_stops = mpd.StopSplitter(trips).split(max_diameter=stop_distm, min_duration=timedelta(seconds=stop_secs)) #, min_length=0)
-    traj_seg_points = trips_stops.to_point_gdf()
-    traj_seg_points['segment_type']='movement'
-    traj_seg_points.reset_index(inplace=True)
+    trips_stops = mpd.StopSplitter(trips).split(max_diameter=stop_distm, min_duration=timedelta(seconds=stop_secs)) #, min_length=0) 
+    traj_seg_points, traj_seg_lines = get_mpd_to_gdf_seg(trips_stops, 'movement')
+ 
 
     # (3) find missing trajectory points (i.e., stop segments)
     detector = mpd.TrajectoryStopDetector(trips)
-    all_missing_stop_segments = detector.get_stop_segments(min_duration=timedelta(seconds=stop_secs), max_diameter=stop_distm)
-    all_missing_stop_segments_points = all_missing_stop_segments.to_point_gdf()
-    all_missing_stop_segments_points['segment_type']='short stop'
-    all_missing_stop_segments_points.reset_index(inplace=True)
+    missing_stop_segments = detector.get_stop_segments(min_duration=timedelta(seconds=stop_secs), max_diameter=stop_distm)
+    
+    traj_stop_segments_points, traj_stop_segments_lines = get_mpd_to_gdf_seg(missing_stop_segments, 'short stop')
 
     # join stop segments to movement segments
-    t_segments = pd.concat([traj_seg_points, all_missing_stop_segments_points])
+    t_segments = pd.concat([traj_seg_points, traj_stop_segments_points])
+    t_segments_lines = pd.concat([traj_seg_lines, traj_stop_segments_lines])
 
-    return(t_segments)
+    return t_segments, t_segments_lines
