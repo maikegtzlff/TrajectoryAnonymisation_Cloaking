@@ -2,6 +2,17 @@
 import pandas as pd
 import datetime as dt
 
+#%% checking crs
+#for i in [poi_polygon, pois_pb_sjoin_ndp_geom, poi_buffered_df, missing_rows_27700]:
+#    print(i.crs)
+#    if i.crs != 27700: # any local projected crs for measurements in m
+#        i.to_crs(27700, inplace=True)
+#        print(f'crs changed to {i.crs}')
+
+# if not bldng_fttprnt_df.crs.is_projected:
+#        bldng_fttprnt_df = bldng_fttprnt_df.to_crs(expected_crs)
+#        print(f'transformed crs to {bldng_fttprnt_df.crs}')
+
 #%% get basic stats on raw trajectory
 def get_traj_stats(dataset, df, uidcol,datetimecol='datetime_loc_tz'):
     if df is None:
@@ -184,8 +195,6 @@ def get_mpd_to_gdf_seg(mpd_df, segment_type):
     return gdf_traj_seg_points, gdf_traj_seg_lines
 
 
-
-
 def get_traj_segments(df: mpd.TrajectoryCollection, gap_mins = 60, stop_secs = 90, stop_distm = 50):
     # ensure data is of class 'movingpandas.trajectory_collection.TrajectoryCollection'
     if not isinstance(df, mpd.TrajectoryCollection):
@@ -212,3 +221,103 @@ def get_traj_segments(df: mpd.TrajectoryCollection, gap_mins = 60, stop_secs = 9
     t_segments_lines = pd.concat([traj_seg_lines, traj_stop_segments_lines])
 
     return t_segments, t_segments_lines
+
+
+#%% function linking point poi to building footprints
+#%% libraries needed for poi linkage
+import osmnx as ox
+import pandas as pd
+import geopandas as gpd
+from shapely.geometry import LineString, MultiLineString
+import warnings
+warnings.filterwarnings("ignore")
+
+#%% function A: download healthcare POI and represent points by buildings
+def get_poi_poly(osm_location, bldng_fttprnt_df, expected_crs=3857, buffer_dist_m = 20):
+    # crs should be in meters, i.e., projected
+    if not bldng_fttprnt_df.crs.is_projected:
+        bldng_fttprnt_df = bldng_fttprnt_df.to_crs(expected_crs)
+        print(f'transformed crs to {bldng_fttprnt_df.crs}')
+
+    # (1) download health care poi
+    # define healthcare-related POI tags
+    health_tags = {'amenity': ['baby_hatch', 'clinic', 'doctors', 'hospital', 'social_facility']}
+    # download and clean healthcare POI
+    #gdf_healthcare = ox.geometries_from_place(osm_location, tags=health_tags) # deprecated
+    gdf_healthcare = ox.features_from_place(osm_location, tags=health_tags)
+    gdf_healthcare.reset_index(inplace=True)
+    gdf_healthcare = gdf_healthcare[['osmid', 'element_type', 'geometry', 'amenity', 'name', 'social_facility', 'healthcare' ]]
+    
+    #n_poi = gdf_healthcare.osmid.nunique()
+    
+    # ensure that crs are the same
+    if bldng_fttprnt_df.crs != gdf_healthcare.crs:
+        gdf_healthcare = gdf_healthcare.to_crs(bldng_fttprnt_df.crs)
+
+    # (2) join poing POI to building outlines
+    # (2a) split pois by element type, keep ways and relation seperate from points
+    poi_polygon = gdf_healthcare[(gdf_healthcare['element_type'] == 'way') | (gdf_healthcare['element_type'] == 'relation')]
+    poi_polygon = poi_polygon.rename_geometry('active_geometry')
+    poi_point = gdf_healthcare[(gdf_healthcare['element_type'] == 'node')]
+
+    # (2b) join point poi to building footprint
+    poi_bldng = gpd.sjoin(bldng_fttprnt_df, poi_point, how='inner', predicate='intersects') # left to keep building footprint geometry
+ 
+    # issue 1a: more building geometries than osm poi ids (i.e., same point poi assigned two building geometries)
+    # dissolve, then link back to original df to regain info on osm_id but with new dissolved geometry, then drop duplicates
+    poi_bldng_dis = poi_bldng.dissolve(by='osmid', aggfunc='sum') # aggfunc='sum' to prevent loss of osmid. osmid now in index
+    poi_bldng_dis.reset_index(inplace=True) # reset index to get osmid column back
+    poi_bldng_dis.drop(columns=['index_right', 'code'], inplace=True)
+    # join back to df before dropping duplciate osmid
+    poi_bldng_nogeom = poi_bldng.drop(columns='geometry')
+    poi_bldng_osmid = poi_bldng_dis.merge(poi_bldng_nogeom, on='osmid', how='inner')
+    poi_bldng_osmid = poi_bldng_osmid.drop_duplicates(subset=['osmid'], keep='first')
+    # issue 1b: multiple pois assigned to the same building -> can drop duplicate buildings as only interested in geometry
+    poi_bldng_osmid_final = poi_bldng_osmid.drop_duplicates(subset=['osm_id'], keep='first')
+    poi_bldng_osmid_final = poi_bldng_osmid_final.rename_geometry('active_geometry')
+
+    
+    # issue 2: not all points will be assigned to a building footprint
+    # get remaining pois
+    poi_no_bldgng = poi_point[~poi_point['osmid'].isin(poi_bldng.osmid.unique())]
+
+    if not poi_no_bldgng.empty:
+        # increase buffer size up to 5m until poi is assigned to one building
+        poi_buffered = [] # list to store assigned pois
+        poi_no_bldgng.rename(columns={'geometry': 'geometry_raw'}, inplace=True)
+
+        for i in np.arange(0.25, 5.25, 0.25): # increase buffer size in 0.25m steps to avoid assigning two buildings to the same poi
+            #print(f'buffer distance: {i}m')
+
+            # (1) buffer - always buffer the original geometry OR always add 1m to buffer
+            poi_no_bldgng = poi_no_bldgng.set_geometry('geometry_raw') # keeping original geometry
+            
+            poi_no_bldgng['active_geometry'] = poi_no_bldgng.geometry.buffer(i) # buffering
+            poi_no_bldgng['buffer_dist_m'] = i
+            poi_no_bldgng = poi_no_bldgng.set_geometry('active_geometry') # setting geometry to buffer
+            
+            # (2) spatial join
+            pois_b_bldngftprnt = gpd.sjoin(bldng_fttprnt_df, poi_no_bldgng, how='inner', predicate='intersects') # left to keep building footprint geometry
+            poi_buffered.append(pois_b_bldngftprnt) # store assigned pois
+
+            # (3) update sample 
+            poi_no_bldgng = poi_no_bldgng[~poi_no_bldgng['osmid'].isin(pois_b_bldngftprnt['osmid'])] # dropping assigned osmids from sample
+            #print(f'number of unassigned POIs remaining: {len(poi_no_bldgng)}')
+            #print(f'number of points assigned: {len(pois_b_bldngftprnt)}')
+
+        
+        poi_buffered_bldng_df = pd.concat(poi_buffered, ignore_index=True)
+        poi_buffered_bldng_df = poi_buffered_bldng_df.rename_geometry('active_geometry')
+
+
+        # no building assigned? --> buffer POI BY 20m 
+        poi_no_bldgng['active_geometry'] = poi_no_bldgng.geometry.buffer(buffer_dist_m)
+        poi_no_bldgng['geom_buffer_dist_m'] = buffer_dist_m
+        poi_no_bldgng = poi_no_bldgng.set_geometry('active_geometry')
+        poi_no_bldgng.drop(columns='buffer_dist_m', inplace=True)
+
+    # join back to polygon pois
+    poi_polygons  = gpd.GeoDataFrame(pd.concat([poi_polygon, poi_bldng_osmid_final, poi_buffered_bldng_df, poi_no_bldgng], ignore_index=True, sort=False))
+    poi_polygons.set_geometry('active_geometry', inplace=True)
+
+    return poi_polygons
