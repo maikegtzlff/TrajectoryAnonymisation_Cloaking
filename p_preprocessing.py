@@ -497,13 +497,13 @@ def get_traj_poi_removed(osm_location, lng_stops_lines_df, traj_seg_lines_df, tr
     
     # (0) check crs is in m
     # crs should be in meters, i.e., projected
-    lng_stops_lines_df = pping.get_crs_projected(lng_stops_lines_df, expected_crs)
-    traj_seg_pts_df = pping.get_crs_projected(traj_seg_pts_df, expected_crs)
-    bldng_fttprnt_df = pping.get_crs_projected(bldng_fttprnt_df, expected_crs)
-    traj_seg_lines_df = pping.get_crs_projected(traj_seg_lines_df, expected_crs)
+    lng_stops_lines_df = get_crs_projected(lng_stops_lines_df, expected_crs)
+    traj_seg_pts_df = get_crs_projected(traj_seg_pts_df, expected_crs)
+    bldng_fttprnt_df = get_crs_projected(bldng_fttprnt_df, expected_crs)
+    traj_seg_lines_df = get_crs_projected(traj_seg_lines_df, expected_crs)
     
     # (1) get healthcare POI and buffer 
-    poi_polygons = pping.get_poi_poly(osm_location, bldng_fttprnt_df) # poi polygon larger than expected
+    poi_polygons = get_poi_poly(osm_location, bldng_fttprnt_df) # poi polygon larger than expected
     print(poi_polygons.crs)
     poi_polygons['buffered'] = poi_polygons.geometry.buffer(poi_dist_m)
     poi_polygons['geom_buffer_dist_m'] = poi_dist_m
@@ -526,7 +526,7 @@ def get_traj_poi_removed(osm_location, lng_stops_lines_df, traj_seg_lines_df, tr
     # should be intersection_gdf_ndt instead of lng_stops_lines_df
     traj_seg_lines_df.rename(columns={'traj_id': 'tid'}, inplace=True)
     intersection_gdf.rename(columns={'index_right':'index_right_old2'}, inplace=True)
-    tid_tobe_removed = pping.assign_stop_traj_seg(intersection_gdf, traj_seg_lines_df)
+    tid_tobe_removed = assign_stop_traj_seg(intersection_gdf, traj_seg_lines_df)
 
 
     # map to visualise data processing 
