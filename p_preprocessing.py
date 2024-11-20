@@ -13,6 +13,12 @@ import datetime as dt
 #        bldng_fttprnt_df = bldng_fttprnt_df.to_crs(expected_crs)
 #        print(f'transformed crs to {bldng_fttprnt_df.crs}')
 
+def get_crs_projected(gdf, expected_crs=3857):
+    if not gdf.crs.is_projected:
+        gdf = gdf.to_crs(expected_crs)  
+        print(f'transformed crs to {gdf.crs}')
+    return gdf
+
 #%% get basic stats on raw trajectory
 def get_traj_stats(dataset, df, uidcol,datetimecol='datetime_loc_tz'):
     if df is None:
@@ -182,11 +188,30 @@ import warnings
 warnings.filterwarnings("ignore")
 from datetime import timedelta
 
+def get_t_seg_points(trajcollection):
+# access each trajectory in traj_collection
+    my_traj_l = []
+    n_traj = len(trajcollection)
+
+    for i in range(n_traj):
+        my_traj = trajcollection.trajectories[i]
+        df_my_traj = my_traj.df.reset_index()
+        df_my_traj['start_t'] = df_my_traj.datetime.min()
+        df_my_traj['end_t'] = df_my_traj.datetime.max()
+        df_my_traj['s_tid'] = f'{i}/{n_traj}'
+
+        my_traj_l.append(df_my_traj)
+    my_traj_df = pd.concat(my_traj_l)
+    my_traj_df['traj_id_m'] = my_traj_df['tid'] + '_' + my_traj_df['start_t'].astype(str)
+
+
+    return my_traj_df
+
 def get_mpd_to_gdf_seg(mpd_df, segment_type):
     # to points
-    gdf_traj_seg_points = mpd_df.to_point_gdf()
+    gdf_traj_seg_points = get_t_seg_points(mpd_df)
     gdf_traj_seg_points['segment_type'] = segment_type
-    gdf_traj_seg_points.reset_index(inplace=True)
+
     # to lines
     gdf_traj_seg_lines = mpd_df.to_traj_gdf()
     gdf_traj_seg_lines['segment_type'] = segment_type
@@ -226,18 +251,18 @@ def get_traj_segments(df: mpd.TrajectoryCollection, gap_mins = 60, stop_secs = 9
 #%% function linking point poi to building footprints
 #%% libraries needed for poi linkage
 import osmnx as ox
+import numpy as np
 import pandas as pd
 import geopandas as gpd
 from shapely.geometry import LineString, MultiLineString
 import warnings
 warnings.filterwarnings("ignore")
+warnings.filterwarnings("ignore", category=DeprecationWarning, message=".*np.find_common_type.*")
+
+# %%
 
 #%% function A: download healthcare POI and represent points by buildings
-def get_poi_poly(osm_location, bldng_fttprnt_df, expected_crs=3857, buffer_dist_m = 20):
-    # crs should be in meters, i.e., projected
-    if not bldng_fttprnt_df.crs.is_projected:
-        bldng_fttprnt_df = bldng_fttprnt_df.to_crs(expected_crs)
-        print(f'transformed crs to {bldng_fttprnt_df.crs}')
+def get_poi_poly(osm_location, bldng_fttprnt_df, buffer_dist_m = 20):
 
     # (1) download health care poi
     # define healthcare-related POI tags
@@ -253,6 +278,8 @@ def get_poi_poly(osm_location, bldng_fttprnt_df, expected_crs=3857, buffer_dist_
     # ensure that crs are the same
     if bldng_fttprnt_df.crs != gdf_healthcare.crs:
         gdf_healthcare = gdf_healthcare.to_crs(bldng_fttprnt_df.crs)
+    print(f'gdf_healthcare crs {gdf_healthcare.crs}')
+    print(f'bldng_fttprnt_df crs {bldng_fttprnt_df.crs}')
 
     # (2) join poing POI to building outlines
     # (2a) split pois by element type, keep ways and relation seperate from points
@@ -341,6 +368,7 @@ def get_poi_poly(osm_location, bldng_fttprnt_df, expected_crs=3857, buffer_dist_
 
 
         # no building assigned? --> buffer POI BY 20m 
+        print(f'poi_no_bldgng crs {poi_no_bldgng.crs}')
         poi_no_bldgng['active_geometry'] = poi_no_bldgng.geometry.buffer(buffer_dist_m)
         poi_no_bldgng['geom_buffer_dist_m'] = buffer_dist_m
         poi_no_bldgng = poi_no_bldgng.set_geometry('active_geometry')
@@ -357,3 +385,42 @@ def get_poi_poly(osm_location, bldng_fttprnt_df, expected_crs=3857, buffer_dist_
         print(f'more than one poi per building {n_mltipl_osmid_bldng == n_poi - poi_polygons.osmid.nunique()}')
 
     return poi_polygons
+
+#%% function B: cloak trajectories in close proximity to sensitive POIs
+def get_traj_poi_removed(osm_location, lng_stops_df, traj_seg_lines_df, bldng_fttprnt_df, poi_dist_m = 30, expected_crs=3857):
+    # (0) check that segmented trajectories are lines
+    if not traj_seg_lines_df.geometry.apply(lambda geom: isinstance(geom, (LineString, MultiLineString))).all():
+        raise ValueError('expected LineString or MultiLineString geometries for traj_seg_lines_df')
+    
+    # (0) check crs is in m
+    # crs should be in meters, i.e., projected
+    lng_stops_df = pping.get_crs_projected(lng_stops_df, 27700)
+    traj_seg_lines_df = pping.get_crs_projected(traj_seg_lines_df, 27700)
+    bldng_fttprnt_df = pping.get_crs_projected(bldng_fttprnt_df, 27700)
+
+    # (1) get healthcare POI and buffer 
+    poi_polygons = pping.get_poi_poly(osm_location, bldng_fttprnt_df) # poi polygon larger than expected
+    print(poi_polygons.crs)
+    poi_polygons['buffered'] = poi_polygons.geometry.buffer(poi_dist_m)
+    poi_polygons['geom_buffer_dist_m'] = poi_dist_m
+    poi_polygons_buffered = poi_polygons.set_geometry('buffered') # setting geometry to buffer
+
+    # (3) link POIs to building outlines
+    # identify stop segments intersecting with buffered pois
+    # memory intensive
+    #lng_stops_df['intersects_poi'] = lng_stops_df.apply(lambda line: poi_polygons_buffered.geometry.intersects(line.geometry).any(),axis=1)
+    # alternative approach: spatial join
+    poi_polygons_buffered.rename(columns={'index_right': 'index_right_old'}, inplace=True)
+    intersection_gdf = gpd.sjoin(lng_stops_df, poi_polygons_buffered, how='inner', predicate='intersects')
+    
+    # map to ensure buffers are correct
+    m = poi_polygons.explore(tiles='CartoDB Positron', style_kwds={'fillOpacity': 0.1, 'color': 'black', 'weight': 1})
+    poi_polygons_buffered.explore(m=m, style_kwds={'fillOpacity': 0.1, 'color': 'blue', 'weight': 1}) # buffers are faar to large (covering more than all of london)
+    intersection_gdf_ndt = intersection_gdf.drop(columns=['start_t', 'end_t'])
+    intersection_gdf_ndt.explore(m=m, color='red')
+    
+    # (4) remove trajectory points of sensitive POIs
+
+
+    # results
+    return m, intersection_gdf #lng_stops_df, poi_polygons_buffered
