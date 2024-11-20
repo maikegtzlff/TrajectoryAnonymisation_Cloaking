@@ -386,6 +386,112 @@ def get_poi_poly(osm_location, bldng_fttprnt_df, buffer_dist_m = 20):
 
     return poi_polygons
 
+
+#%% function to get tids to be removed from data sample as linked to sensitive pois
+def assign_stop_traj_seg(lng_stops_lines_df, traj_seg_lines_df, expected_crs=3857):
+
+    # better to do it by stop id, so that segments directly before and after can be identified
+    # trajectory segments: traj_seg_lines_df
+    # stop segments at sensitive poi: lng_stops_lines_df
+
+    # df must be projected so that measurements are in m
+    lng_stops_lines_df = pping.get_crs_projected(lng_stops_lines_df, expected_crs=expected_crs)
+    traj_seg_lines_df = pping.get_crs_projected(traj_seg_lines_df, expected_crs=expected_crs)
+
+    # get more generic id to match stop segments to main trajectory segments
+    traj_seg_lines_df['id'] = traj_seg_lines_df['tid'].str.extract(r'(^[^_]*_mgat)')
+    lng_stops_lines_df['id'] = lng_stops_lines_df['tid'].str.extract(r'(^[^_]*_mgat)')
+    # example: 2687298116_mgat
+
+
+    # make a copy of geometry_right to keep after join
+    lng_stops_lines_df['geometry_stop'] = lng_stops_lines_df['geometry']
+
+    # intersect lines of stops at sensitive points with lines of trajectory segments
+    # group by id, only lines with the same "main" id should be intersected
+    grouped = lng_stops_lines_df.groupby('tid')
+    poi_segments_l = []
+
+    for stopseg, group in grouped:
+        print(f'tid of stop segment: {stopseg}')
+        # get matching trajectory segments
+        stopseg_id = group.id.unique()[0]
+        t_segments_id = traj_seg_lines_df[traj_seg_lines_df['id']== stopseg_id]
+        # sort by start time, reset index
+        t_segments_id.sort_values(by='start_t', ascending=True, inplace=True)
+        t_segments_id.reset_index(drop=True, inplace=True)
+        t_segments_id.reset_index(drop=False, inplace=True)
+
+    
+        # join stop segment(s) to trajectory
+        segments_joined = gpd.sjoin(t_segments_id, group, how='inner', predicate='intersects')
+        # get length of intersecting lines
+        segments_joined['intersection'] = segments_joined.apply(lambda row: row['geometry'].intersection(row['geometry_stop']), axis=1)
+        segments_joined['intersection_length'] = segments_joined['intersection'].length
+
+        # only keep intersections of at least 0.5 meter
+        final_segments_joined = segments_joined[segments_joined['intersection_length'] >= 0.5]
+        print('number of segments not matching stop segment', len(segments_joined) - len(final_segments_joined))
+
+        # if segment length is under 500m: identify previous/next subtrajectory
+        # to get previous segment: index.min() - 1
+        # to get next segment: index.max() + 1
+        final_segments_joined['segment_poi']='direct'
+
+        last_segment = final_segments_joined['index'].max()
+        print(last_segment) # nan
+        first_segment = final_segments_joined['index'].min()
+        print(first_segment)
+        final_segments_joined['segment_poi_order'] = final_segments_joined['index'].apply(lambda x: 'last' if x == last_segment 
+                                    else 'first' if x == first_segment 
+                                    else 'inbetween')
+
+        i_p_segment = first_segment - 1
+        i_n_segment = last_segment + 1
+        print(f'index of previous segment: {i_p_segment}')
+        print(f'index of next segment: {i_n_segment}')
+
+        # getting previous/next segment if length of segment is under 500m
+        seg_first = final_segments_joined[(final_segments_joined['segment_poi_order'] == 'first') & (final_segments_joined['length_left'] < 500)]
+        seg_last = final_segments_joined[(final_segments_joined['segment_poi_order'] == 'last') & (final_segments_joined['length_left'] < 500)]
+
+        # rename columns for concat
+        final_segments_joined.rename(columns={'tid_left': 'tid', 'start_t_left': 'start_t', 'end_t_left':'end_t', 'length_left':'length', 'direction_left':'direction', 'id_left':'id'}, inplace=True)
+
+
+        if not seg_first.empty:
+            previous_seg = t_segments_id[t_segments_id['index']==i_p_segment]
+            previous_seg['segment_poi']='before'
+            previous_seg['segment_poi_order']='before'
+            print('found previous segment')
+            if (previous_seg['length']<10).any():
+                print('previous segment is too short')
+                # get previous segment
+                previous_seg_2 = t_segments_id[t_segments_id['index']==i_p_segment-1]
+                previous_seg_2['segment_poi']='before 2'
+                previous_seg_2['segment_poi_order']='before 2'
+                previous_seg = pd.concat([previous_seg, previous_seg_2],axis=0, ignore_index=True)
+            print('joining previous segment to gdf')
+            final_segments_joined = pd.concat([final_segments_joined, previous_seg], axis=0, ignore_index=True)
+
+        if not seg_last.empty:
+            next_seg = t_segments_id[t_segments_id['index']==i_n_segment]
+            next_seg['segment_poi']='after'
+            next_seg['segment_poi_order']='after'
+            if (next_seg['length']<10).any():
+                # get previous segment
+                next_seg_2 = t_segments_id[t_segments_id['index']==i_n_segment+1]
+                next_seg_2['segment_poi']='after 2'
+                next_seg_2['segment_poi_order']='after 2'
+                next_seg = pd.concat([next_seg, next_seg_2],axis=0, ignore_index=True)
+            final_segments_joined = pd.concat([final_segments_joined, next_seg], axis=0, ignore_index=True)
+
+        poi_segments_l.append(final_segments_joined)
+
+    poi_segments = pd.concat(poi_segments_l)
+    return poi_segments # tids to remove from data sample as linked to sensitive pois
+
+
 #%% function B: cloak trajectories in close proximity to sensitive POIs
 def get_traj_poi_removed(osm_location, lng_stops_df, traj_seg_lines_df, bldng_fttprnt_df, poi_dist_m = 30, expected_crs=3857):
     # (0) check that segmented trajectories are lines
