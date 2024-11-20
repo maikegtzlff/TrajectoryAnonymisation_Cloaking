@@ -248,7 +248,7 @@ def get_poi_poly(osm_location, bldng_fttprnt_df, expected_crs=3857, buffer_dist_
     gdf_healthcare.reset_index(inplace=True)
     gdf_healthcare = gdf_healthcare[['osmid', 'element_type', 'geometry', 'amenity', 'name', 'social_facility', 'healthcare' ]]
     
-    #n_poi = gdf_healthcare.osmid.nunique()
+    n_poi = gdf_healthcare.osmid.nunique()
     
     # ensure that crs are the same
     if bldng_fttprnt_df.crs != gdf_healthcare.crs:
@@ -260,26 +260,49 @@ def get_poi_poly(osm_location, bldng_fttprnt_df, expected_crs=3857, buffer_dist_
     poi_polygon = poi_polygon.rename_geometry('active_geometry')
     poi_point = gdf_healthcare[(gdf_healthcare['element_type'] == 'node')]
 
+   
+    # store info on n unique osmids by geometry type
+    #n_poi_poly = poi_polygon.osmid.nunique()
+    #n_poi_point = poi_point.osmid.nunique()
+
     # (2b) join point poi to building footprint
     poi_bldng = gpd.sjoin(bldng_fttprnt_df, poi_point, how='inner', predicate='intersects') # left to keep building footprint geometry
- 
+    n_poi_bldng = poi_bldng.osmid.nunique()
+    #print(f'n_poi_bldng: {n_poi_bldng}')
     # issue 1a: more building geometries than osm poi ids (i.e., same point poi assigned two building geometries)
     # dissolve, then link back to original df to regain info on osm_id but with new dissolved geometry, then drop duplicates
-    poi_bldng_dis = poi_bldng.dissolve(by='osmid', aggfunc='sum') # aggfunc='sum' to prevent loss of osmid. osmid now in index
+    poi_bldng_dis = poi_bldng.dissolve(by='osmid', aggfunc='sum', numeric_only=True) # aggfunc='sum' to prevent loss of osmid. osmid now in index
     poi_bldng_dis.reset_index(inplace=True) # reset index to get osmid column back
     poi_bldng_dis.drop(columns=['index_right', 'code'], inplace=True)
+    #print(f'n_poi_bldng after dissolve based on osmid: {poi_bldng_dis.osmid.nunique()}')
+    #print(f'difference: {n_poi_bldng - poi_bldng_dis.osmid.nunique()}')
+
     # join back to df before dropping duplciate osmid
     poi_bldng_nogeom = poi_bldng.drop(columns='geometry')
     poi_bldng_osmid = poi_bldng_dis.merge(poi_bldng_nogeom, on='osmid', how='inner')
+    #print(poi_bldng_osmid.osmid.nunique() == poi_bldng_osmid.osmid.nunique())
+
     poi_bldng_osmid = poi_bldng_osmid.drop_duplicates(subset=['osmid'], keep='first')
+    #print(f'after dropping duplicate osmid: {poi_bldng_osmid.osmid.nunique()}')
     # issue 1b: multiple pois assigned to the same building -> can drop duplicate buildings as only interested in geometry
     poi_bldng_osmid_final = poi_bldng_osmid.drop_duplicates(subset=['osm_id'], keep='first')
     poi_bldng_osmid_final = poi_bldng_osmid_final.rename_geometry('active_geometry')
+    #print(f'after dropppoing duplicate osm_ids (buildings): {poi_bldng_osmid_final.osmid.nunique()}')
+    n_mltipl_osmid_bldng = n_poi_bldng - poi_bldng_osmid_final.osmid.nunique()
+    #print(f'difference: {n_mltipl_osmid_bldng}')
 
-    
+
     # issue 2: not all points will be assigned to a building footprint
     # get remaining pois
     poi_no_bldgng = poi_point[~poi_point['osmid'].isin(poi_bldng.osmid.unique())]
+    #n_poi_no_bldgng = poi_no_bldgng.osmid.nunique()
+
+    #if n_poi_point != n_poi_bldng + n_poi_no_bldgng:
+        #print(n_poi_point)
+        #print(n_poi_point - n_poi_bldng - n_poi_no_bldgng)
+    #if n_poi_point == n_poi_bldng + n_poi_no_bldgng:
+    #    print(n_poi_point)
+    #    print(f'{n_poi_bldng} + {n_poi_no_bldgng} = {n_poi_bldng + n_poi_no_bldgng}')
 
     if not poi_no_bldgng.empty:
         # increase buffer size up to 5m until poi is assigned to one building
@@ -305,9 +328,16 @@ def get_poi_poly(osm_location, bldng_fttprnt_df, expected_crs=3857, buffer_dist_
             #print(f'number of unassigned POIs remaining: {len(poi_no_bldgng)}')
             #print(f'number of points assigned: {len(pois_b_bldngftprnt)}')
 
-        
         poi_buffered_bldng_df = pd.concat(poi_buffered, ignore_index=True)
         poi_buffered_bldng_df = poi_buffered_bldng_df.rename_geometry('active_geometry')
+
+        #print(n_poi_no_bldgng == poi_no_bldgng.osmid.nunique() + poi_buffered_bldng_df.osmid.nunique())
+        #if n_poi_no_bldgng != poi_no_bldgng.osmid.nunique() + poi_buffered_bldng_df.osmid.nunique():
+            #print(n_poi_no_bldgng)
+            #print(n_poi_no_bldgng - poi_no_bldgng.osmid.nunique() - poi_buffered_bldng_df.osmid.nunique())
+        #if n_poi_no_bldgng == poi_no_bldgng.osmid.nunique() + poi_buffered_bldng_df.osmid.nunique():
+        #    print(n_poi_no_bldgng)
+        #    print(f'{poi_no_bldgng.osmid.nunique()} + {poi_buffered_bldng_df.osmid.nunique()} = {poi_no_bldgng.osmid.nunique() + poi_buffered_bldng_df.osmid.nunique()}')
 
 
         # no building assigned? --> buffer POI BY 20m 
@@ -319,5 +349,11 @@ def get_poi_poly(osm_location, bldng_fttprnt_df, expected_crs=3857, buffer_dist_
     # join back to polygon pois
     poi_polygons  = gpd.GeoDataFrame(pd.concat([poi_polygon, poi_bldng_osmid_final, poi_buffered_bldng_df, poi_no_bldgng], ignore_index=True, sort=False))
     poi_polygons.set_geometry('active_geometry', inplace=True)
+
+    if poi_polygons.osmid.nunique() != n_poi:
+        #print('lost some poi')
+        #print(n_poi - poi_polygons.osmid.nunique())
+        # dropping some osmids when multiple pois are within the same building footprint
+        print(f'more than one poi per building {n_mltipl_osmid_bldng == n_poi - poi_polygons.osmid.nunique()}')
 
     return poi_polygons
