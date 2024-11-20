@@ -388,15 +388,14 @@ def get_poi_poly(osm_location, bldng_fttprnt_df, buffer_dist_m = 20):
 
 
 #%% function to get tids to be removed from data sample as linked to sensitive pois
-def assign_stop_traj_seg(lng_stops_lines_df, traj_seg_lines_df, expected_crs=3857):
+def assign_stop_traj_seg(lng_stops_lines_df, traj_seg_lines_df):
+    print('identifying ids to be removed to protect sensitive pois')
 
     # better to do it by stop id, so that segments directly before and after can be identified
     # trajectory segments: traj_seg_lines_df
     # stop segments at sensitive poi: lng_stops_lines_df
 
     # df must be projected so that measurements are in m
-    lng_stops_lines_df = pping.get_crs_projected(lng_stops_lines_df, expected_crs=expected_crs)
-    traj_seg_lines_df = pping.get_crs_projected(traj_seg_lines_df, expected_crs=expected_crs)
 
     # get more generic id to match stop segments to main trajectory segments
     traj_seg_lines_df['id'] = traj_seg_lines_df['tid'].str.extract(r'(^[^_]*_mgat)')
@@ -413,7 +412,7 @@ def assign_stop_traj_seg(lng_stops_lines_df, traj_seg_lines_df, expected_crs=385
     poi_segments_l = []
 
     for stopseg, group in grouped:
-        print(f'tid of stop segment: {stopseg}')
+        #print(f'tid of stop segment: {stopseg}')
         # get matching trajectory segments
         stopseg_id = group.id.unique()[0]
         t_segments_id = traj_seg_lines_df[traj_seg_lines_df['id']== stopseg_id]
@@ -431,7 +430,7 @@ def assign_stop_traj_seg(lng_stops_lines_df, traj_seg_lines_df, expected_crs=385
 
         # only keep intersections of at least 0.5 meter
         final_segments_joined = segments_joined[segments_joined['intersection_length'] >= 0.5]
-        print('number of segments not matching stop segment', len(segments_joined) - len(final_segments_joined))
+        #print('number of segments not matching stop segment', len(segments_joined) - len(final_segments_joined))
 
         # if segment length is under 500m: identify previous/next subtrajectory
         # to get previous segment: index.min() - 1
@@ -439,17 +438,15 @@ def assign_stop_traj_seg(lng_stops_lines_df, traj_seg_lines_df, expected_crs=385
         final_segments_joined['segment_poi']='direct'
 
         last_segment = final_segments_joined['index'].max()
-        print(last_segment) # nan
         first_segment = final_segments_joined['index'].min()
-        print(first_segment)
         final_segments_joined['segment_poi_order'] = final_segments_joined['index'].apply(lambda x: 'last' if x == last_segment 
                                     else 'first' if x == first_segment 
                                     else 'inbetween')
 
         i_p_segment = first_segment - 1
         i_n_segment = last_segment + 1
-        print(f'index of previous segment: {i_p_segment}')
-        print(f'index of next segment: {i_n_segment}')
+        #print(f'index of previous segment: {i_p_segment}')
+        #print(f'index of next segment: {i_n_segment}')
 
         # getting previous/next segment if length of segment is under 500m
         seg_first = final_segments_joined[(final_segments_joined['segment_poi_order'] == 'first') & (final_segments_joined['length_left'] < 500)]
@@ -463,15 +460,15 @@ def assign_stop_traj_seg(lng_stops_lines_df, traj_seg_lines_df, expected_crs=385
             previous_seg = t_segments_id[t_segments_id['index']==i_p_segment]
             previous_seg['segment_poi']='before'
             previous_seg['segment_poi_order']='before'
-            print('found previous segment')
+            #print('found previous segment')
             if (previous_seg['length']<10).any():
-                print('previous segment is too short')
+                #print('previous segment is too short')
                 # get previous segment
                 previous_seg_2 = t_segments_id[t_segments_id['index']==i_p_segment-1]
                 previous_seg_2['segment_poi']='before 2'
                 previous_seg_2['segment_poi_order']='before 2'
                 previous_seg = pd.concat([previous_seg, previous_seg_2],axis=0, ignore_index=True)
-            print('joining previous segment to gdf')
+            #print('joining previous segment to gdf')
             final_segments_joined = pd.concat([final_segments_joined, previous_seg], axis=0, ignore_index=True)
 
         if not seg_last.empty:
@@ -493,17 +490,18 @@ def assign_stop_traj_seg(lng_stops_lines_df, traj_seg_lines_df, expected_crs=385
 
 
 #%% function B: cloak trajectories in close proximity to sensitive POIs
-def get_traj_poi_removed(osm_location, lng_stops_df, traj_seg_lines_df, bldng_fttprnt_df, poi_dist_m = 30, expected_crs=3857):
+def get_traj_poi_removed(osm_location, lng_stops_lines_df, traj_seg_lines_df, traj_seg_pts_df, bldng_fttprnt_df, poi_dist_m = 30, expected_crs=3857):
     # (0) check that segmented trajectories are lines
-    if not traj_seg_lines_df.geometry.apply(lambda geom: isinstance(geom, (LineString, MultiLineString))).all():
-        raise ValueError('expected LineString or MultiLineString geometries for traj_seg_lines_df')
+    if not lng_stops_lines_df.geometry.apply(lambda geom: isinstance(geom, (LineString, MultiLineString))).all():
+        raise ValueError('expected LineString or MultiLineString geometries for lng_stops_lines_df')
     
     # (0) check crs is in m
     # crs should be in meters, i.e., projected
-    lng_stops_df = pping.get_crs_projected(lng_stops_df, 27700)
-    traj_seg_lines_df = pping.get_crs_projected(traj_seg_lines_df, 27700)
-    bldng_fttprnt_df = pping.get_crs_projected(bldng_fttprnt_df, 27700)
-
+    lng_stops_lines_df = pping.get_crs_projected(lng_stops_lines_df, expected_crs)
+    traj_seg_pts_df = pping.get_crs_projected(traj_seg_pts_df, expected_crs)
+    bldng_fttprnt_df = pping.get_crs_projected(bldng_fttprnt_df, expected_crs)
+    traj_seg_lines_df = pping.get_crs_projected(traj_seg_lines_df, expected_crs)
+    
     # (1) get healthcare POI and buffer 
     poi_polygons = pping.get_poi_poly(osm_location, bldng_fttprnt_df) # poi polygon larger than expected
     print(poi_polygons.crs)
@@ -514,19 +512,47 @@ def get_traj_poi_removed(osm_location, lng_stops_df, traj_seg_lines_df, bldng_ft
     # (3) link POIs to building outlines
     # identify stop segments intersecting with buffered pois
     # memory intensive
-    #lng_stops_df['intersects_poi'] = lng_stops_df.apply(lambda line: poi_polygons_buffered.geometry.intersects(line.geometry).any(),axis=1)
+    #lng_stops_lines_df['intersects_poi'] = lng_stops_lines_df.apply(lambda line: poi_polygons_buffered.geometry.intersects(line.geometry).any(),axis=1)
     # alternative approach: spatial join
     poi_polygons_buffered.rename(columns={'index_right': 'index_right_old'}, inplace=True)
-    intersection_gdf = gpd.sjoin(lng_stops_df, poi_polygons_buffered, how='inner', predicate='intersects')
+    intersection_gdf = gpd.sjoin(lng_stops_lines_df, poi_polygons_buffered, how='inner', predicate='intersects')
     
-    # map to ensure buffers are correct
-    m = poi_polygons.explore(tiles='CartoDB Positron', style_kwds={'fillOpacity': 0.1, 'color': 'black', 'weight': 1})
-    poi_polygons_buffered.explore(m=m, style_kwds={'fillOpacity': 0.1, 'color': 'blue', 'weight': 1}) # buffers are faar to large (covering more than all of london)
-    intersection_gdf_ndt = intersection_gdf.drop(columns=['start_t', 'end_t'])
-    intersection_gdf_ndt.explore(m=m, color='red')
     
     # (4) remove trajectory points of sensitive POIs
+    #intersection_gdf.traj_id.unique() # traj_ids where part of long stop segment intersects buffered sensitive poi
+
+    # (4a) get trajectory segments of stops and segments before and immediately after if stop is under 500m
+
+    # should be intersection_gdf_ndt instead of lng_stops_lines_df
+    traj_seg_lines_df.rename(columns={'traj_id': 'tid'}, inplace=True)
+    intersection_gdf.rename(columns={'index_right':'index_right_old2'}, inplace=True)
+    tid_tobe_removed = pping.assign_stop_traj_seg(intersection_gdf, traj_seg_lines_df)
 
 
-    # results
-    return m, intersection_gdf #lng_stops_df, poi_polygons_buffered
+    # map to visualise data processing 
+    # ppolygons representing poi
+    #m = poi_polygons.explore(tiles='CartoDB Positron', style_kwds={'fillOpacity': 0.1, 'color': 'black', 'weight': 1})
+    # buffered pois
+    #poi_polygons_buffered.explore(m=m, style_kwds={'fillOpacity': 0.1, 'color': 'blue', 'weight': 1}) 
+    # tids to be removed based on long stops intersecting with pois
+    #tid_tobe_removed_ndt = tid_tobe_removed_df.drop(columns=['start_t', 'end_t', 'start_t_right', 'end_t_right'])
+    #tid_tobe_removed_ndt['segment_poi_c'] = tid_tobe_removed_ndt['segment_poi'].astype('category')
+    #tid_tobe_removed_ndt.explore(m=m, column='segment_poi_c', cmap='Set1', legend=True)
+    # long stops intersecting with pois
+    #intersection_gdf_ndt = intersection_gdf.drop(columns=['start_t', 'end_t'])
+    #intersection_gdf_ndt.explore(m=m, color='purple')
+
+    # (4b) remove trajectory points from trajectory based on tid of subtrajectories
+    # get ids to remove
+    tid_tobe_removed['traj_id_m'] = tid_tobe_removed['id'] + '_' + tid_tobe_removed['start_t'].astype(str)
+    # remove based on unique traj_id_m
+    tid_tobe_removed_l = tid_tobe_removed['traj_id_m'].unique()
+    strava_seg_poi_removed = traj_seg_pts_df[~traj_seg_pts_df['traj_id_m'].isin(tid_tobe_removed_l)]
+
+
+    # results: trajectory points linked to sensitive pois are removed from df
+    # information loss
+    il_poi = round(((len(traj_seg_pts_df)-len(strava_seg_poi_removed))/len(traj_seg_pts_df))*100, 2)
+    print(f'information loss due to sensitive pois: {il_poi}%')
+
+    return strava_seg_poi_removed, il_poi
