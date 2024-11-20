@@ -20,12 +20,15 @@ def get_mcp(gdf, mcp_level):
     
     # store information on significant location
     cluster_id = gdf.cluster_id.unique()[0]
-    #print(f'    getting MCP of significant location: {cluster_id}')
+    print(f'    getting MCP of significant location: {cluster_id}')
 
 
     # MCP is the convex hull of those cluster points closest to the centroid
     # get centroid of cluster
-    sigloc_centroid = gdf.geometry.union_all().centroid  # union_all() to create a single MultiPoint geometry
+    #sigloc_centroid = gdf.geometry.union_all().centroid  # shapely union_all() to create a single MultiPoint geometry
+    # AttributeError: 'GeoSeries' object has no attribute 'union_all'
+    sigloc_centroid = gdf.geometry.unary_union.centroid # apply geopandas unary_union instead
+    #print(sigloc_centroid)
     # get distances to centroid
     stp_points = np.array([point.coords[0] for point in gdf.geometry])
     dist_to_centroid = np.linalg.norm(stp_points - np.array([sigloc_centroid.x, sigloc_centroid.y]), axis=1)
@@ -39,7 +42,8 @@ def get_mcp(gdf, mcp_level):
 
 
     # get convex hull for subset of points
-    mcp = mcp_stp_points_gdf.geometry.union_all().convex_hull
+    #mcp = mcp_stp_points_gdf.geometry.union_all().convex_hull
+    mcp = mcp_stp_points_gdf.geometry.unary_union.convex_hull
     mcp_gdf = gpd.GeoDataFrame(geometry=[mcp], crs=gdf.crs)
 
     # add info on cluster to mcp
