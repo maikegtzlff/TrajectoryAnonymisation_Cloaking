@@ -2,6 +2,48 @@
 import pandas as pd
 import datetime as dt
 
+#%%
+### basic preprocessing functions ###
+#%% function to check all required columns are present
+def check_columns(df):
+    # expected columns
+    expected_columns = {'uid', 'tid', 'datetime'}
+    # find lat lng columns
+    lat_columns = {col for col in df.columns if col.startswith('lat')}
+    lng_columns = {col for col in df.columns if col.startswith('lng')}
+    expected_columns.update(lat_columns)
+    expected_columns.update(lng_columns)
+
+    # column names in df
+    actual_columns = set(df.columns)
+    # compare column names
+    missing_columns = expected_columns - actual_columns
+    if missing_columns:
+        raise ValueError(f'missing columns: {"=, ".join(missing_columns)}')
+    # check datetime column is in datetime format
+    if not pd.api.types.is_datetime64_any_dtype(df['datetime']):
+        df['datetime'] = pd.to_datetime(df['datetime'], errors='raise')
+
+    print('all required columns present')
+
+    
+#%% function to get datetime from unix timestamp
+from datetime import datetime, timedelta
+
+def get_datetime(df, outputtimezone, outputcolumnname = 'datetime'):
+    # get column name of unix timestamp
+    unix_column = df.filter(like='unix', axis=1).columns.unique()[0]
+    if len(unix_column) == 0:
+        raise ValueError('No unixtimestamp found')
+
+    df['datetime_gmt'] = pd.to_datetime(df[unix_column], unit='s') 
+    df['datetime_gmt_tz'] = df['datetime_gmt'].dt.tz_localize('UTC')
+    df[outputcolumnname] = df['datetime_gmt_tz'].dt.tz_convert(outputtimezone) 
+
+    return df
+
+
+###
 #%% checking crs
 #for i in [poi_polygon, pois_pb_sjoin_ndp_geom, poi_buffered_df, missing_rows_27700]:
 #    print(i.crs)
@@ -109,18 +151,7 @@ def get_traj_length_sampling(mpd_traj_collection: mpd.trajectory_collection.Traj
 
     return(mpd_traj_collection_length_sampling)
 
-#%% function to get datetime from unix timestamp
-from datetime import datetime, timedelta
 
-def get_datetime(df, outputtimezone, outputcolumnname = 'datetime'):
-    # get column name of unix timestamp
-    unix_column = df.filter(like='unix', axis=1).columns.unique()[0]
-
-    df['datetime_gmt'] = pd.to_datetime(df[unix_column], unit='s') 
-    df['datetime_gmt_tz'] = df['datetime_gmt'].dt.tz_localize('UTC')
-    df[outputcolumnname] = df['datetime_gmt_tz'].dt.tz_convert(outputtimezone) 
-
-    return df
 
 #%% function to get radius of gyration
 import geopandas as gpd
@@ -180,7 +211,8 @@ def get_rog_km(gdf: gpd.geodataframe.GeoDataFrame, outputtimezone):
 #tdf.head()
 
 
-
+#%%
+### functions for trajectory segmentation ###
 #%% function to split trajectories
 import pandas as pd 
 import movingpandas as mpd
@@ -246,9 +278,12 @@ def get_traj_segments(df: mpd.TrajectoryCollection, gap_mins = 60, stop_secs = 9
     t_segments_lines = pd.concat([traj_seg_lines, traj_stop_segments_lines])
 
     return t_segments, t_segments_lines
+###
 
 
-#%% function linking point poi to building footprints
+
+#%%
+#### function to remove trajectories near sensitive POIs ####
 #%% libraries needed for poi linkage
 import osmnx as ox
 import numpy as np
@@ -259,7 +294,6 @@ import warnings
 warnings.filterwarnings("ignore")
 warnings.filterwarnings("ignore", category=DeprecationWarning, message=".*np.find_common_type.*")
 
-# %%
 
 #%% function A: download healthcare POI and represent points by buildings
 def get_poi_poly(osm_location, bldng_fttprnt_df, buffer_dist_m = 20):
@@ -556,3 +590,4 @@ def get_traj_poi_removed(osm_location, lng_stops_lines_df, traj_seg_lines_df, tr
     print(f'information loss due to sensitive pois: {il_poi}%')
 
     return strava_seg_poi_removed, il_poi
+####
