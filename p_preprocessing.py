@@ -61,6 +61,7 @@ def get_crs_projected(gdf, expected_crs=3857):
         print(f'transformed crs to {gdf.crs}')
     return gdf
 
+
 #%% get basic stats on raw trajectory
 def get_traj_stats(dataset, df, uidcol,datetimecol='datetime_loc_tz'):
     if df is None:
@@ -158,39 +159,61 @@ def get_nf_traj(gdf: gpd.GeoDataFrame, maxkmh=150):
 
 
 
-#%% function to get trajectory length and sampling rate
+#%%
+#%% function to get total distance travelled and sampling interval by user
 import movingpandas as mpd
 
-def get_traj_length_sampling(mpd_traj_collection: mpd.trajectory_collection.TrajectoryCollection, t='datetime'):
-    if type(mpd_traj_collection) is not mpd.trajectory_collection.TrajectoryCollection:
-        print('input must be TrajectoryCollection, changing type')
-        mpd_traj_collection = mpd.TrajectoryCollection(mpd_traj_collection, 'tid', t='datetime')
+def get_traj_descstats(gdf: gpd.GeoDataFrame): 
+    # (0) check crs
+    # mpd: "Length is calculated using CRS units, except if the CRS is geographic (e.g. EPSG:4326 WGS84) then length is calculated in meters."  
+    if gdf.crs != 'EPSG:4326':
+        gdf = gdf.to_crs(epsg=4326)
+    current_crs = gdf.crs.to_string().replace('EPSG:','').strip()
+    
+    # (1) get data in movingpandas format
+    traj_collection = mpd.TrajectoryCollection(gdf, 'tid', t='datetime', x='lng_4326', y='lat_4326')
 
-    traj_collection_l = [] # empty list
+    # (2) get trajectory length and sampling interval
+    t_descstats_l = [] # empty list
 
-    for traj in mpd_traj_collection:
+    for traj in traj_collection:
         tid = traj.df.tid.unique()[0]
-        #print(tid)
-        # "computed as the median time difference between consecutice rows in th the trajectory's df"
+        # mpd: "computed as the median time difference between consecutice rows in th the trajectory's df"
         # same result as t.df.timedelta.median()
-        t_si = traj.get_sampling_interval()
-        #print(t_si) 
-        # "Length is calculated using CRS units, except if the CRS is geographic (e.g. EPSG:4326 WGS84) then length is calculated in meters."
-        #print(traj.crs) # epsg:4326 -> length in m
+        t_si = traj.get_sampling_interval() # based on trajectory
         t_l_m = traj.get_length()
-        #print(t_l_m)
 
-        traj_collection_l.append((tid, t_si, t_l_m )) # save trajectory sampling interval and length to list
+        t_descstats_l.append((tid, t_si, t_l_m )) # save trajectory sampling interval and length to list
 
-    traj_collection_df = pd.DataFrame(traj_collection_l, columns=['tid', 't_si' , 't_l_m'])
-    # add trajectory sampling intervall and trajectory length to tid
-    mpd_traj_collection_gdf = mpd_traj_collection.to_point_gdf()
-    mpd_traj_collection_length_sampling = pd.merge(mpd_traj_collection_gdf, traj_collection_df, on='tid', how='inner')
-    #print(list(mpd_traj_collection_length_sampling.columns))
-    mpd_traj_collection_length_sampling['dist_u_km'] = mpd_traj_collection_length_sampling['t_l_m'].sum()/1000
+    t_descstats_df = pd.DataFrame(t_descstats_l, columns=['tid', 't_si_sec' , 't_l_m'])
+    t_descstats_df['t_si_sec'] = t_descstats_df['t_si_sec'].dt.total_seconds()
 
-    return(mpd_traj_collection_length_sampling)
 
+    # link back to traj gdf 
+    gdf_descstats = pd.merge(gdf, t_descstats_df, on='tid', how='left')
+
+    # get total distance recorded by user
+    user_uniq_traj = gdf_descstats.drop_duplicates(subset='tid')
+    user_uniq_traj_dist = user_uniq_traj.groupby('uid')['t_l_m'].sum().reset_index()
+    user_uniq_traj_dist.rename(columns={'t_l_m':'u_dist_km'}, inplace=True)
+    user_uniq_traj_dist['u_dist_km'] = user_uniq_traj_dist['u_dist_km']/1000
+
+    gdf_descstats = pd.merge(gdf_descstats, user_uniq_traj_dist, on='uid', how='left')
+
+    # get min, max, median sampling rate by user
+    #user_uniq_traj_si = user_uniq_traj.groupby('uid')['t_si_sec'].agg(
+    #    u_si_sec_min='min',
+    #    u_si_sec_median='median',
+    #    u_si_sec_max='max',
+    #    u_si_sec_stdv='std').reset_index()
+    user_uniq_traj_si = user_uniq_traj.groupby('uid')['t_si_sec'].median().reset_index()
+    user_uniq_traj_si.rename(columns={'t_si_sec':'u_si_sec_median'}, inplace=True)
+
+
+    gdf_descstats = pd.merge(gdf_descstats, user_uniq_traj_si, on='uid', how='left')
+
+
+    return gdf_descstats
 
 
 #%% function to get radius of gyration
