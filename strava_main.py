@@ -34,7 +34,7 @@ traj_gdf['lat_27700'] = traj_gdf.geometry.y
 print(traj_gdf.date.nunique()) # data for 87 days
 
 # add missing columns
-# columns needed: uid, tid, datetime, lng, lat, point_id
+# columns needed: uid, tid, datetime, lng, lat, point_id, date
 traj_gdf['unix_timestamp'] = traj_gdf['capture_time'].apply(lambda x: x.timestamp())
 traj_gdf['uid'] = 'mgat'
 traj_gdf['tid'] = traj_gdf['file_name'].str.split('.').str[0] + '_' + traj_gdf['uid']
@@ -83,66 +83,15 @@ traj_gdf_nf_active_desc.head()
 
 
 #%% (4) create a table with descriptive statistics on data sample
-# get info by user
-traj_gdf_nf_active_desc_u = traj_gdf_nf_active_desc.drop_duplicates(subset='uid')
-# get info by trajectory
-traj_gdf_nf_active_desc_t = traj_gdf_nf_active_desc.drop_duplicates(subset='tid')
-
-
-# fill table
-start_date = traj_gdf_nf_active_desc_t['datetime'].min()
-end_date = traj_gdf_nf_active_desc_t['datetime'].max()
-
-descstats = {
-    'data sample': [sample_loc],
-    'duration': [end_date-start_date],
-    'start date': [start_date.date()],
-    'end date': [end_date.date()],
-    '# users': [len(traj_gdf_nf_active_desc_u)],
-    '# trajectories': [len(traj_gdf_nf_active_desc_t)],
-    '# trajectory points': [len(traj_gdf_nf_active_desc)],
-    'median distance recorded by user': [int(round(traj_gdf_nf_active_desc_u['u_dist_km'].median(),0))],
-    'median Radius of Gyration (km) by user': [round(traj_gdf_nf_active_desc_u['rog_km'].median(),2)]
-}
-
-descstats_df = pd.DataFrame(descstats)
-descstats_df['duration'] = descstats_df['duration'].dt.days
-descstats_df.head()
-
-#%% get median trajectory rate and sampling interval
-print(traj_collection_df['t_si'].min())
-print(traj_collection_df['t_si'].median())
-print(traj_collection_df['t_si'].max())
-print('')
-print(traj_collection_df['t_l_m'].min())
-print(traj_collection_df['t_l_m'].median())
-print(traj_collection_df['t_l_m'].max())
+reload(pping)
+pping.get_descstats_table(traj_gdf_nf_active_desc, sample_loc)
 #%%
-# % of trajectories with a sampling rate under 5s
-s_u5s = len(traj_collection_df[traj_collection_df['t_si']<=  pd.Timedelta(seconds=5)])
-(s_u5s/len(traj_collection_df))*100
 
 
 
 
 
-#%% 
-print(traj_gdf_nf.datetime.min())
-print(traj_gdf_nf.datetime.max())
-print(traj_gdf_nf.tid.nunique())
-print(len(traj_gdf_nf))
-traj_gdf_nf.date.nunique()
 
-#%% percentage of days with data
-d_w_d = strava_nf_gdf_4326.date.nunique()
-d_total = (strava_nf_gdf_4326.datetime.max() - strava_nf_gdf_4326.datetime.min()).days
-(d_w_d/d_total)*100
-#%%
-d = strava_nf_gdf_4326.groupby(['date'])['tid'].nunique().reset_index()
-print(d.tid.max())
-print(d.tid.median())
-d.groupby(['tid']).size()
-#%%
 
 
 

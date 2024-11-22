@@ -1,4 +1,5 @@
 #%%
+import os
 import pandas as pd
 import datetime as dt
 
@@ -7,7 +8,7 @@ import datetime as dt
 #%% function to check all required columns are present
 def check_columns(df):
     # expected columns
-    expected_columns = {'uid', 'tid', 'datetime', 'point_id'}
+    expected_columns = {'uid', 'tid', 'datetime', 'point_id', 'date'}
     # find lat lng columns
     lat_columns = {col for col in df.columns if col.startswith('lat')}
     lng_columns = {col for col in df.columns if col.startswith('lng')}
@@ -214,6 +215,46 @@ def get_traj_descstats(gdf: gpd.GeoDataFrame):
 
 
     return gdf_descstats
+
+
+def get_descstats_table(gdf, sample_loc):
+
+    # get info by user
+    gdf_u = gdf.drop_duplicates(subset='uid')
+    # get info by trajectory
+    gdf_t = gdf.drop_duplicates(subset='tid')
+
+    # fill table
+    start_date = gdf_t['datetime'].min()
+    end_date = gdf_t['datetime'].max()
+    duration = (end_date-start_date).days
+
+    descstats = {
+        'data sample': [sample_loc],
+        'duration': [duration],
+        'start date': [start_date.date()],
+        'end date': [end_date.date()],
+        'days with data (%)': [round((gdf_t.date.nunique()/duration)*100,2)],
+        '# users': [len(gdf_u)],
+        '# trajectories': [len(gdf_t)],
+        '# trajectory points': [len(gdf)],
+        'min trajectory sampling interval': [round(gdf_t['t_si_sec'].min(), 2)],
+        'median trajectory sampling interval': [round(gdf_t['t_si_sec'].median(), 2)],
+        'max trajectory sampling interval': [round(gdf_t['t_si_sec'].max(), 2)],
+        'std trajectory sampling interval': [round(gdf_t['t_si_sec'].std(), 2)],
+        'trajectories with sampling intervals under 5 seconds (%)': [round((((gdf_t['t_si_sec'] < 5).sum()) / len(gdf_t)) * 100, 2)],
+        'median distance recorded by user': [int(round(gdf_u['u_dist_km'].median(),0))],
+        'median Radius of Gyration (km) by user': [round(gdf_u['rog_km'].median(),2)],
+        'median 95% MCP area': [''],
+    }
+
+    descstats_df = pd.DataFrame(descstats)
+    if not os.path.exists('data/output/descstats'):
+        os.makedirs('data/output/descstats')
+    descstats_df.to_csv(f'data/output/descstats/traj_nf_stats_{sample_loc}.csv', index=False)    
+
+    return descstats_df
+
 
 
 #%% function to get radius of gyration
