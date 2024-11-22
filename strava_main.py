@@ -1,125 +1,113 @@
 #%% import libraries and set working directory
 import os 
+os.chdir(r'\\tsclient\R\AdvancedCloaking')
 #os.chdir('R:/AdvancedCloaking/data/')
-os.chdir('/Volumes/ressci202400127-anonymisationdata/AdvancedCloaking/data/')
+#os.chdir('/Volumes/ressci202400127-anonymisationdata/AdvancedCloaking/data/')
+print('current working directory:', os.getcwd())
 
 import geopandas as gpd
 import pandas as pd
 import numpy as np
 
-
 from importlib import reload
 
 import warnings
 warnings.filterwarnings("ignore")
-warnings.filterwarnings("ignore", category=DeprecationWarning, message=".*np.find_common_type.*")
+
+import p_preprocessing as pping
+
+
+
+#%% data sample specific
+sample_loc = 'London, United Kingdom'
+# bldng_footprint = read data
+#%% load and manipluate trajectories
+%%time
+traj_gdf = gpd.read_file('data/Maike_export_240223_London_BritishNationalGrid.gpkg')
+traj_gdf = traj_gdf[['id', 'capture_time', 'file_name', 'geometry']].copy()
+
+traj_gdf['datetime'] = pd.to_datetime(traj_gdf['capture_time'])
+traj_gdf['date'] = traj_gdf['capture_time'].dt.date
+print('crs', traj_gdf.crs) # EPSG:27700, OSGB36
+traj_gdf['lng_27700'] = traj_gdf.geometry.x
+traj_gdf['lat_27700'] = traj_gdf.geometry.y
+print(traj_gdf.date.nunique()) # data for 87 days
+
+# add missing columns
+# columns needed: uid, tid, datetime, lng, lat, point_id
+traj_gdf['unix_timestamp'] = traj_gdf['capture_time'].apply(lambda x: x.timestamp())
+traj_gdf['uid'] = 'mgat'
+traj_gdf['tid'] = traj_gdf['file_name'].str.split('.').str[0] + '_' + traj_gdf['uid']
+traj_gdf['point_id'] = traj_gdf['id']
+
+
+#distinguish between weekdays and weekends (Saturday=5, Sunday=6)
+traj_gdf['is_weekend'] = traj_gdf['datetime'].dt.weekday >= 5
+traj_gdf.head()
+
+traj_gdf.head()
 
 #%%
-strava_gdf = gpd.read_file('Maike_export_240223_London_BritishNationalGrid.gpkg')
-strava_gdf = strava_gdf[['id', 'capture_time', 'file_name', 'geometry']].copy()
-strava_gdf['capture_time'] = pd.to_datetime(strava_gdf['capture_time'])
-strava_gdf['date'] = strava_gdf['capture_time'].dt.date
-print('crs', strava_gdf.crs) # EPSG:27700, OSGB36
-strava_gdf['lng_27700'] = strava_gdf.geometry.x
-strava_gdf['lat_27700'] = strava_gdf.geometry.y
-print(strava_gdf.date.nunique()) # data for 87 days
-
-strava_gdf.head()
-
-#%% add missing columns
-strava_gdf['unix_timestamp'] = strava_gdf['capture_time'].apply(lambda x: x.timestamp())
-strava_gdf['uid'] = 'mgat'
-strava_gdf['tid'] = strava_gdf['file_name'].str.split('.').str[0] + '_' + strava_gdf['uid']
-strava_gdf.head()
+print(traj_gdf.capture_time.min())
+print(traj_gdf.capture_time.max())
+print(traj_gdf.tid.nunique())
+print(len(traj_gdf))
+print('number of trajectories (raw)',traj_gdf.tid.nunique()) # 125 trips
 #%%
-print(strava_gdf.capture_time.min())
-print(strava_gdf.capture_time.max())
-print(strava_gdf.tid.nunique())
-print(len(strava_gdf))
 
-#%%
-strava_gdf.tid.nunique() # 125 trips
 
-#%% try in wgs84
-strava_gdf_4326 = strava_gdf.to_crs(4326)
-strava_gdf_4326['lng_4326'] = strava_gdf_4326.geometry.x
-strava_gdf_4326['lat_4326'] = strava_gdf_4326.geometry.y
 
-del strava_gdf
-#%% noise filtering data, not making sure users are active on at least 14 days as this is for visualisation purposes only
-# noise filtering in skmob MUST BE IN 4326
-import skmob
-from skmob.preprocessing import filtering
+#%% START PROCESSING DATA
+#%% check all required columns are present
+pping.check_columns(traj_gdf)
 
-# create trajectories (TrajDaTaFrame in skmob)
-tdf = skmob.TrajDataFrame(strava_gdf_4326, latitude='lat_4326', longitude = 'lng_4326', datetime='capture_time', user_id='uid', trajectory_id='tid', crs={'init':'epsg:4326'}) 
-print(tdf.crs)
-print(tdf.geometry)
-del strava_gdf_4326
-tdf.head()
+#%% (1) noise filter data and get rog because data is in skomb format already
+%%time
+reload(pping)
+traj_gdf_nf = pping.get_nf_traj(traj_gdf)
+traj_gdf_nf.head()
 
-#%%
-# filter out all points with a speed (in km/h) from the previous point higher than 150 km/h - double the speed limit
-ftdf = filtering.filter(tdf, max_speed_kmh=150)
-print(ftdf.parameters)
-print('points deleted:', len(tdf) - len(ftdf)) # points deleted: 50
-print('points after noise filtering (max speed = 150 km/h) sample:', len(ftdf)) # points after noise filtering (max speed = 150 km/h) sample: 239649
-print('final crs', ftdf.crs) 
-del tdf
-#%% transform skmob trajdataframe to geopandas
-strava_nf_gdf_4326 = gpd.GeoDataFrame(ftdf, geometry=gpd.points_from_xy(ftdf.lng, ftdf.lat), crs='EPSG:4326')
-del ftdf
-#%% distinguish between weekdays and weekends (Saturday=5, Sunday=6)
-strava_nf_gdf_4326['is_weekend'] = strava_nf_gdf_4326['datetime'].dt.weekday >= 5
-strava_nf_gdf_4326.head()
-#%%
-print(strava_nf_gdf_4326.datetime.min())
-print(strava_nf_gdf_4326.datetime.max())
-print(strava_nf_gdf_4326.tid.nunique())
-print(len(strava_nf_gdf_4326))
-strava_nf_gdf_4326.date.nunique()
-#%% percentage of days with data
-d_w_d = strava_nf_gdf_4326.date.nunique()
-d_total = (strava_nf_gdf_4326.datetime.max() - strava_nf_gdf_4326.datetime.min()).days
-(d_w_d/d_total)*100
-#%%
-d = strava_nf_gdf_4326.groupby(['date'])['tid'].nunique().reset_index()
-print(d.tid.max())
-print(d.tid.median())
-d.groupby(['tid']).size()
-#%%
-#%% find active users
+#%% (2) find active users
 # must have a minimum number of points within a certain daily time range
 # i.e., 12 points between 8 am and 8pm daily, for at least 14 days (~ 1 point per hour)
-import p_preprocessing as pping
-strava_nf_gdf_4326['point_id'] = strava_nf_gdf_4326['id']
-strava_active = pping.get_active_users(strava_nf_gdf_4326)
-strava_active
-#%% stats on strava
-import movingpandas as mpd
-# get data in movingpandas format
-traj_collection_bc = mpd.TrajectoryCollection(strava_active, 'tid', t='datetime', x='lng', y='lat')
-del strava_active
-#%% sampling interval and trajectory length
+traj_gdf_nf_active = pping.get_active_users(traj_gdf_nf)
+
+
+#%% (3) add more info to traj, i.e., total distance travelled by user, median sampling interval 
 %%time
-traj_collection_l = [] # empty list
+traj_gdf_nf_active_desc = pping.get_traj_descstats(traj_gdf_nf_active)
+traj_gdf_nf_active_desc.head()
 
-for traj in traj_collection_bc:
-    tid = traj.df.tid.unique()[0]
-    #print(tid)
-    # "computed as the median time difference between consecutice rows in th the trajectory's df"
-    # same result as t.df.timedelta.median()
-    t_si = traj.get_sampling_interval()
-    #print(t_si) 
-    # "Length is calculated using CRS units, except if the CRS is geographic (e.g. EPSG:4326 WGS84) then length is calculated in meters."
-    #print(traj.crs) # epsg:4326 -> length in m
-    t_l_m = traj.get_length()
-    #print(t_l_m)
+#%% (3a) also get area of 95% MCP of user, to compare to MCP after cloaking
 
-    traj_collection_l.append((tid, t_si, t_l_m )) # save trajectory sampling interval and length to list
 
-traj_collection_df = pd.DataFrame(traj_collection_l, columns=['tid', 't_si' , 't_l_m'])
-traj_collection_df
+
+#%% (4) create a table with descriptive statistics on data sample
+# get info by user
+traj_gdf_nf_active_desc_u = traj_gdf_nf_active_desc.drop_duplicates(subset='uid')
+# get info by trajectory
+traj_gdf_nf_active_desc_t = traj_gdf_nf_active_desc.drop_duplicates(subset='tid')
+
+
+# fill table
+start_date = traj_gdf_nf_active_desc_t['datetime'].min()
+end_date = traj_gdf_nf_active_desc_t['datetime'].max()
+
+descstats = {
+    'data sample': [sample_loc],
+    'duration': [end_date-start_date],
+    'start date': [start_date.date()],
+    'end date': [end_date.date()],
+    '# users': [len(traj_gdf_nf_active_desc_u)],
+    '# trajectories': [len(traj_gdf_nf_active_desc_t)],
+    '# trajectory points': [len(traj_gdf_nf_active_desc)],
+    'median distance recorded by user': [int(round(traj_gdf_nf_active_desc_u['u_dist_km'].median(),0))],
+    'median Radius of Gyration (km) by user': [round(traj_gdf_nf_active_desc_u['rog_km'].median(),2)]
+}
+
+descstats_df = pd.DataFrame(descstats)
+descstats_df['duration'] = descstats_df['duration'].dt.days
+descstats_df.head()
 
 #%% get median trajectory rate and sampling interval
 print(traj_collection_df['t_si'].min())
@@ -134,13 +122,29 @@ print(traj_collection_df['t_l_m'].max())
 s_u5s = len(traj_collection_df[traj_collection_df['t_si']<=  pd.Timedelta(seconds=5)])
 (s_u5s/len(traj_collection_df))*100
 
+
+
+
+
+#%% 
+print(traj_gdf_nf.datetime.min())
+print(traj_gdf_nf.datetime.max())
+print(traj_gdf_nf.tid.nunique())
+print(len(traj_gdf_nf))
+traj_gdf_nf.date.nunique()
+
+#%% percentage of days with data
+d_w_d = strava_nf_gdf_4326.date.nunique()
+d_total = (strava_nf_gdf_4326.datetime.max() - strava_nf_gdf_4326.datetime.min()).days
+(d_w_d/d_total)*100
 #%%
-# radius of gyration for user
-from skmob.measures.individual import radius_of_gyration
-# Compute the radii of gyration (in kilometers)
-tdf_c = skmob.TrajDataFrame(strava_nf_gdf_4326, latitude='lat', longitude='lng', datetime='datetime_gmt', user_id='uid')
-rg_df_c = radius_of_gyration(tdf_c)
-rg_df_c
+d = strava_nf_gdf_4326.groupby(['date'])['tid'].nunique().reset_index()
+print(d.tid.max())
+print(d.tid.median())
+d.groupby(['tid']).size()
+#%%
+
+
 
 
 #%% GET STOP POINTS
@@ -155,34 +159,12 @@ reload(stpdt)
 strava_stop_points = stpdt.get_mpd_stop_points(df=strava_nf_gdf_4326, stay_lenght_s=180, stay_diameter_m=65)
 print(type(strava_stop_points))
 print(strava_stop_points.crs)
-#%% look for weekdays
-strava_stop_points['is_weekend'] = strava_stop_points['start_time'].dt.weekday >= 5
-strava_stop_points.head()
+
 #%% all stop points
 print(strava_stop_points.stop_id.nunique()) # 148
 strava_stop_points.explore() 
-#%% stop points on weekdays
-strava_stop_points_wd = strava_stop_points[strava_stop_points['is_weekend'] == False]
-print(strava_stop_points_wd.stop_id.nunique()) # 123
-strava_stop_points_wd.explore()
-#%%
-#%% get stop segments for visualisation
-%%time
-from datetime import timedelta
-traj_collection = mpd.TrajectoryCollection(strava_nf_gdf_4326,'tid', t='datetime', x='lng', y='lat')
-# crs='epsg:4326' default
-# stop detection
-detector = mpd.TrajectoryStopDetector(traj_collection) #, n_threads=4)
-strava_stop_segments_tc = detector.get_stop_segments(min_duration=timedelta(seconds=180), max_diameter=65)
-#print(type(stop_segments))
-#strava_stop_segments = strava_stop_segments_tc.to_point_gdf()
-strava_stop_segments = strava_stop_segments_tc.to_traj_gdf()
-print(strava_stop_segments.crs)
-#%%
-strava_stop_segments['is_weekend'] = strava_stop_segments['start_t'].dt.weekday >= 5
-strava_stop_segments_wd = strava_stop_segments[strava_stop_segments['is_weekend'] == False]
-m = strava_stop_segments_wd.explore(color = 'black')
-strava_stop_points_wd.explore(m=m)
+
+
 
 #%% date for file name
 from datetime import datetime
@@ -240,41 +222,33 @@ rank_clustered_stppts_red.groupby('cluster_id')['stop_id'].size()
 
 
 
-
-
-
-#%% get health POI, match to building footprint, buffer footprint by 30m (or 50m)
-#%% APPLY FUNCTION TO GET TRAJECTORY SEGMENTS
+#%% REMOVE TRAJECTORY POINST IN PROXIMITY TO HEALTH POIremove trajectory points in proximity to health poi
+#%% (1) apply function to get trajectory segments 
 %%time
 reload(pping)
 #strava_seg = pping.get_traj_segments(strava_nf_gdf_4326) # or traj_collection
 strava_seg, strava_seg_lines = pping.get_traj_segments(traj_collection)
 strava_seg.segment_type.unique()
 
-#%% remove trajectory points in proximity to health poi
+#%% (2) get health POI, match to building footprint, buffer footprint by 30m (or 50m)
 %%time
 # osm building outlines downloaded from geofabrik
-gdf_buildings = gpd.read_file('London_POI/25102024_greater-london-latest-free.shp/gis_osm_buildings_a_free_1.shp')
+#gdf_buildings = gpd.read_file('London_POI/25102024_greater-london-latest-free.shp/gis_osm_buildings_a_free_1.shp')
+
 reload(pping)
 strava_seg_poi_removed, il_poi = pping.get_traj_poi_removed(osm_location='London, United Kingdom', lng_stops_lines_df = strava_stop_segments, traj_seg_lines_df= strava_seg_lines, traj_seg_pts_df = strava_seg, bldng_fttprnt_df= gdf_buildings, expected_crs=27700)
 print(il_poi)
 strava_seg_poi_removed.head() 
 
-
-
-
-###################################################
-
-#%% CALCULATE MCP
+#%% CALCULATE MCP - for what?
 import c_mcp as mcp
 reload(mcp)
 
-#%%
 mcp_level = 95
-mgat_mcp = mcp.get_mcp_u(rank_clustered_stppts_red, mcp_level, 27700)
+mgat_mcp = mcp.get_mcp(rank_clustered_stppts_red, mcp_level)
 m = mgat_mcp.explore(tiles='CartoDB Positron')
 rank_clustered_stppts_red.explore(m=m, color='red')
-m 
+m #returns one mcp of all clustered stops
 
 
 
@@ -294,28 +268,29 @@ list(rank_clustered_stppts_27700.columns)
 #%% add trajectory length and sampling rate columns
 %%time
 reload(pping)
-
-# get traj length for oroiginal trajectory
-traj_collection_tc_pts_27700_length = pping.get_traj_length_sampling(traj_collection_tc_pts_27700)
-traj_collection_tc_pts_27700_length.head()
-
-#%% add datetime column
-traj_collection_tc_pts_27700 = pping.get_datetime(traj_collection_tc_pts_27700_length, 'Europe/London')
-traj_collection_tc_pts_27700_length.head()
+# get traj length for original trajectory
+#traj_collection_tc_pts_27700_length = pping.get_traj_length_sampling(traj_collection_tc_pts_27700)
+# get traj length for poi removed trajectory
+strava_seg_poi_removed_length = pping.get_traj_length_sampling(strava_seg_poi_removed)
+# add datetime column
+strava_seg_poi_removed_length = pping.get_datetime(strava_seg_poi_removed_length, 'Europe/London')
+strava_seg_poi_removed_length.head()
 
 #%%
-print(traj_collection_tc_pts_27700.tid.nunique()) #966
+print(strava_seg_poi_removed_length.traj_id_m.nunique()) #966, 937 after removing sensitive pois
 #%% get total length per user
 
 #%%
 import c_cloaking_functions_Nov24 as clk
 reload(mcp)
+
+
+
 #%% repeat cloaking 100 times to look at median information (and other metrics)
 %%time
 reload(clk)
 ni =2
-cloaked_t_final, t_cloaked_rpt_il_df, t_cloaked_rpt_changeL_df = clk.cloaking_traj(ni, traj_collection_tc_pts_27700_length, rank_clustered_stppts_27700, [2, 4, 5, 10], 95, [range(100,151), range(200,301), range(400,501)], expected_crs = 27700)
-# 7 mins for 10 reps of strava sample
+cloaked_t_final, t_cloaked_rpt_il_df, t_cloaked_rpt_changeL_df = clk.cloaking_traj(ni, strava_seg_poi_removed_length, rank_clustered_stppts_27700, [2, 4, 5, 10], 95, [range(100,151), range(200,301), range(400,501)], expected_crs = 27700)
 #%%
 t_cloaked_rpt_changeL_stats_final = t_cloaked_rpt_changeL_df.groupby(['uid', 'og_cloaking_range', 'siglvl'])['decrease_dist_u_per'].agg(['median', 'min', 'max', 'std']).reset_index()
 t_cloaked_rpt_changeL_stats_final
