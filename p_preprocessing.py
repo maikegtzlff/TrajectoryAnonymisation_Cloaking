@@ -7,7 +7,7 @@ import datetime as dt
 #%% function to check all required columns are present
 def check_columns(df):
     # expected columns
-    expected_columns = {'uid', 'tid', 'datetime'}
+    expected_columns = {'uid', 'tid', 'datetime', 'point_id'}
     # find lat lng columns
     lat_columns = {col for col in df.columns if col.startswith('lat')}
     lng_columns = {col for col in df.columns if col.startswith('lng')}
@@ -122,6 +122,8 @@ def get_active_users(df, mindactive=14, minhour=8, maxhour=20, minpointsd=12):
 #%% function for noise filtering
 import skmob
 from skmob.preprocessing import filtering
+from skmob.measures.individual import radius_of_gyration
+
 
 def get_nf_traj(gdf: gpd.GeoDataFrame, maxkmh=150):
     # (1) crs must be 4326 for noisefiltering in skmob
@@ -131,17 +133,28 @@ def get_nf_traj(gdf: gpd.GeoDataFrame, maxkmh=150):
         gdf['lat_4326'] = gdf.geometry.y
 
     # (2) create TrajDataFrame in skmob
-    tdf = skmob.TrajDataFrame(traj_gdf, latitude='lat_4326', longitude = 'lng_4326', datetime='datetime', user_id='uid', trajectory_id='tid', crs={'init':'epsg:4326'}) 
+    tdf = skmob.TrajDataFrame(gdf, latitude='lat_4326', longitude = 'lng_4326', datetime='datetime', user_id='uid', trajectory_id='tid', crs={'init':'epsg:4326'}) 
 
     # (3) noise filter trajectories
     # filter out all points with a speed (in km/h) from the previous point higher than 150 km/h - double the speed limit
     ftdf = filtering.filter(tdf, max_speed_kmh=maxkmh)
     print('points deleted:', len(tdf) - len(ftdf)) # points deleted: 50
     print('points after noise filtering (max speed = 150 km/h) sample:', len(ftdf)) # points after noise filtering (max speed = 150 km/h) sample: 239649
+    
+    # (4) get rog
+    # radius of gyration for user (in km)
+    u_rog = radius_of_gyration(ftdf)
+    u_rog.rename(columns={'radius_of_gyration': 'rog_km'}, inplace=True)
+
     # save as geopandas gdf
     gdf_nf = gpd.GeoDataFrame(ftdf, geometry=gpd.points_from_xy(ftdf.lng, ftdf.lat), crs='EPSG:4326')
+    gdf_nf.rename(columns={'lng': 'lng_4326', 'lat':'lat_4326'}, inplace=True)
+    # add info on rg to gdf
+    gdf_nf_rog = pd.merge(gdf_nf, u_rog, on='uid', how='left')
 
-    return gdf_nf
+
+
+    return gdf_nf_rog
 
 
 
