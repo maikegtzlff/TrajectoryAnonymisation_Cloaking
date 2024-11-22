@@ -118,6 +118,33 @@ def get_active_users(df, mindactive=14, minhour=8, maxhour=20, minpointsd=12):
     else:
         return(df_ndf_active)
 
+
+#%% function for noise filtering
+import skmob
+from skmob.preprocessing import filtering
+
+def get_nf_traj(gdf: gpd.GeoDataFrame, maxkmh=150):
+    # (1) crs must be 4326 for noisefiltering in skmob
+    if gdf.crs != 'EPSG:4326':
+        gdf = gdf.to_crs(epsg=4326)
+        gdf['lng_4326'] = gdf.geometry.x
+        gdf['lat_4326'] = gdf.geometry.y
+
+    # (2) create TrajDataFrame in skmob
+    tdf = skmob.TrajDataFrame(traj_gdf, latitude='lat_4326', longitude = 'lng_4326', datetime='datetime', user_id='uid', trajectory_id='tid', crs={'init':'epsg:4326'}) 
+
+    # (3) noise filter trajectories
+    # filter out all points with a speed (in km/h) from the previous point higher than 150 km/h - double the speed limit
+    ftdf = filtering.filter(tdf, max_speed_kmh=maxkmh)
+    print('points deleted:', len(tdf) - len(ftdf)) # points deleted: 50
+    print('points after noise filtering (max speed = 150 km/h) sample:', len(ftdf)) # points after noise filtering (max speed = 150 km/h) sample: 239649
+    # save as geopandas gdf
+    gdf_nf = gpd.GeoDataFrame(ftdf, geometry=gpd.points_from_xy(ftdf.lng, ftdf.lat), crs='EPSG:4326')
+
+    return gdf_nf
+
+
+
 #%% function to get trajectory length and sampling rate
 import movingpandas as mpd
 
