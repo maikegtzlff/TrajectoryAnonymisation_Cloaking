@@ -9,8 +9,8 @@ import geopandas as gpd
 import pandas as pd
 import numpy as np
 
-from importlib import reload
 
+import movingpandas as mpd
 import warnings
 warnings.filterwarnings("ignore")
 
@@ -22,7 +22,12 @@ import p_preprocessing as pping
 #%% data sample specific
 sample_loc = 'London, United Kingdom'
 mcp_level = 95
-# bldng_footprint = read data
+local_crs = 27700
+
+# osm building outlines downloaded from geofabrik
+# only 164 MB, crashes kernel when trying to load from Research Drive
+gdf_buildings = gpd.read_file('E:/data/POI/25102024_greater-london-latest-free.shp/gis_osm_buildings_a_free_1.shp')
+
 #%% load and manipluate trajectories
 %%time
 traj_gdf = gpd.read_file('data/Maike_export_240223_London_BritishNationalGrid.gpkg')
@@ -47,7 +52,6 @@ traj_gdf['point_id'] = traj_gdf['id']
 traj_gdf['is_weekend'] = traj_gdf['datetime'].dt.weekday >= 5
 traj_gdf.head()
 
-traj_gdf.head()
 
 #%%
 
@@ -72,7 +76,7 @@ traj_gdf_nf_active = pping.get_active_users(traj_gdf_nf)
 #%% (3) add more info to traj, i.e., total distance travelled by user, median sampling interval, MCP by user 
 %%time
 reload(pping)
-traj_gdf_nf_active_desc = pping.get_traj_descstats(traj_gdf_nf_active, mcp_level, 27700)
+traj_gdf_nf_active_desc = pping.get_traj_descstats(traj_gdf_nf_active, mcp_level, local_crs)
 print(traj_gdf_nf_active_desc.crs)
 traj_gdf_nf_active_desc.head()
 
@@ -81,12 +85,6 @@ traj_gdf_nf_active_desc.head()
 #%% (4) create a table with descriptive statistics on data sample
 reload(pping)
 pping.get_descstats_table(traj_gdf_nf_active_desc, sample_loc)
-#%%
-
-
-
-
-
 
 
 
@@ -94,71 +92,27 @@ pping.get_descstats_table(traj_gdf_nf_active_desc, sample_loc)
 
 #%% GET STOP POINTS
 %%time
-import movingpandas as mpd
 import s_stopdetection as stpdt
-
 reload(stpdt)
-#%%
-%%time
-strava_stop_points = stpdt.get_mpd_stop_points(df=strava_nf_gdf_4326, stay_lenght_s=180, stay_diameter_m=65)
-print(type(strava_stop_points))
-print(strava_stop_points.crs)
-
-#%% all stop points
-print(strava_stop_points.stop_id.nunique()) # 148
-strava_stop_points.explore() 
-
-
-
-#%% date for file name
-from datetime import datetime
-unix_timestamp = int(datetime.now().timestamp())
-# create new outputfolder
-#directory = 'R:/AdvancedCloaking/Figures/'
-directory = '/Volumes/ressci202400127-anonymisationdata/AdvancedCloaking/Figures/'
-
-output_folder_now = f'Figures_{str(unix_timestamp)}' 
-path_to_output_folder_now = os.path.join(directory, output_folder_now)
-
-# Create the new directory
-try:
-    os.makedirs(path_to_output_folder_now)
-    print(f"Folder '{path_to_output_folder_now}' created successfully.")
-except FileExistsError:
-    print(f"Folder '{path_to_output_folder_now}' already exists.")
-except Exception as e:
-    print(f"An error occurred: {e}")
-
+traj_stop_points, lng_stops_lines = stpdt.get_mpd_stop_points(df=traj_gdf_nf_active_desc, stay_lenght_s=180, stay_diameter_m=65)
 
 
 #%% CLUSTERING - cluster stop points, and ranking clusters for cloaking
 %%time 
 import s_clustering as clst
 reload(clst)
-rank_clustered_stppts, cluster_centroid_ranked = clst.get_ranked_clusters(strava_stop_points, 0.06, 4)
+rank_clustered_stppts, cluster_centroid_ranked = clst.get_ranked_clusters(traj_stop_points, 0.06, 4)
 
-#%%
-# 93 stop points, 7 clusters when min sample points is 4
-# 77 stop points, 3 clusters when min sample points is 5
-
-print(rank_clustered_stppts.stop_id.nunique()) 
-print(rank_clustered_stppts.cluster_id.nunique()) 
-rank_clustered_stppts.head()
-#%%
-print(rank_clustered_stppts.crs)
 #%% mcp will be calculated in meters, set crs to local
 rank_clustered_stppts_red = rank_clustered_stppts[['cluster_id', 'rank', 'stop_id', 'traj_id', 'geometry']]
-#%%
-rank_clustered_stppts_red.to_crs(27700, inplace=True)
+del rank_clustered_stppts
+rank_clustered_stppts_red = pping.get_crs_projected(rank_clustered_stppts_red, expected_crs=local_crs)
 print(rank_clustered_stppts_red.crs)
+
 rank_clustered_stppts_red['lng'] = rank_clustered_stppts_red.geometry.x
 rank_clustered_stppts_red['lat'] = rank_clustered_stppts_red.geometry.y
-rank_clustered_stppts_red.to_csv('output/stppts_strava_min_5.csv', index=False)
-rank_clustered_stppts_red
-#%%
-rank_clustered_stppts_red.to_file(f"output/{unix_timestamp}_stppts_strava_min_5.gpkg", layer='stppts_strava_min_5', driver='GPKG')
-#%%
-rank_clustered_stppts_red.groupby('cluster_id')['stop_id'].size()
+
+print('cluster size (# of stop points):\n',rank_clustered_stppts_red.groupby('cluster_id')['stop_id'].size().reset_index())
 
 
 
@@ -171,41 +125,22 @@ rank_clustered_stppts_red.groupby('cluster_id')['stop_id'].size()
 %%time
 reload(pping)
 #strava_seg = pping.get_traj_segments(strava_nf_gdf_4326) # or traj_collection
-strava_seg, strava_seg_lines = pping.get_traj_segments(traj_collection)
-strava_seg.segment_type.unique()
+traj_seg, traj_seg_lines = pping.get_traj_segments(traj_gdf_nf_active_desc)
 
 #%% (2) get health POI, match to building footprint, buffer footprint by 30m (or 50m)
 %%time
-# osm building outlines downloaded from geofabrik
-#gdf_buildings = gpd.read_file('London_POI/25102024_greater-london-latest-free.shp/gis_osm_buildings_a_free_1.shp')
-
 reload(pping)
-strava_seg_poi_removed, il_poi = pping.get_traj_poi_removed(osm_location='London, United Kingdom', lng_stops_lines_df = strava_stop_segments, traj_seg_lines_df= strava_seg_lines, traj_seg_pts_df = strava_seg, bldng_fttprnt_df= gdf_buildings, expected_crs=27700)
+traj_seg_poi_removed, il_poi = pping.get_traj_poi_removed(osm_location = sample_loc, lng_stops_lines_df = lng_stops_lines, traj_seg_lines_df= traj_seg_lines, traj_seg_pts_df = traj_seg, bldng_fttprnt_df= gdf_buildings, expected_crs=local_crs)
 print(il_poi)
-strava_seg_poi_removed.head() 
-
-#%% CALCULATE MCP - for what?
-import c_mcp as mcp
-reload(mcp)
-
-mcp_level = 95
-mgat_mcp = mcp.get_mcp(rank_clustered_stppts_red, mcp_level)
-m = mgat_mcp.explore(tiles='CartoDB Positron')
-rank_clustered_stppts_red.explore(m=m, color='red')
-m #returns one mcp of all clustered stops
-
-
+traj_seg_poi_removed.head() 
 
 
 
 #######################################################
-
-
-
 #%% CLOAKING
 # prep data: only one uid column
 # remove duplicate columns
-rank_clustered_stppts_27700 = rank_clustered_stppts.to_crs(epsg=27700)
+rank_clustered_stppts_27700 = rank_clustered_stppts.to_crs(epsg=local_crs)
 rank_clustered_stppts_27700.rename(columns={'uid_x': 'uid'}, inplace=True)
 list(rank_clustered_stppts_27700.columns)
 
@@ -234,7 +169,7 @@ reload(mcp)
 %%time
 reload(clk)
 ni =2
-cloaked_t_final, t_cloaked_rpt_il_df, t_cloaked_rpt_changeL_df = clk.cloaking_traj(ni, strava_seg_poi_removed_length, rank_clustered_stppts_27700, [2, 4, 5, 10], 95, [range(100,151), range(200,301), range(400,501)], expected_crs = 27700)
+cloaked_t_final, t_cloaked_rpt_il_df, t_cloaked_rpt_changeL_df = clk.cloaking_traj(ni, strava_seg_poi_removed_length, rank_clustered_stppts_27700, [2, 4, 5, 10], 95, [range(100,151), range(200,301), range(400,501)], expected_crs = local_crs)
 #%%
 t_cloaked_rpt_changeL_stats_final = t_cloaked_rpt_changeL_df.groupby(['uid', 'og_cloaking_range', 'siglvl'])['decrease_dist_u_per'].agg(['median', 'min', 'max', 'std']).reset_index()
 t_cloaked_rpt_changeL_stats_final

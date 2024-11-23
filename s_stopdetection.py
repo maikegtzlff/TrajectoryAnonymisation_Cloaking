@@ -18,22 +18,22 @@ def get_mpd_stop_points(df, stay_lenght_s, stay_diameter_m):
 
     # stop detection
     detector = mpd.TrajectoryStopDetector(traj_collection) #, n_threads=4)
-    stop_points = detector.get_stop_points(min_duration=timedelta(seconds=stay_lenght_s), max_diameter=stay_diameter_m)
 
+    # stop segments as lines
+    stop_segments_tc = detector.get_stop_segments(min_duration=timedelta(seconds=stay_lenght_s), max_diameter=stay_diameter_m)
+    stop_segments_line = stop_segments_tc.to_traj_gdf()
+
+    # stop points
+    stop_points = detector.get_stop_points(min_duration=timedelta(seconds=stay_lenght_s), max_diameter=stay_diameter_m)
     # add uid
     stop_points.reset_index(inplace=True)
     stop_points['uid'] = stop_points['traj_id'].str.rsplit('_', n=1).str.get(1) # get uid after _
-
     # add lat and lng for stop
     stop_points['lng'] = stop_points.geometry.x
     stop_points['lat'] = stop_points.geometry.y
-
     # must set crs - same as input crs
     stop_points.set_crs(df.crs, inplace=True)
 
-    return(stop_points)
+    return(stop_points, stop_segments_line)
 #%%
-
-
-#%% histogram of stop duration
 

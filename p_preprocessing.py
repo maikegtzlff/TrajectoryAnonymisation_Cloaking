@@ -560,8 +560,6 @@ def assign_stop_traj_seg(lng_stops_lines_df, traj_seg_lines_df):
         # sort by start time, reset index
         t_segments_id.sort_values(by='start_t', ascending=True, inplace=True)
         t_segments_id.reset_index(drop=True, inplace=True)
-        t_segments_id.reset_index(drop=False, inplace=True)
-
     
         # join stop segment(s) to trajectory
         segments_joined = gpd.sjoin(t_segments_id, group, how='inner', predicate='intersects')
