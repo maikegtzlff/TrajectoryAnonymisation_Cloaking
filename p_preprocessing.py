@@ -1,7 +1,28 @@
 #%%
 import os
 import pandas as pd
+import geopandas as gpd
+from shapely.geometry import LineString, MultiLineString
+import numpy as np
+
+import osmnx as ox
+
 import datetime as dt
+from datetime import datetime, timedelta
+
+import skmob
+from skmob.preprocessing import filtering
+from skmob.measures.individual import radius_of_gyration # computes radius of gyration for each user in km
+
+import movingpandas as mpd
+import warnings
+warnings.filterwarnings("ignore")
+
+
+import c_mcp as mcp
+from importlib import reload
+reload(mcp)
+
 
 #%%
 ### basic preprocessing functions ###
@@ -29,7 +50,6 @@ def check_columns(df):
 
     
 #%% function to get datetime from unix timestamp
-from datetime import datetime, timedelta
 
 def get_datetime(df, outputtimezone, outputcolumnname = 'datetime'):
     # get column name of unix timestamp
@@ -122,11 +142,6 @@ def get_active_users(df, mindactive=14, minhour=8, maxhour=20, minpointsd=12):
 
 
 #%% function for noise filtering
-import skmob
-from skmob.preprocessing import filtering
-from skmob.measures.individual import radius_of_gyration
-
-
 def get_nf_traj(gdf: gpd.GeoDataFrame, maxkmh=150):
     # (1) crs must be 4326 for noisefiltering in skmob
     if gdf.crs != 'EPSG:4326':
@@ -162,9 +177,8 @@ def get_nf_traj(gdf: gpd.GeoDataFrame, maxkmh=150):
 
 #%%
 #%% function to get total distance travelled and sampling interval by user
-import movingpandas as mpd
 
-def get_traj_descstats(gdf: gpd.GeoDataFrame): 
+def get_traj_descstats(gdf: gpd.GeoDataFrame, mcp_level, expected_crs): 
     # (0) check crs
     # mpd: "Length is calculated using CRS units, except if the CRS is geographic (e.g. EPSG:4326 WGS84) then length is calculated in meters."  
     if gdf.crs != 'EPSG:4326':
@@ -213,8 +227,15 @@ def get_traj_descstats(gdf: gpd.GeoDataFrame):
 
     gdf_descstats = pd.merge(gdf_descstats, user_uniq_traj_si, on='uid', how='left')
 
+    # (3) get mcp
+    u_mcp = mcp.get_mcp_user(gdf_descstats, mcp_level, expected_crs)
+    u_mcp = u_mcp.rename_geometry('mcp_geometry')
 
-    return gdf_descstats
+    gdf_descstats_final = pd.merge(gdf_descstats, u_mcp, on='uid', how='left')
+    gdf_descstats_final.set_geometry('geometry', inplace=True)
+
+
+    return gdf_descstats_final
 
 
 def get_descstats_table(gdf, sample_loc):
@@ -258,9 +279,6 @@ def get_descstats_table(gdf, sample_loc):
 
 
 #%% function to get radius of gyration
-import geopandas as gpd
-import skmob
-from skmob.measures.individual import radius_of_gyration # computes radius of gyration for each user in km
 
 def get_rog_km(gdf: gpd.geodataframe.GeoDataFrame, outputtimezone):
 
@@ -318,11 +336,6 @@ def get_rog_km(gdf: gpd.geodataframe.GeoDataFrame, outputtimezone):
 #%%
 ### functions for trajectory segmentation ###
 #%% function to split trajectories
-import pandas as pd 
-import movingpandas as mpd
-import warnings
-warnings.filterwarnings("ignore")
-from datetime import timedelta
 
 def get_t_seg_points(trajcollection):
 # access each trajectory in traj_collection
@@ -388,17 +401,6 @@ def get_traj_segments(df: mpd.TrajectoryCollection, gap_mins = 60, stop_secs = 9
 
 #%%
 #### function to remove trajectories near sensitive POIs ####
-#%% libraries needed for poi linkage
-import osmnx as ox
-import numpy as np
-import pandas as pd
-import geopandas as gpd
-from shapely.geometry import LineString, MultiLineString
-import warnings
-warnings.filterwarnings("ignore")
-warnings.filterwarnings("ignore", category=DeprecationWarning, message=".*np.find_common_type.*")
-
-
 #%% function A: download healthcare POI and represent points by buildings
 def get_poi_poly(osm_location, bldng_fttprnt_df, buffer_dist_m = 20):
 
@@ -536,6 +538,7 @@ def assign_stop_traj_seg(lng_stops_lines_df, traj_seg_lines_df):
     # df must be projected so that measurements are in m
 
     # get more generic id to match stop segments to main trajectory segments
+    # THIS WILL NOT WORK FOR OTHER DATA SAMPLES
     traj_seg_lines_df['id'] = traj_seg_lines_df['tid'].str.extract(r'(^[^_]*_mgat)')
     lng_stops_lines_df['id'] = lng_stops_lines_df['tid'].str.extract(r'(^[^_]*_mgat)')
     # example: 2687298116_mgat

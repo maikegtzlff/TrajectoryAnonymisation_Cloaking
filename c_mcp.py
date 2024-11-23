@@ -9,6 +9,9 @@ from shapely.geometry import Point, Polygon
 from shapely import LineString, segmentize
 from itertools import combinations
 
+import p_preprocessing as pping
+
+
 #%% function to get mcp
 def get_mcp(gdf, mcp_level):
 
@@ -56,6 +59,50 @@ def get_mcp(gdf, mcp_level):
 
     return mcp_gdf
 
+#%%
+def get_mcp_user(gdf, mcp_level, expected_crs):
+
+    # ensure that the mcp level is given in 0.95 and not as 95
+    if mcp_level > 1:
+        mcp_level = mcp_level/100
+    if not (0.5 <= mcp_level <= 0.95):
+        raise ValueError('MCP level must be between 0.5 and 0.95')
+    
+    # crs must be projected for measurements in m
+    gdf = pping.get_crs_projected(gdf, expected_crs=expected_crs)
+    
+    grouped = gdf.groupby('uid')
+    u_mcp_l = []
+
+    for uid, group in grouped:
+        # MCP is the convex hull of those cluster points closest to the centroid
+        # get centroid of users movements
+        u_centroid = group.geometry.unary_union.centroid # apply geopandas unary_union instead
+        # get distances to centroid
+        t_points = np.array([point.coords[0] for point in group.geometry])
+        dist_to_centroid = np.linalg.norm(t_points - np.array([u_centroid.x, u_centroid.y]), axis=1)
+        sorted_indices = np.argsort(dist_to_centroid)
+        # subset points within MCP level
+        n_t_points = len(t_points)
+        n_t_points_mcp = int(mcp_level * n_t_points)  # MCP % of the points
+        mcp_t_points_gdf = group.iloc[sorted_indices[:n_t_points_mcp]] 
+
+        # get convex hull for subset of points
+        mcp = mcp_t_points_gdf.geometry.unary_union.convex_hull
+        mcp_gdf_u = gpd.GeoDataFrame(geometry=[mcp], crs=group.crs)
+
+        # add info on cluster to mcp
+        mcp_gdf_u['uid'] = uid
+        mcp_gdf_u['mcp_level'] = mcp_level
+
+        # calculate area of mcp
+        mcp_gdf_u['mcp_area_m2'] = mcp_gdf_u.geometry.area # in units of crs
+        mcp_gdf_u['mcp_area_km2'] = round((mcp_gdf_u['mcp_area_m2']/ 1000000),2)
+        
+        u_mcp_l.append(mcp_gdf_u)
+    mcp_gdf = pd.concat(u_mcp_l)
+
+    return mcp_gdf
 
 #%% function to get maxium length of mcp (width)
 # https://gis.stackexchange.com/questions/370394/getting-maximum-length-inside-polygon-using-geopandas

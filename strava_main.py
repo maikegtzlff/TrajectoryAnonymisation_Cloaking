@@ -14,12 +14,14 @@ from importlib import reload
 import warnings
 warnings.filterwarnings("ignore")
 
+from importlib import reload
 import p_preprocessing as pping
 
 
 
 #%% data sample specific
 sample_loc = 'London, United Kingdom'
+mcp_level = 95
 # bldng_footprint = read data
 #%% load and manipluate trajectories
 %%time
@@ -27,7 +29,7 @@ traj_gdf = gpd.read_file('data/Maike_export_240223_London_BritishNationalGrid.gp
 traj_gdf = traj_gdf[['id', 'capture_time', 'file_name', 'geometry']].copy()
 
 traj_gdf['datetime'] = pd.to_datetime(traj_gdf['capture_time'])
-traj_gdf['date'] = traj_gdf['capture_time'].dt.date
+traj_gdf['date'] = traj_gdf['datetime'].dt.date
 print('crs', traj_gdf.crs) # EPSG:27700, OSGB36
 traj_gdf['lng_27700'] = traj_gdf.geometry.x
 traj_gdf['lat_27700'] = traj_gdf.geometry.y
@@ -35,7 +37,7 @@ print(traj_gdf.date.nunique()) # data for 87 days
 
 # add missing columns
 # columns needed: uid, tid, datetime, lng, lat, point_id, date
-traj_gdf['unix_timestamp'] = traj_gdf['capture_time'].apply(lambda x: x.timestamp())
+traj_gdf['unix_timestamp'] = traj_gdf['datetime'].apply(lambda x: x.timestamp())
 traj_gdf['uid'] = 'mgat'
 traj_gdf['tid'] = traj_gdf['file_name'].str.split('.').str[0] + '_' + traj_gdf['uid']
 traj_gdf['point_id'] = traj_gdf['id']
@@ -47,12 +49,6 @@ traj_gdf.head()
 
 traj_gdf.head()
 
-#%%
-print(traj_gdf.capture_time.min())
-print(traj_gdf.capture_time.max())
-print(traj_gdf.tid.nunique())
-print(len(traj_gdf))
-print('number of trajectories (raw)',traj_gdf.tid.nunique()) # 125 trips
 #%%
 
 
@@ -73,12 +69,12 @@ traj_gdf_nf.head()
 traj_gdf_nf_active = pping.get_active_users(traj_gdf_nf)
 
 
-#%% (3) add more info to traj, i.e., total distance travelled by user, median sampling interval 
+#%% (3) add more info to traj, i.e., total distance travelled by user, median sampling interval, MCP by user 
 %%time
-traj_gdf_nf_active_desc = pping.get_traj_descstats(traj_gdf_nf_active)
+reload(pping)
+traj_gdf_nf_active_desc = pping.get_traj_descstats(traj_gdf_nf_active, mcp_level, 27700)
+print(traj_gdf_nf_active_desc.crs)
 traj_gdf_nf_active_desc.head()
-
-#%% (3a) also get area of 95% MCP of user, to compare to MCP after cloaking
 
 
 
@@ -101,7 +97,6 @@ pping.get_descstats_table(traj_gdf_nf_active_desc, sample_loc)
 import movingpandas as mpd
 import s_stopdetection as stpdt
 
-from importlib import reload
 reload(stpdt)
 #%%
 %%time
