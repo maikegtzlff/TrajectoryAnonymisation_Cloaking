@@ -234,18 +234,14 @@ def get_cloaked_traj(t_gdf, sigloc_gdf, siglevel: int, mcp_level: int, cloakingd
         
         # (c2) trajectory length - movingpandas
         # rename original columns
-        cloaked_t.rename(columns={'t_si': 't_si_raw', 't_l_m': 't_l_m_raw', 'dist_u_km':'dist_u_km_raw'}, inplace=True)
-        cloaked_t_length = pping.get_traj_length_sampling(cloaked_t)
+        cloaked_t_length = pping.get_traj_descstats(cloaked_t, mcp_level, expected_crs)
         # get difference in trajectory length in percent
         #cloaked_t_length['diff_t_l_per'] = round(((cloaked_t_length['t_l_m'] - cloaked_t_length['t_l_m_raw']) / cloaked_t_length['t_l_m_raw']) * 100 , 2)
         # get difference in distance travelled by user
-        cloaked_t_length['decrease_dist_u_per'] = (round(((cloaked_t_length['dist_u_km'] - cloaked_t_length['dist_u_km_raw']) / cloaked_t_length['dist_u_km_raw']) * 100 , 2))*-1
+        cloaked_t_length['decrease_dist_u_per'] = (round(((cloaked_t_length['u_dist_km'] - cloaked_t_length['u_dist_km_raw']) / cloaked_t_length['u_dist_km_raw']) * 100 , 2))*-1
+        cloaked_t_length['decrease_dist_u_per_apoirmvd'] = (round(((cloaked_t_length['u_dist_km'] - cloaked_t_length['u_dist_km_poi_rmvd']) / cloaked_t_length['u_dist_km_poi_rmvd']) * 100 , 2))*-1
 
-
-        # get total distance by user = sum of all trajectory lengtg (one length per tid)
-        
-
-
+    
         # (c3) radius of gyration - scikit mobility
 
 

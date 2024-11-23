@@ -21,6 +21,7 @@ import p_preprocessing as pping
 
 #%% data sample specific
 sample_loc = 'London, United Kingdom'
+sample_loc_dt = 'Europe/London'
 mcp_level = 95
 local_crs = 27700
 
@@ -103,20 +104,6 @@ import s_clustering as clst
 reload(clst)
 rank_clustered_stppts, cluster_centroid_ranked = clst.get_ranked_clusters(traj_stop_points, 0.06, 4)
 
-#%% mcp will be calculated in meters, set crs to local
-rank_clustered_stppts_red = rank_clustered_stppts[['cluster_id', 'rank', 'stop_id', 'traj_id', 'geometry']]
-del rank_clustered_stppts
-rank_clustered_stppts_red = pping.get_crs_projected(rank_clustered_stppts_red, expected_crs=local_crs)
-print(rank_clustered_stppts_red.crs)
-
-rank_clustered_stppts_red['lng'] = rank_clustered_stppts_red.geometry.x
-rank_clustered_stppts_red['lat'] = rank_clustered_stppts_red.geometry.y
-
-print('cluster size (# of stop points):\n',rank_clustered_stppts_red.groupby('cluster_id')['stop_id'].size().reset_index())
-
-
-
-
 
 
 
@@ -138,38 +125,50 @@ traj_seg_poi_removed.head()
 
 #######################################################
 #%% CLOAKING
-# prep data: only one uid column
+# prep data: only one uid column, crs in m
 # remove duplicate columns
-rank_clustered_stppts_27700 = rank_clustered_stppts.to_crs(epsg=local_crs)
-rank_clustered_stppts_27700.rename(columns={'uid_x': 'uid'}, inplace=True)
-list(rank_clustered_stppts_27700.columns)
+rank_clustered_stppts = pping.get_crs_projected(rank_clustered_stppts, expected_crs=local_crs)
+rank_clustered_stppts['lng'] = rank_clustered_stppts.geometry.x
+rank_clustered_stppts['lat'] = rank_clustered_stppts.geometry.y
+print('cluster size (# of stop points):\n',rank_clustered_stppts.groupby('cluster_id')['stop_id'].size().reset_index())
 
-#%% add trajectory length and sampling rate columns
+rank_clustered_stppts.rename(columns={'uid_x': 'uid'}, inplace=True)
+
+
+#%% add trajectory length  after removing poi
 %%time
 reload(pping)
-# get traj length for original trajectory
-#traj_collection_tc_pts_27700_length = pping.get_traj_length_sampling(traj_collection_tc_pts_27700)
 # get traj length for poi removed trajectory
-strava_seg_poi_removed_length = pping.get_traj_length_sampling(strava_seg_poi_removed)
+# rename raw columns
+raw_columns = ['rog_km', 't_si_sec', 't_l_m', 'u_dist_km', 'u_si_sec_median', 'mcp_geometry', 'mcp_area_m2', 'mcp_area_km2']
+traj_seg_poi_removed.rename(columns={col: col + '_raw' for col in raw_columns}, inplace=True)
+
+seg_poi_removed_length = pping.get_traj_descstats(traj_seg_poi_removed, mcp_level, local_crs)
+seg_poi_removed_length.rename(columns={col: col + '_poi_rmvd' for col in raw_columns}, inplace=True)
+
+
+print(seg_poi_removed_length.dtypes)
 # add datetime column
-strava_seg_poi_removed_length = pping.get_datetime(strava_seg_poi_removed_length, 'Europe/London')
-strava_seg_poi_removed_length.head()
+#seg_poi_removed_length = pping.get_datetime(seg_poi_removed_length, sample_loc_dt)
+seg_poi_removed_length.head()
 
-#%%
-print(strava_seg_poi_removed_length.traj_id_m.nunique()) #966, 937 after removing sensitive pois
-#%% get total length per user
-
-#%%
-import c_cloaking_functions_Nov24 as clk
-reload(mcp)
 
 
 
 #%% repeat cloaking 100 times to look at median information (and other metrics)
 %%time
+import c_cloaking_functions_Nov24 as clk
 reload(clk)
+
 ni =2
-cloaked_t_final, t_cloaked_rpt_il_df, t_cloaked_rpt_changeL_df = clk.cloaking_traj(ni, strava_seg_poi_removed_length, rank_clustered_stppts_27700, [2, 4, 5, 10], 95, [range(100,151), range(200,301), range(400,501)], expected_crs = local_crs)
+cloaked_t_final, t_cloaked_rpt_il_df, t_cloaked_rpt_changeL_df = clk.cloaking_traj(ni, seg_poi_removed_length, rank_clustered_stppts, [2, 4, 5, 10], mcp_level, [range(100,151), range(200,301), range(400,501)], expected_crs = local_crs)
+
+#%%
+%%time
+reload(pping)
+
+test_rog = pping.get_rog(cloaked_t_final)
+test_rog.head()
 #%%
 t_cloaked_rpt_changeL_stats_final = t_cloaked_rpt_changeL_df.groupby(['uid', 'og_cloaking_range', 'siglvl'])['decrease_dist_u_per'].agg(['median', 'min', 'max', 'std']).reset_index()
 t_cloaked_rpt_changeL_stats_final
@@ -195,7 +194,7 @@ print(f'number of trajectories after cloaking: {cloaked_t_final.tid.nunique()}')
 
 #%% visualising metrics boxplot 
 reload(clk)
-clk.get_metrics_chart('boxplot', t_cloaked_rpt_changeL_df, traj_collection_tc_pts_27700_length, 'decrease_dist_u_per', 'decrease in in distance travelled', nit=ni, add_median = True)
+clk.get_metrics_chart('boxplot', t_cloaked_rpt_changeL_df, seg_poi_removed_length, 'decrease_dist_u_per', 'decrease in in distance travelled', nit=ni, add_median = True)
 #%%
 clk.get_metrics_chart('violinplot', t_cloaked_rpt_changeL_df, traj_collection_tc_pts_27700_length, 'decrease_dist_u_per', 'decrease in distance travelled', nit=ni)
 #%%

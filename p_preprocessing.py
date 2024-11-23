@@ -173,6 +173,31 @@ def get_nf_traj(gdf: gpd.GeoDataFrame, maxkmh=150):
 
     return gdf_nf_rog
 
+#%% get rog
+def get_rog(gdf: gpd.GeoDataFrame):
+    # (1) crs must be 4326 for noisefiltering in skmob
+    if gdf.crs != 'EPSG:4326':
+        gdf = gdf.to_crs(epsg=4326)
+        gdf['lng_4326'] = gdf.geometry.x
+        gdf['lat_4326'] = gdf.geometry.y
+
+    # (2) create TrajDataFrame in skmob
+    tdf = skmob.TrajDataFrame(gdf, latitude='lat_4326', longitude = 'lng_4326', datetime='datetime', user_id='uid', trajectory_id='tid', crs={'init':'epsg:4326'}) 
+
+    # (3) get rog
+    # radius of gyration for user (in km)
+    u_rog = radius_of_gyration(tdf)
+    u_rog.rename(columns={'radius_of_gyration': 'rog_km'}, inplace=True)
+
+    # save as geopandas gdf
+    gdf = gpd.GeoDataFrame(tdf, geometry=gpd.points_from_xy(tdf.lng, tdf.lat), crs='EPSG:4326')
+    gdf.rename(columns={'lng': 'lng_4326', 'lat':'lat_4326'}, inplace=True)
+    # add info on rg to gdf
+    gdf_rog = pd.merge(gdf, u_rog, on='uid', how='left')
+
+
+
+    return gdf_rog
 
 
 #%%
