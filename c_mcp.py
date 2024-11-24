@@ -52,10 +52,10 @@ def get_mcp(gdf, mcp_level):
     # add info on cluster to mcp
     mcp_gdf['cluster_id'] = cluster_id
     mcp_gdf['rank'] = gdf['rank'].unique()[0]
-    mcp_gdf['mcp_level'] = mcp_level
+    mcp_gdf['sigloc_mcp_level'] = mcp_level
 
     # calculate area of mcp
-    mcp_gdf['mcp_area_m2'] = mcp_gdf.geometry.area # in units of crs
+    mcp_gdf['sigloc_mcp_area_m2'] = mcp_gdf.geometry.area # in units of crs
 
     return mcp_gdf
 
@@ -93,11 +93,11 @@ def get_mcp_user(gdf, mcp_level, expected_crs):
 
         # add info on cluster to mcp
         mcp_gdf_u['uid'] = uid
-        mcp_gdf_u['mcp_level'] = mcp_level
+        mcp_gdf_u['u_mcp_level'] = mcp_level
 
         # calculate area of mcp
-        mcp_gdf_u['mcp_area_m2'] = mcp_gdf_u.geometry.area # in units of crs
-        mcp_gdf_u['mcp_area_km2'] = round((mcp_gdf_u['mcp_area_m2']/ 1000000),2)
+        mcp_gdf_u['u_mcp_area_m2'] = mcp_gdf_u.geometry.area # in units of crs
+        mcp_gdf_u['u_mcp_area_km2'] = round((mcp_gdf_u['u_mcp_area_m2']/ 1000000),2)
         
         u_mcp_l.append(mcp_gdf_u)
     mcp_gdf = pd.concat(u_mcp_l)

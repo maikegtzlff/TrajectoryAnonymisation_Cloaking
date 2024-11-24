@@ -291,7 +291,7 @@ def get_descstats_table(gdf, sample_loc):
         'trajectories with sampling intervals under 5 seconds (%)': [round((((gdf_t['t_si_sec'] < 5).sum()) / len(gdf_t)) * 100, 2)],
         'median distance recorded by user': [int(round(gdf_u['u_dist_km'].median(),0))],
         'median Radius of Gyration (km) by user': [round(gdf_u['rog_km'].median(),2)],
-        'median 95% MCP area (km2) by user': [round(gdf_u['mcp_area_km2'].median(),2)],
+        'median 95% MCP area (km2) by user': [round(gdf_u['u_mcp_area_km2'].median(),2)],
     }
 
     descstats_df = pd.DataFrame(descstats)

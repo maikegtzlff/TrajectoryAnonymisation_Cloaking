@@ -140,7 +140,7 @@ rank_clustered_stppts.rename(columns={'uid_x': 'uid'}, inplace=True)
 reload(pping)
 # get traj length for poi removed trajectory
 # rename raw columns
-raw_columns = ['rog_km', 't_si_sec', 't_l_m', 'u_dist_km', 'u_si_sec_median', 'mcp_geometry', 'mcp_area_m2', 'mcp_area_km2']
+raw_columns = ['rog_km', 't_si_sec', 't_l_m', 'u_dist_km', 'u_si_sec_median', 'mcp_geometry', 'u_mcp_area_m2', 'u_mcp_area_km2']
 traj_seg_poi_removed.rename(columns={col: col + '_raw' for col in raw_columns}, inplace=True)
 
 seg_poi_removed_length = pping.get_traj_descstats(traj_seg_poi_removed, mcp_level, local_crs)
@@ -152,6 +152,12 @@ print(seg_poi_removed_length.dtypes)
 #seg_poi_removed_length = pping.get_datetime(seg_poi_removed_length, sample_loc_dt)
 seg_poi_removed_length.head()
 
+#%% get RoG after POI removal
+# get RoG
+seg_poi_removed_length_rog = pping.get_rog(seg_poi_removed_length)
+seg_poi_removed_length_rog.rename(columns={'rog_km': 'rog_km_poi_removed'}, inplace=True)
+
+seg_poi_removed_length_rog.head()
 
 
 
@@ -161,17 +167,12 @@ import c_cloaking_functions_Nov24 as clk
 reload(clk)
 
 ni =2
-cloaked_t_final, t_cloaked_rpt_il_df, t_cloaked_rpt_changeL_df = clk.cloaking_traj(ni, seg_poi_removed_length, rank_clustered_stppts, [2, 4, 5, 10], mcp_level, [range(100,151), range(200,301), range(400,501)], expected_crs = local_crs)
+cloaked_t_final, t_cloaked_rpt_il_df, t_cloaked_rpt_chngL_raw_df, t_cloaked_rpt_chngL_poirmvd_df, t_cloaked_rpt_chngMCP_raw_df, t_cloaked_rpt_chngMCP_poirmvd_df, t_cloaked_rpt_chngRoG_raw_df, t_cloaked_rpt_chngRoG_poirmvd_df = clk.cloaking_traj(ni, seg_poi_removed_length_rog, rank_clustered_stppts, [2, 4, 5, 10], mcp_level, [range(100,151), range(200,301), range(400,501)], expected_crs = local_crs)
+
 
 #%%
-%%time
-reload(pping)
-
-test_rog = pping.get_rog(cloaked_t_final)
-test_rog.head()
-#%%
-t_cloaked_rpt_changeL_stats_final = t_cloaked_rpt_changeL_df.groupby(['uid', 'og_cloaking_range', 'siglvl'])['decrease_dist_u_per'].agg(['median', 'min', 'max', 'std']).reset_index()
-t_cloaked_rpt_changeL_stats_final
+t_cloaked_rpt_changeL_raw_stats_final = t_cloaked_rpt_chngL_raw_df.groupby(['uid', 'og_cloaking_range', 'siglvl'])['decrease_dist_u_per'].agg(['median', 'min', 'max', 'std']).reset_index()
+t_cloaked_rpt_changeL_raw_stats_final
 #%%
 cloaked_t_rpt_il_stats_final = t_cloaked_rpt_il_df.groupby(['uid', 'og_cloaking_range', 'siglvl'])['il_per_u'].agg(['median', 'min', 'max', 'std']).reset_index()
 cloaked_t_rpt_il_stats_final
