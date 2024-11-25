@@ -111,8 +111,10 @@ rank_clustered_stppts, cluster_centroid_ranked = clst.get_ranked_clusters(traj_s
 #%% (1) apply function to get trajectory segments 
 %%time
 reload(pping)
-#strava_seg = pping.get_traj_segments(strava_nf_gdf_4326) # or traj_collection
 traj_seg, traj_seg_lines = pping.get_traj_segments(traj_gdf_nf_active_desc)
+
+
+
 
 #%% (2) get health POI, match to building footprint, buffer footprint by 30m (or 50m)
 %%time
@@ -163,19 +165,27 @@ seg_poi_removed_length_rog.head()
 
 #%% repeat cloaking 100 times to look at median information (and other metrics)
 %%time
-import c_cloaking_functions_Nov24 as clk
+import c_cloaking as clk
 reload(clk)
 
 ni =2
-cloaked_t_final, t_cloaked_rpt_il_df, t_cloaked_rpt_chngL_raw_df, t_cloaked_rpt_chngL_poirmvd_df, t_cloaked_rpt_chngMCP_raw_df, t_cloaked_rpt_chngMCP_poirmvd_df, t_cloaked_rpt_chngRoG_raw_df, t_cloaked_rpt_chngRoG_poirmvd_df = clk.cloaking_traj(ni, seg_poi_removed_length_rog, rank_clustered_stppts, [2, 4, 5, 10], mcp_level, [range(100,151), range(200,301), range(400,501)], expected_crs = local_crs)
+cloaked_t_final, t_cloaked_rpt_il_raw_df, t_cloaked_rpt_il_df, t_cloaked_rpt_chngL_raw_df, t_cloaked_rpt_chngL_poirmvd_df, t_cloaked_rpt_chngMCP_raw_df, t_cloaked_rpt_chngMCP_poirmvd_df, t_cloaked_rpt_chngRoG_raw_df, t_cloaked_rpt_chngRoG_poirmvd_df = clk.cloaking_traj(ni, seg_poi_removed_length_rog, rank_clustered_stppts, [2, 4, 5, 10], mcp_level, [range(100,151), range(200,301), range(400,501)], expected_crs = local_crs)
 
+#%% number of trajectory points after cloaking, depending on cloaking parameters
+print(f'number of trajectory points before cloaking: {seg_poi_removed_length_rog.point_id.nunique()}')
+cloaked_t_final.groupby(['uid', 'og_cloaking_range', 'siglvl'])['point_id'].size()
+
+#%%
+cloaked_t_rpt_il_stats_final = t_cloaked_rpt_il_df.groupby(['uid', 'og_cloaking_range', 'siglvl'])['il_per_u'].agg(['median', 'min', 'max', 'std']).reset_index()
+cloaked_t_rpt_il_stats_final
+#%% il raw - exactly the same as poi removed 
+cloaked_t_rpt_il_raw_stats_final = t_cloaked_rpt_il_raw_df.groupby(['uid', 'og_cloaking_range', 'siglvl'])['il_per_u_raw'].agg(['median', 'min', 'max', 'std']).reset_index()
+cloaked_t_rpt_il_raw_stats_final
 
 #%%
 t_cloaked_rpt_changeL_raw_stats_final = t_cloaked_rpt_chngL_raw_df.groupby(['uid', 'og_cloaking_range', 'siglvl'])['decrease_dist_u_per'].agg(['median', 'min', 'max', 'std']).reset_index()
 t_cloaked_rpt_changeL_raw_stats_final
-#%%
-cloaked_t_rpt_il_stats_final = t_cloaked_rpt_il_df.groupby(['uid', 'og_cloaking_range', 'siglvl'])['il_per_u'].agg(['median', 'min', 'max', 'std']).reset_index()
-cloaked_t_rpt_il_stats_final
+
 
 #%% export data
 %%time
@@ -194,16 +204,17 @@ print(f'number of trajectories before cloaking: {traj_collection_tc_pts_27700_le
 print(f'number of trajectories after cloaking: {cloaked_t_final.tid.nunique()}')
 
 #%% visualising metrics boxplot 
-reload(clk)
-clk.get_metrics_chart('boxplot', t_cloaked_rpt_changeL_df, seg_poi_removed_length, 'decrease_dist_u_per', 'decrease in in distance travelled', nit=ni, add_median = True)
-#%%
-clk.get_metrics_chart('violinplot', t_cloaked_rpt_changeL_df, traj_collection_tc_pts_27700_length, 'decrease_dist_u_per', 'decrease in distance travelled', nit=ni)
 #%%
 reload(clk)
 clk.get_metrics_chart('boxplot', t_cloaked_rpt_il_df, traj_collection_tc_pts_27700_length, 'il_per_u', 'information loss', nit=ni, add_median = True)
 #%%
 clk.get_metrics_chart('violinplot', t_cloaked_rpt_il_df, traj_collection_tc_pts_27700_length, 'il_per_u', 'information loss', nit=ni)
 
+#%%
+reload(clk)
+clk.get_metrics_chart('boxplot', t_cloaked_rpt_chngL_raw_df, seg_poi_removed_length, 'decrease_dist_u_per', 'decrease in in distance travelled', nit=ni, add_median = True)
+#%%
+clk.get_metrics_chart('violinplot', t_cloaked_rpt_changeL_df, traj_collection_tc_pts_27700_length, 'decrease_dist_u_per', 'decrease in distance travelled', nit=ni)
 
 
 
