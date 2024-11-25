@@ -50,7 +50,6 @@ def check_columns(df):
 
     
 #%% function to get datetime from unix timestamp
-
 def get_datetime(df, outputtimezone, outputcolumnname = 'datetime'):
     # get column name of unix timestamp
     unix_column = df.filter(like='unix', axis=1).columns.unique()[0]
@@ -202,7 +201,6 @@ def get_rog(gdf: gpd.GeoDataFrame):
 
 #%%
 #%% function to get total distance travelled and sampling interval by user
-
 def get_traj_descstats(gdf: gpd.GeoDataFrame, mcp_level, expected_crs): 
     # (0) check crs
     # mpd: "Length is calculated using CRS units, except if the CRS is geographic (e.g. EPSG:4326 WGS84) then length is calculated in meters."  
@@ -304,7 +302,6 @@ def get_descstats_table(gdf, sample_loc):
 
 
 #%% function to get radius of gyration
-
 def get_rog_km(gdf: gpd.geodataframe.GeoDataFrame, outputtimezone):
 
     # prep data to load into skmob format
@@ -321,47 +318,9 @@ def get_rog_km(gdf: gpd.geodataframe.GeoDataFrame, outputtimezone):
 
 
 
-#%% testing
-# load data into skmob format
-#test = get_rog_km(traj_collection_tc_pts_27700_length, 'Europe/London')
-#test.head()
-#%%
-#traj_collection_tc_pts_27700_length['datetime_o'] = traj_collection_tc_pts_27700_length['datetime'].astype('O')
-#t_df = traj_collection_tc_pts_27700_length.drop('geometry', axis=1)
-#type(t_df)
-#%% works, in EPSG:27700
-#print(strava_gdf.crs)
-#print(type(strava_gdf))
-#strava_gdf['uid']='mgat'
-#test_tdf = skmob.TrajDataFrame(strava_gdf, latitude='lat_27700', longitude = 'lng_27700', datetime='capture_time', user_id='uid', trajectory_id='file_name', crs= {'init':'27700'}) 
-#type(test_tdf)
-#%% only work with columns of interest?
-#s_test = traj_collection_tc_pts_27700_length[['lat_crs', 'lng_crs', 'datetime_o']].copy()
-#print(type(s_test))
-#%%
-#from skmob import TrajDataFrame
-#test_tdf = skmob.TrajDataFrame(traj_collection_tc_pts_27700_length, latitude='lat_crs', longitude = 'lng_crs', datetime='datetime_o', user_id='uid', trajectory_id='tid', crs= {'init':'27700'}) 
-
-#%%  this works
-# download the dataset using pandas
-#url = "https://snap.stanford.edu/data/loc-brightkite_totalCheckins.txt.gz"
-#url = "data/loc-brightkite_totalCheckins.txt.gz"
-#df = pd.read_csv(url, sep='\t', header=0, nrows=500000, 
-#                 names=['user', 'check-in_time', "latitude", "longitude", 
-#                        "location id"])
-
-# convert the pandas DataFrame into an skmob TrajDataFrame
-#tdf = skmob.TrajDataFrame(df, latitude='latitude', 
-#            longitude='longitude', datetime='check-in_time', user_id='user') 
-            # difference: checkin time is object
-#print(tdf.shape)
-#tdf.head()
-
-
 #%%
 ### functions for trajectory segmentation ###
 #%% function to split trajectories
-
 def get_t_seg_points(trajcollection):
 # access each trajectory in traj_collection
     my_traj_l = []
@@ -417,6 +376,10 @@ def get_traj_segments(df: mpd.TrajectoryCollection, gap_mins = 60, stop_secs = 9
 
     # join stop segments to movement segments
     t_segments = pd.concat([traj_seg_points, traj_stop_segments_points])
+    # duplicate point ids: same point classed as stop and movement segment --> drop movement points
+    t_segments.sort_values(by='segment_type', ascending=False, inplace=True)
+    t_segments.drop_duplicates(subset='point_id', keep='first', inplace=True)
+
     t_segments_lines = pd.concat([traj_seg_lines, traj_stop_segments_lines])
 
     return t_segments, t_segments_lines
