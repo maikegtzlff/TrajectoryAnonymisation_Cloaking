@@ -11,7 +11,6 @@ from itertools import combinations
 
 import p_preprocessing as pping
 
-
 #%% function to get mcp
 def get_mcp(gdf, mcp_level):
 
@@ -22,7 +21,11 @@ def get_mcp(gdf, mcp_level):
         raise ValueError('MCP level must be between 0.5 and 0.95')
     
     # store information on significant location
-    cluster_id = gdf.cluster_id.unique()[0]
+    # input MUST only have one cluster id to store cluster id information    
+    if gdf.cluster_id.nunique()> 1:
+        raise ValueError('input df must only have one unique value for cluster_id. \napply function to grouped df instead')
+    
+    cluster_id = gdf.cluster_id.unique()[0] 
     print(f'    getting MCP of significant location: {cluster_id}')
 
 
@@ -43,21 +46,28 @@ def get_mcp(gdf, mcp_level):
     #print(f'len of subset {len(mcp_stp_points_gdf)}')
     #print(f'len before {n_stp_points}')
 
+    # get time spent within MCP
+    mcp_duration = mcp_stp_points_gdf['duration_s'].sum()
 
     # get convex hull for subset of points
     #mcp = mcp_stp_points_gdf.geometry.union_all().convex_hull
     mcp = mcp_stp_points_gdf.geometry.unary_union.convex_hull
-    mcp_gdf = gpd.GeoDataFrame(geometry=[mcp], crs=gdf.crs)
+    mcp_gdf = gpd.GeoDataFrame(geometry=[mcp], crs=mcp_stp_points_gdf.crs)
 
     # add info on cluster to mcp
     mcp_gdf['cluster_id'] = cluster_id
     mcp_gdf['rank'] = gdf['rank'].unique()[0]
     mcp_gdf['sigloc_mcp_level'] = mcp_level
-
+    mcp_gdf[f'sum_time_{mcp_level}MCP_sec'] = mcp_duration
+    # list of stop_ids within MCP
+    l_stppts_mcp =  mcp_stp_points_gdf.stop_id.unique().tolist() 
+    mcp_gdf[f'stp_pts_{mcp_level}MCP'] = [l_stppts_mcp]
+    
     # calculate area of mcp
     mcp_gdf['sigloc_mcp_area_m2'] = mcp_gdf.geometry.area # in units of crs
 
     return mcp_gdf
+
 
 #%%
 def get_mcp_user(gdf, mcp_level, expected_crs):
