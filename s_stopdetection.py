@@ -29,7 +29,10 @@ def get_mpd_stop_points(df, stay_lenght_s, stay_diameter_m):
     stop_segments_pts = stop_segments_tc.to_point_gdf()
     stop_segments_pts.reset_index(drop=False, inplace=True) # to keep datetime of point as column
     stop_segments_pts.rename(columns={'tid': 'stop_id'}, inplace=True)
-    stop_segments_pts['tid'] = stop_segments_pts['stop_id'].str.extract(r'^(.*?)(?=_\d{4}-\d{2}-\d{2})')    # too keep original tid
+    stop_segments_pts['tid'] = stop_segments_pts['stop_id'].str.extract(r'^(.*?)(?=_\d{4}-\d{2}-\d{2})') # too keep original tid
+    # not actually interested in stop segments, instead add stop_id to input df
+    stop_segments_pts.drop(columns=[col for col in stop_segments_pts.columns if col not in ['uid', 'point_id', 'stop_id']], inplace=True) # only interested in these columns
+    df_w_stopids = df.merge(stop_segments_pts, on=['uid', 'point_id'], how='left')
 
     # stop points
     stop_points = detector.get_stop_points(min_duration=timedelta(seconds=stay_lenght_s), max_diameter=stay_diameter_m)
@@ -42,4 +45,4 @@ def get_mpd_stop_points(df, stay_lenght_s, stay_diameter_m):
     # must set crs - same as input crs
     stop_points.set_crs(df.crs, inplace=True)
 
-    return(stop_points, stop_segments_line, stop_segments_pts)
+    return(stop_points, stop_segments_line, df_w_stopids)
