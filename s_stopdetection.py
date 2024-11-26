@@ -7,6 +7,8 @@ import geopandas as gpd
 import numpy as np
 from datetime import date, datetime, timedelta
 
+import p_preprocessing as pping
+
 
 #%% stop detection in moving pandas
 def get_mpd_stop_points(df, stay_lenght_s, stay_diameter_m):
@@ -19,9 +21,15 @@ def get_mpd_stop_points(df, stay_lenght_s, stay_diameter_m):
     # stop detection
     detector = mpd.TrajectoryStopDetector(traj_collection) #, n_threads=4)
 
-    # stop segments as lines
+    # stop segments 
     stop_segments_tc = detector.get_stop_segments(min_duration=timedelta(seconds=stay_lenght_s), max_diameter=stay_diameter_m)
+    # stop segments as lines
     stop_segments_line = stop_segments_tc.to_traj_gdf()
+    # stop segments as points  
+    stop_segments_pts = stop_segments_tc.to_point_gdf()
+    stop_segments_pts.reset_index(drop=False, inplace=True) # to keep datetime of point as column
+    stop_segments_pts.rename(columns={'tid': 'stop_id'}, inplace=True)
+    stop_segments_pts['tid'] = stop_segments_pts['stop_id'].str.extract(r'^(.*?)(?=_\d{4}-\d{2}-\d{2})')    # too keep original tid
 
     # stop points
     stop_points = detector.get_stop_points(min_duration=timedelta(seconds=stay_lenght_s), max_diameter=stay_diameter_m)
@@ -34,6 +42,4 @@ def get_mpd_stop_points(df, stay_lenght_s, stay_diameter_m):
     # must set crs - same as input crs
     stop_points.set_crs(df.crs, inplace=True)
 
-    return(stop_points, stop_segments_line)
-#%%
-
+    return(stop_points, stop_segments_line, stop_segments_pts)
