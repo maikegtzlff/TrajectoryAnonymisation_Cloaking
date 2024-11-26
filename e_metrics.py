@@ -9,7 +9,7 @@ import pandas as pd
 '''
 duration: indicates the time spent at the same location by an individual --> time spent at clusters
 clusters represented by 95% MCP --> time spent at MCP
-
+duration at cluster can be replaced by 0 according to significance level because the full MCP must be covered by the cloaking geometry
 '''
 def get_duration_prob(clst_gdf, mcp_level=95, siglevel=2):
 
@@ -40,3 +40,27 @@ def get_duration_prob(clst_gdf, mcp_level=95, siglevel=2):
     Q_norm = Q / np.sum(Q)
 
     return(P_norm, Q_norm)
+
+
+#%% JS divergence
+# https://stats.stackexchange.com/questions/483871/what-is-the-correct-way-to-implement-jensen-shannon-distance
+# 23 jul 2021 by Shiva Parsa Rad
+import scipy
+from scipy.stats import entropy
+from numpy.linalg import norm
+import numpy as np
+
+def get_jsd(P, Q):
+    '''
+    input values are probabilities, must be normalised
+    '''
+    _P = P / norm(P, ord=1)
+    _Q = Q / norm(Q, ord=1)
+    _M = 0.5 * (_P + _Q)
+    return 0.5 * (entropy(_P, _M) + entropy(_Q, _M))
+
+#%%
+for i in [2,4,5,10]:
+    dur_P_norm, dur_Q_norm_sigloc2 =get_duration_prob(rank_clustered_stppts, 95, i)
+    duration_jsd = get_jsd(dur_P_norm, dur_Q_norm_sigloc2 )
+    print(f'up to {i} significant locations cloaked: {round(duration_jsd,3)}')
