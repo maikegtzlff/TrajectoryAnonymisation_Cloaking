@@ -95,7 +95,19 @@ pping.get_descstats_table(traj_gdf_nf_active_desc, sample_loc)
 %%time
 import s_stopdetection as stpdt
 reload(stpdt)
-traj_stop_points, lng_stops_lines = stpdt.get_mpd_stop_points(df=traj_gdf_nf_active_desc, stay_lenght_s=180, stay_diameter_m=65)
+traj_stop_points, lng_stops_lines, traj_gdf_nf_active_desc_stps = stpdt.get_mpd_stop_points(df=traj_gdf_nf_active_desc, stay_lenght_s=180, stay_diameter_m=65)
+print(traj_gdf_nf_active_desc_stps.stop_id.nunique()) # added info on stop segments to 'raw' trajectory
+#%% check stop ids are as expected
+print(len(traj_stop_points)) # stop points only
+print(traj_gdf_nf_active_desc_stps.stop_id.nunique())# full trajectory with info on stop segments, not stop points
+# number of unique stop segments should match number of stop points
+print(len(traj_stop_points) == traj_gdf_nf_active_desc_stps.stop_id.nunique())
+# check that stop ids are the same
+test = traj_stop_points.copy()
+test['test'] = np.where(test['stop_id'].isin(traj_gdf_nf_active_desc_stps.stop_id.unique()), 'value in list', 'value not in list')
+test['test'].unique() # all values in list, as expected
+
+
 
 
 #%% CLUSTERING - cluster stop points, and ranking clusters for cloaking
@@ -103,7 +115,13 @@ traj_stop_points, lng_stops_lines = stpdt.get_mpd_stop_points(df=traj_gdf_nf_act
 import s_clustering as clst
 reload(clst)
 rank_clustered_stppts, cluster_centroid_ranked = clst.get_ranked_clusters(traj_stop_points, 0.06, 4)
-
+#%% check whether stop ids have changed
+print(rank_clustered_stppts.stop_id.nunique())
+print(traj_stop_points.stop_id.nunique())
+# all stop_id from rank_clu... must be in traj_stop...
+rank_clustered_stppts_test = rank_clustered_stppts.copy()
+rank_clustered_stppts_test['test'] = np.where(rank_clustered_stppts_test['stop_id'].isin(traj_stop_points.stop_id.unique()), 'value in list', 'value not in list')
+rank_clustered_stppts_test['test'].unique()
 
 
 
@@ -111,9 +129,7 @@ rank_clustered_stppts, cluster_centroid_ranked = clst.get_ranked_clusters(traj_s
 #%% (1) apply function to get trajectory segments 
 %%time
 reload(pping)
-traj_seg, traj_seg_lines = pping.get_traj_segments(traj_gdf_nf_active_desc)
-
-
+traj_seg, traj_seg_lines = pping.get_traj_segments(traj_gdf_nf_active_desc_stps)
 
 
 #%% (2) get health POI, match to building footprint, buffer footprint by 30m (or 50m)
@@ -123,6 +139,15 @@ traj_seg_poi_removed, il_poi = pping.get_traj_poi_removed(osm_location = sample_
 print(il_poi)
 traj_seg_poi_removed.head() 
 
+
+
+#%% check stop_id is still the same after segmenting trajectories
+print(seg_poi_removed_length_rog.stop_id.nunique())
+seg_poi_removed_length_rog_test_stops = seg_poi_removed_length_rog.copy()
+# only look at stop segments
+seg_poi_removed_length_rog_test_stops = seg_poi_removed_length_rog_test.dropna(subset=['stop_id'])
+seg_poi_removed_length_rog_test_stops['test'] = np.where(seg_poi_removed_length_rog_test_stops['stop_id'].isin(traj_stop_points.stop_id.unique()), 'value in list', 'value not in list')
+print(seg_poi_removed_length_rog_test_stops['test'].unique()) 
 
 
 #######################################################
@@ -135,7 +160,9 @@ rank_clustered_stppts['lat'] = rank_clustered_stppts.geometry.y
 print('cluster size (# of stop points):\n',rank_clustered_stppts.groupby('cluster_id')['stop_id'].size().reset_index())
 
 rank_clustered_stppts.rename(columns={'uid_x': 'uid'}, inplace=True)
-
+#%% store clustered stop points, i.e., no noise
+l_rank_clustered_stppts = rank_clustered_stppts.stop_id.unique().tolist()
+len(l_rank_clustered_stppts)
 
 #%% add trajectory length  after removing poi
 %%time
@@ -161,6 +188,18 @@ seg_poi_removed_length_rog.rename(columns={'rog_km': 'rog_km_poi_removed'}, inpl
 
 seg_poi_removed_length_rog.head()
 
+#%% add info on clustered stop points to df
+print('all stop points, including noise: ', seg_poi_removed_length_rog.stop_id.nunique())
+print('clustered stop points, i.e. no noise: ', len(l_rank_clustered_stppts))
+
+seg_poi_removed_length_rog['stop_id_clustered']= np.where(seg_poi_removed_length_rog['stop_id'].isin(l_rank_clustered_stppts), seg_poi_removed_length_rog['stop_id'], False)
+
+#%% drop False from list
+l_cstp_seg_poi_removed_length_rog = seg_poi_removed_length_rog.stop_id_clustered.unique().tolist()
+l_cstp_seg_poi_removed_length_rog = [item for item in l_cstp_seg_poi_removed_length_rog if item]
+print(len(l_cstp_seg_poi_removed_length_rog))
+# check that stop ids are the same
+set(l_cstp_seg_poi_removed_length_rog).issubset(l_rank_clustered_stppts)
 
 
 #%% repeat cloaking 100 times to look at median information (and other metrics)
@@ -171,12 +210,54 @@ reload(clk)
 ni =2
 cloaked_t_final, t_cloaked_rpt_il_raw_df, t_cloaked_rpt_il_df, t_cloaked_rpt_chngL_raw_df, t_cloaked_rpt_chngL_poirmvd_df, t_cloaked_rpt_chngMCP_raw_df, t_cloaked_rpt_chngMCP_poirmvd_df, t_cloaked_rpt_chngRoG_raw_df, t_cloaked_rpt_chngRoG_poirmvd_df = clk.cloaking_traj(ni, seg_poi_removed_length_rog, rank_clustered_stppts, [2, 4, 5, 10], mcp_level, [range(100,151), range(200,301), range(400,501)], expected_crs = local_crs)
 
+#####################################################################################################################
+#%% duration metric after cloaking
+# number of (clustered) stop points remaining after cloaking, ignoring False stop ids
+cloaked_t_final[cloaked_t_final['stop_id_clustered'].astype(bool)].groupby(['og_cloaking_range', 'siglvl'])['stop_id_clustered'].nunique()
+#%% check stop_id is still the same after cloaking - by cloaking method
+cloaked_t_final['cloaking_method'] = cloaked_t_final['og_cloaking_range'].str.replace(' ', '') + '_sigloc' + cloaked_t_final['siglvl'].astype(str)
+
+
+grouped_clkmthd = cloaked_t_final.groupby(['cloaking_method'])
+rank_clustered_stppts_clked_l = []
+
+for clkmthd, clkmthd_df in grouped_clkmthd:
+    #print(f'cloaking method: {clkmthd[0]}')
+
+    # get list of (clustered) stops after cloaking
+    l_stops_aclkng = clkmthd_df.stop_id_clustered.unique().tolist()
+    # not interested in False, drop False from list
+    l_stops_aclkng = [item for item in l_stops_aclkng if item]
+    #print('number of stops after cloaking', len(l_stops_aclkng))
+
+    # set duration at cloaked stop to 0 seconds
+    rank_clustered_stppts['cloaking_method'] = clkmthd[0]    # adding info on cloaking method
+    rank_clustered_stppts['duration_s_aclkng'] = np.where(rank_clustered_stppts['stop_id'].isin(l_stops_aclkng), rank_clustered_stppts['stop_id'], 0)
+    #print(rank_clustered_stppts[rank_clustered_stppts['duration_s_aclkng'] != 0]['duration_s_aclkng'].nunique()) # works
+
+    rank_clustered_stppts_clked_l.append(rank_clustered_stppts)
+
+rank_clustered_stppts_clked_df = pd.concat(rank_clustered_stppts_clked_l)
+    
+rank_clustered_stppts_clked_df.head()    
+   
+
+
+
+
+#####################################################################################################################
+
 #%% number of trajectory points after cloaking, depending on cloaking parameters
 print(f'number of trajectory points before cloaking: {seg_poi_removed_length_rog.point_id.nunique()}')
 cloaked_t_final.groupby(['uid', 'og_cloaking_range', 'siglvl'])['point_id'].size()
 
+
 #%%
-cloaked_t_rpt_il_stats_final = t_cloaked_rpt_il_df.groupby(['uid', 'og_cloaking_range', 'siglvl'])['il_per_u'].agg(['median', 'min', 'max', 'std']).reset_index()
+cloaked_t_rpt_il_stats_final = t_cloaked_rpt_il_df.groupby(['og_cloaking_range', 'siglvl'])['il_per_u'].agg(
+    median_infoloss=('median'), 
+    max_infoloss=('min'),
+    min_infoloss=('max'),
+    std_infoloss=('std')).round(2).reset_index()
 cloaked_t_rpt_il_stats_final
 #%% il raw - exactly the same as poi removed 
 cloaked_t_rpt_il_raw_stats_final = t_cloaked_rpt_il_raw_df.groupby(['uid', 'og_cloaking_range', 'siglvl'])['il_per_u_raw'].agg(['median', 'min', 'max', 'std']).reset_index()
