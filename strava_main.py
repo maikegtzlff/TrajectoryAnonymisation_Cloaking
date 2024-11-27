@@ -217,12 +217,13 @@ cloaked_t_final[cloaked_t_final['stop_id_clustered'].astype(bool)].groupby(['og_
 #%% check stop_id is still the same after cloaking - by cloaking method
 cloaked_t_final['cloaking_method'] = cloaked_t_final['og_cloaking_range'].str.replace(' ', '') + '_sigloc' + cloaked_t_final['siglvl'].astype(str)
 
-
 grouped_clkmthd = cloaked_t_final.groupby(['cloaking_method'])
 rank_clustered_stppts_clked_l = []
 
 for clkmthd, clkmthd_df in grouped_clkmthd:
-    #print(f'cloaking method: {clkmthd[0]}')
+    rank_clustered_stppts_aclk = rank_clustered_stppts.copy()
+
+    print(f'cloaking method: {clkmthd[0]}')
 
     # get list of (clustered) stops after cloaking
     l_stops_aclkng = clkmthd_df.stop_id_clustered.unique().tolist()
@@ -231,18 +232,18 @@ for clkmthd, clkmthd_df in grouped_clkmthd:
     #print('number of stops after cloaking', len(l_stops_aclkng))
 
     # set duration at cloaked stop to 0 seconds
-    rank_clustered_stppts['cloaking_method'] = clkmthd[0]    # adding info on cloaking method
-    rank_clustered_stppts['duration_s_aclkng'] = np.where(rank_clustered_stppts['stop_id'].isin(l_stops_aclkng), rank_clustered_stppts['stop_id'], 0)
+    rank_clustered_stppts_aclk['cloaking_method'] = clkmthd[0]    # adding info on cloaking method
+    rank_clustered_stppts_aclk['duration_s_aclkng'] = np.where(rank_clustered_stppts_aclk['stop_id'].isin(l_stops_aclkng), rank_clustered_stppts_aclk['stop_id'], 0)
     #print(rank_clustered_stppts[rank_clustered_stppts['duration_s_aclkng'] != 0]['duration_s_aclkng'].nunique()) # works
 
-    rank_clustered_stppts_clked_l.append(rank_clustered_stppts)
+    rank_clustered_stppts_clked_l.append(rank_clustered_stppts_aclk)
 
 rank_clustered_stppts_clked_df = pd.concat(rank_clustered_stppts_clked_l)
     
-rank_clustered_stppts_clked_df.head()    
+rank_clustered_stppts_clked_df.cloaking_method.unique()    
    
-
-
+#%%
+rank_clustered_stppts_clked_df.groupby(['cloaking_method','cluster_id'])['stop_id'].size()
 
 
 #####################################################################################################################
