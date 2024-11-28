@@ -233,7 +233,7 @@ for clkmthd, clkmthd_df in grouped_clkmthd:
 
     # set duration at cloaked stop to 0 seconds
     rank_clustered_stppts_aclk['cloaking_method'] = clkmthd[0]    # adding info on cloaking method
-    rank_clustered_stppts_aclk['duration_s_aclkng'] = np.where(rank_clustered_stppts_aclk['stop_id'].isin(l_stops_aclkng), rank_clustered_stppts_aclk['stop_id'], 0)
+    rank_clustered_stppts_aclk['duration_s_aclkng'] = np.where(rank_clustered_stppts_aclk['stop_id'].isin(l_stops_aclkng), rank_clustered_stppts_aclk['duration_s'], 0)
     #print(rank_clustered_stppts[rank_clustered_stppts['duration_s_aclkng'] != 0]['duration_s_aclkng'].nunique()) # works
 
     rank_clustered_stppts_clked_l.append(rank_clustered_stppts_aclk)
@@ -241,7 +241,9 @@ for clkmthd, clkmthd_df in grouped_clkmthd:
 rank_clustered_stppts_clked_df = pd.concat(rank_clustered_stppts_clked_l)
     
 rank_clustered_stppts_clked_df.cloaking_method.unique()    
-   
+
+#%%
+rank_clustered_stppts_clked_l[0]
 #%%
 rank_clustered_stppts_clked_df.groupby(['cloaking_method','cluster_id'])['stop_id'].size()
 
