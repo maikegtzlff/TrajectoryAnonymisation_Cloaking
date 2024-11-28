@@ -8,6 +8,9 @@ from shapely.affinity import translate
 from shapely import Point
 
 import c_mcp as mcp
+import p_preprocessing as pping
+import e_metrics as emet
+
 
 
 #%% function to ensure gdf is projected (--> measurments are in meters)
@@ -191,9 +194,6 @@ def get_cloaking_geom_mcp(sigloc_gdf, mcp_level, cloakingdist, expected_crs = 33
 
 
 #%% function to cloak trajectory points
-import p_preprocessing as pping
-import e_metrics as emet
-
 def get_cloaked_traj(t_gdf, sigloc_gdf, siglevel: int, mcp_level: int, cloakingdist: range, expected_crs = 3395, n_iteration = 500, m_increase=51, cluster_id = 'cluster_id', uid='uid'):
     
     # check crs is projected for all input gdf
@@ -255,12 +255,14 @@ def get_cloaked_traj(t_gdf, sigloc_gdf, siglevel: int, mcp_level: int, cloakingd
         cloaked_t_length_rog['change_rog_raw'] = (round(((cloaked_t_length_rog['rog_km'] - cloaked_t_length_rog['rog_km_raw']) / cloaked_t_length_rog['rog_km_raw']) * 100 , 2))
         cloaked_t_length_rog['change_rog_apoirmvd'] = (round(((cloaked_t_length_rog['rog_km'] - cloaked_t_length_rog['rog_km_poi_removed']) / cloaked_t_length_rog['rog_km_poi_removed']) * 100 , 2))
 
-        # (c5) JSD duration
+        # (c5 & 6 ) JSD duration and LocNum
         # cloaked_t_length_rog - cloaked trajectory
         # add cloaking information: cloaked_t_length_rog['cloaking_parameters']
-        dur_jsd = emet.get_duration_jsd(cloaked_t_length_rog, sigloc_gdf_u) # sigloc_gdf_u becuase we are interested in duration at all locations, not just significant ones
+        dur_jsd, LocNum_jsd = emet.get_metric_jsd(cloaked_t_length_rog, sigloc_gdf_u) # sigloc_gdf_u because we are interested in duration at all locations, not just significant ones
+        print(type(LocNum_jsd))
+        print(LocNum_jsd)
         cloaked_t_length_rog['jsd_duration'] = dur_jsd
-
+        cloaked_t_length_rog['jsd_LocNum'] = LocNum_jsd
 
         cloaked_traj_l_u.append(cloaked_t_length_rog)
 
@@ -281,6 +283,8 @@ def get_repeated_cloaked_traj(n: int, t_gdf, sigloc_gdf, siglevel_list: list, mc
     t_cloaked_rpt_l_chngRoG_raw = []
     t_cloaked_rpt_l_chngRoG_poirmvd = []
     t_cloaked_rpt_l_JSD_duration = []
+    t_cloaked_rpt_l_JSD_LocNum = []
+
    
 
     for i in range(n):
@@ -296,12 +300,12 @@ def get_repeated_cloaked_traj(n: int, t_gdf, sigloc_gdf, siglevel_list: list, mc
         # get metrics (1) - information loss
         il_raw = cloaked_t_siglvl_gdf.groupby(['uid', 'siglvl', 'og_cloaking_range'])['il_per_u_raw'].unique().reset_index()
         il_raw['il_per_u_raw'] = il_raw['il_per_u_raw'].astype(float)
-        il_raw['iteration']=i
+        il_raw['iteration'] = i
         t_cloaked_rpt_l_il_raw.append(il_raw)
 
         il = cloaked_t_siglvl_gdf.groupby(['uid', 'siglvl', 'og_cloaking_range'])['il_per_u'].unique().reset_index()
         il['il_per_u'] = il['il_per_u'].astype(float)
-        il['iteration']=i
+        il['iteration'] = i
         t_cloaked_rpt_l_il.append(il)
         
 
@@ -310,23 +314,23 @@ def get_repeated_cloaked_traj(n: int, t_gdf, sigloc_gdf, siglevel_list: list, mc
         #chngL['diff_t_l_per'] = chngL['diff_t_l_per'].astype(float)
         chngL = cloaked_t_siglvl_gdf.groupby(['uid', 'siglvl', 'og_cloaking_range'])['decrease_dist_u_per'].unique().reset_index()
         chngL['decrease_dist_u_per'] = chngL['decrease_dist_u_per'].astype(float)
-        chngL['iteration']=i
+        chngL['iteration'] = i
         t_cloaked_rpt_l_chngL_raw.append(chngL)
 
         chngL_poirmvd = cloaked_t_siglvl_gdf.groupby(['uid', 'siglvl', 'og_cloaking_range'])['decrease_dist_u_per_apoirmvd'].unique().reset_index()
         chngL_poirmvd['decrease_dist_u_per_apoirmvd'] = chngL_poirmvd['decrease_dist_u_per_apoirmvd'].astype(float)
-        chngL_poirmvd['iteration']=i
+        chngL_poirmvd['iteration'] = i
         t_cloaked_rpt_l_chngL_poirmvd.append(chngL_poirmvd)
 
         # get metrics (3) - change in users MCP
         chngMCP_raw = cloaked_t_siglvl_gdf.groupby(['uid', 'siglvl', 'og_cloaking_range'])['change_u_mcp_raw'].unique().reset_index()
         chngMCP_raw['change_u_mcp_raw'] = chngMCP_raw['change_u_mcp_raw'].astype(float)
-        chngMCP_raw['iteration']=i
+        chngMCP_raw['iteration'] = i
         t_cloaked_rpt_l_chngMCP_raw.append(chngMCP_raw)
         
         chngMCP_poirmvd = cloaked_t_siglvl_gdf.groupby(['uid', 'siglvl', 'og_cloaking_range'])['change_u_mcp_raw'].unique().reset_index()
         chngMCP_poirmvd['change_u_mcp_raw'] = chngMCP_poirmvd['change_u_mcp_raw'].astype(float)
-        chngMCP_poirmvd['iteration']=i
+        chngMCP_poirmvd['iteration'] = i
         t_cloaked_rpt_l_chngMCP_poirmvd.append(chngMCP_poirmvd)
 
 
@@ -338,14 +342,21 @@ def get_repeated_cloaked_traj(n: int, t_gdf, sigloc_gdf, siglevel_list: list, mc
         
         chngRoG_poirmvd = cloaked_t_siglvl_gdf.groupby(['uid', 'siglvl', 'og_cloaking_range'])['change_rog_apoirmvd'].unique().reset_index()
         chngRoG_poirmvd['change_rog_apoirmvd'] = chngRoG_poirmvd['change_rog_apoirmvd'].astype(float)
-        chngRoG_poirmvd['iteration']=i
+        chngRoG_poirmvd['iteration'] = i
         t_cloaked_rpt_l_chngRoG_poirmvd.append(chngRoG_poirmvd)
 
-        # get metric (5) - jsd
+        # get metric (5) - jsd of duration
         JSD_duration = cloaked_t_siglvl_gdf.groupby(['uid', 'siglvl', 'og_cloaking_range'])['jsd_duration'].unique().reset_index()
         JSD_duration['jsd_duration'] = JSD_duration['jsd_duration'].astype(float)
-        JSD_duration['iteration']=i
+        JSD_duration['iteration'] = i
         t_cloaked_rpt_l_JSD_duration.append(JSD_duration)
+
+        # get metric (6) - jsd of LocNum
+        JSD_LocNum = cloaked_t_siglvl_gdf.groupby(['uid', 'siglvl', 'og_cloaking_range'])['jsd_LocNum'].unique().reset_index()
+        print(JSD_LocNum)
+        JSD_LocNum['jsd_LocNum'] = JSD_LocNum['jsd_LocNum'].astype(float)
+        JSD_LocNum['jsd_LocNum'] = i
+        t_cloaked_rpt_l_JSD_LocNum.append(JSD_LocNum)
 
 
 
@@ -359,12 +370,14 @@ def get_repeated_cloaked_traj(n: int, t_gdf, sigloc_gdf, siglevel_list: list, mc
     t_cloaked_rpt_chngRoG_raw_df = pd.concat(t_cloaked_rpt_l_chngRoG_raw, ignore_index=True)
     t_cloaked_rpt_chngRoG_poirmvd_df = pd.concat(t_cloaked_rpt_l_chngRoG_poirmvd, ignore_index=True)
     t_cloaked_rpt_JSD_duration_df = pd.concat(t_cloaked_rpt_l_JSD_duration, ignore_index=True)
+    t_cloaked_rpt_JSD_LocNum_df = pd.concat(t_cloaked_rpt_l_JSD_LocNum, ignore_index=True)
+
 
 
 
     # get median, min, max, std information loss
 
-    return(cloaked_t_siglvl_gdf, t_cloaked_rpt_il_raw_df, t_cloaked_rpt_il_df, t_cloaked_rpt_chngL_raw_df, t_cloaked_rpt_chngL_poirmvd_df, t_cloaked_rpt_chngMCP_raw_df, t_cloaked_rpt_chngMCP_poirmvd_df, t_cloaked_rpt_chngRoG_raw_df, t_cloaked_rpt_chngRoG_poirmvd_df, t_cloaked_rpt_JSD_duration_df)
+    return(cloaked_t_siglvl_gdf, t_cloaked_rpt_il_raw_df, t_cloaked_rpt_il_df, t_cloaked_rpt_chngL_raw_df, t_cloaked_rpt_chngL_poirmvd_df, t_cloaked_rpt_chngMCP_raw_df, t_cloaked_rpt_chngMCP_poirmvd_df, t_cloaked_rpt_chngRoG_raw_df, t_cloaked_rpt_chngRoG_poirmvd_df, t_cloaked_rpt_JSD_duration_df, t_cloaked_rpt_JSD_LocNum_df)
 
 #%% final function for cloaking at different cloaking distances
 def cloaking_traj(n: int, t_gdf, sigloc_gdf, siglevel_list: list, mcp_level: int, cloakingdist_list: list, expected_crs = 3395, n_iteration = 500, m_increase = 51, cluster_id = 'cluster_id', uid = 'uid'):
@@ -378,11 +391,12 @@ def cloaking_traj(n: int, t_gdf, sigloc_gdf, siglevel_list: list, mcp_level: int
     cloaked_t_rpt_l_chngRoG_raw_stats_l = []
     cloaked_t_rpt_l_chngRoG_poirmvd_stats_l = []
     cloaked_t_rpt_JSD_duration_stats_l = []
+    cloaked_t_rpt_JSD_LocNum_stats_l = []
 
 
     for cdist in cloakingdist_list:
         print(cdist)
-        cloaked_t, t_cloaked_rpt_il_raw_stats, t_cloaked_rpt_il_stats, t_cloaked_rpt_chngL_raw_stats, t_cloaked_rpt_chngL_poirmvd_stats, t_cloaked_rpt_chngMCP_raw_stats, t_cloaked_rpt_chngMCP_poirmvd_stats, t_cloaked_rpt_chngRoG_raw_stats, t_cloaked_rpt_chngRoG_poirmvd_stats, t_cloaked_rpt_JSD_duration_stats = get_repeated_cloaked_traj(n, t_gdf, sigloc_gdf, siglevel_list, mcp_level, cdist, expected_crs = expected_crs, n_iteration = n_iteration, m_increase = m_increase, cluster_id = cluster_id, uid = uid)
+        cloaked_t, t_cloaked_rpt_il_raw_stats, t_cloaked_rpt_il_stats, t_cloaked_rpt_chngL_raw_stats, t_cloaked_rpt_chngL_poirmvd_stats, t_cloaked_rpt_chngMCP_raw_stats, t_cloaked_rpt_chngMCP_poirmvd_stats, t_cloaked_rpt_chngRoG_raw_stats, t_cloaked_rpt_chngRoG_poirmvd_stats, t_cloaked_rpt_JSD_duration_stats, t_cloaked_rpt_JSD_LocNum_stats = get_repeated_cloaked_traj(n, t_gdf, sigloc_gdf, siglevel_list, mcp_level, cdist, expected_crs = expected_crs, n_iteration = n_iteration, m_increase = m_increase, cluster_id = cluster_id, uid = uid)
         
         cloaked_t_l.append(cloaked_t)
         cloaked_t_rpt_il_raw_stats_l.append(t_cloaked_rpt_il_raw_stats)
@@ -394,6 +408,7 @@ def cloaking_traj(n: int, t_gdf, sigloc_gdf, siglevel_list: list, mcp_level: int
         cloaked_t_rpt_l_chngRoG_raw_stats_l.append(t_cloaked_rpt_chngRoG_raw_stats)
         cloaked_t_rpt_l_chngRoG_poirmvd_stats_l.append(t_cloaked_rpt_chngRoG_poirmvd_stats)
         cloaked_t_rpt_JSD_duration_stats_l.append(t_cloaked_rpt_JSD_duration_stats)
+        cloaked_t_rpt_JSD_LocNum_stats_l.append(t_cloaked_rpt_JSD_LocNum_stats)
 
 
     cloaked_t_final = pd.concat(cloaked_t_l)
@@ -406,9 +421,10 @@ def cloaking_traj(n: int, t_gdf, sigloc_gdf, siglevel_list: list, mcp_level: int
     cloaked_t_rpt_l_chngRoG_raw_stats_final = pd.concat(cloaked_t_rpt_l_chngRoG_raw_stats_l)
     cloaked_t_rpt_l_chngRoG_poirmvd_stats_final = pd.concat(cloaked_t_rpt_l_chngRoG_poirmvd_stats_l)
     cloaked_t_rpt_JSD_duration_stats_final = pd.concat(cloaked_t_rpt_JSD_duration_stats_l)
+    cloaked_t_rpt_JSD_LocNum_stats_final = pd.concat(cloaked_t_rpt_JSD_LocNum_stats_l)
 
     
-    return cloaked_t_final, cloaked_t_rpt_il_raw_stats_final, cloaked_t_rpt_il_stats_final, cloaked_t_rpt_chngL_raw_stats_final, cloaked_t_rpt_l_chngL_poirmvd_stats_final, cloaked_t_rpt_l_chngMCP_raw_stats_final, cloaked_t_rpt_l_chngMCP_poirmvd_stats_final, cloaked_t_rpt_l_chngRoG_raw_stats_final, cloaked_t_rpt_l_chngRoG_poirmvd_stats_final, cloaked_t_rpt_JSD_duration_stats_final
+    return cloaked_t_final, cloaked_t_rpt_il_raw_stats_final, cloaked_t_rpt_il_stats_final, cloaked_t_rpt_chngL_raw_stats_final, cloaked_t_rpt_l_chngL_poirmvd_stats_final, cloaked_t_rpt_l_chngMCP_raw_stats_final, cloaked_t_rpt_l_chngMCP_poirmvd_stats_final, cloaked_t_rpt_l_chngRoG_raw_stats_final, cloaked_t_rpt_l_chngRoG_poirmvd_stats_final, cloaked_t_rpt_JSD_duration_stats_final, cloaked_t_rpt_JSD_LocNum_stats_final
 
 
 #%% function for boxplot or violin chart

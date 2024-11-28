@@ -23,10 +23,39 @@ def get_duration_stop_aftercklng(cloaked_traj, clstrd_stppts):
     clstrd_stppts['cloaking_method'] = cloaked_traj['cloaking_method'].unique()[0]    # adding info on cloaking method
     clstrd_stppts['duration_s_aclkng'] = np.where(clstrd_stppts['stop_id'].isin(l_stops_aclkng), clstrd_stppts['duration_s'], 0)
 
-    return clstrd_stppts
+    # LocNum metric
+    # get date
+    clstrd_stppts['date'] = clstrd_stppts['start_time'].dt.date
+
+    # keep cluster id if stop is present after cloaking
+    clstrd_stppts['cluster_id_aclkng'] = np.where(clstrd_stppts['stop_id'].isin(l_stops_aclkng), clstrd_stppts['cluster_id'], False)
+    
+    LocNum_before = clstrd_stppts.groupby('date')['cluster_id'].nunique().reset_index() # number of clusters by date
+    # but ignore false values
+    LocNum_after = clstrd_stppts.groupby('date')['cluster_id_aclkng'].nunique().reset_index() # number of clusters by date
+    # join based on date. left join so that all dates are kept. Cluster_id after cloaking should have nans where no cluster is left after cloaking
+    LocNum = LocNum_before.merge(LocNum_after, on = 'date', how='left')
+    # replace nan with 0 
+    LocNum['cluster_id_aclkng'] = LocNum['cluster_id_aclkng'].fillna(0)
+    # ready to get values for probability distribution
 
 
+    return clstrd_stppts, LocNum
 
+#%%
+def get_prob_values(df, column_before, column_after):
+
+    # normalise time spent at the same location by an indvidual
+    # extracing duration values from the df
+    P = df[column_before].values
+    Q = df[column_after].values
+
+    
+    # normalise duration values to be probability distributions
+    P_norm = P / np.sum(P)
+    Q_norm = Q / np.sum(Q)
+
+    return(P_norm, Q_norm)
 #%% function to get probability distribution of duration metric
 '''
 duration: indicates the time spent at the same location by an individual --> time spent at clusters
@@ -50,16 +79,11 @@ def get_duration_prob(clst_gdf, mcp_level=95, siglevel=2):
     duration_mcp_df = pd.concat(duration_mcp)
 
     # normalise time spent at the same location by an indvidual
-    # extracing duration values from the df
-    P = duration_mcp_df[f'sum_time_{mcp_level}MCP_sec'].values
-    Q = duration_mcp_df[f'sum_time_aclkng_{mcp_level}MCP_sec'].values
-
-    
-    # normalise duration values to be probability distributions
-    P_norm = P / np.sum(P)
-    Q_norm = Q / np.sum(Q)
+    P_norm, Q_norm = get_prob_values(duration_mcp_df, f'sum_time_{mcp_level}MCP_sec', f'sum_time_aclkng_{mcp_level}MCP_sec')
 
     return(P_norm, Q_norm)
+
+#%%
 
 
 #%% JS divergence
@@ -80,25 +104,27 @@ def get_jsd(P, Q):
     return 0.5 * (entropy(_P, _M) + entropy(_Q, _M))
 
 #%% 
-def get_duration_jsd(cloaked_traj, clstrd_stppts): #, mcp_level=95, siglevel=2):
+def get_metric_jsd(cloaked_traj, clstrd_stppts): #, mcp_level=95, siglevel=2):
 
     # input df: expecting one user
     if cloaked_traj.uid.nunique()> 1:
         raise ValueError('input df must only have one unique value for uid. \napply function to grouped (by uid) df instead')
     
-    clstrd_stppts_clkd = get_duration_stop_aftercklng(cloaked_traj, clstrd_stppts)
+    clstrd_stppts_clkd, LocNum = get_duration_stop_aftercklng(cloaked_traj, clstrd_stppts)
 
     # get duration probability
     # get mcp_level and siglevel as input
     mcp_level = cloaked_traj.u_mcp_level.unique()[0]
     siglevel = cloaked_traj.siglvl.unique()[0]
 
+    # p and q normalised for duration
     P_norm, Q_norm = get_duration_prob(clstrd_stppts_clkd, mcp_level=mcp_level, siglevel=siglevel)
-
     duration_jsd = get_jsd(P_norm, Q_norm)
 
-    return duration_jsd # returns JSD value
+    # get p and q normalised for loc num --> different column: cluster_id and cluster_id_aclkng
+    P_norm, Q_norm = get_prob_values(LocNum, 'cluster_id', 'cluster_id_aclkng')
+    LocNum_jsd = get_jsd(P_norm, Q_norm)
 
-#%% test function
-reload(mcp)
-get_duration_jsd(test, rank_clustered_stppts) # how to store jsd
+
+    return duration_jsd, LocNum_jsd
+
