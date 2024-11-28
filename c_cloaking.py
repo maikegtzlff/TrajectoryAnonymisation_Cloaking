@@ -9,8 +9,6 @@ from shapely import Point
 
 import c_mcp as mcp
 
-from importlib import reload
-reload(mcp)
 
 #%% function to ensure gdf is projected (--> measurments are in meters)
 def crs_is_projected(gdf, projected_crs=3395): 
@@ -194,6 +192,7 @@ def get_cloaking_geom_mcp(sigloc_gdf, mcp_level, cloakingdist, expected_crs = 33
 
 #%% function to cloak trajectory points
 import p_preprocessing as pping
+import e_metrics as emet
 
 def get_cloaked_traj(t_gdf, sigloc_gdf, siglevel: int, mcp_level: int, cloakingdist: range, expected_crs = 3395, n_iteration = 500, m_increase=51, cluster_id = 'cluster_id', uid='uid'):
     
@@ -227,6 +226,9 @@ def get_cloaked_traj(t_gdf, sigloc_gdf, siglevel: int, mcp_level: int, cloakingd
         cloaked_t['mcp_per'] = mcp_level
         cloaked_t['og_cloaking_range'] = str(cloakingdist)
         cloaked_t['siglvl'] = siglevel
+        cloaked_t['cloaking_parameters'] = (cloaked_t['og_cloaking_range'].str.replace(' ', '') + '_sigloc' + cloaked_t['siglvl'].astype(str) + '_' + cloaked_t['mcp_per'].astype(str) + 'MCP')
+
+        
 
         # (c) calculate some metrics after cloaking
         # (c1) information loss based on gdf with sensitive pois removed
@@ -252,6 +254,12 @@ def get_cloaked_traj(t_gdf, sigloc_gdf, siglevel: int, mcp_level: int, cloakingd
         # get change in rog
         cloaked_t_length_rog['change_rog_raw'] = (round(((cloaked_t_length_rog['rog_km'] - cloaked_t_length_rog['rog_km_raw']) / cloaked_t_length_rog['rog_km_raw']) * 100 , 2))
         cloaked_t_length_rog['change_rog_apoirmvd'] = (round(((cloaked_t_length_rog['rog_km'] - cloaked_t_length_rog['rog_km_poi_removed']) / cloaked_t_length_rog['rog_km_poi_removed']) * 100 , 2))
+
+        # (c5) JSD duration
+        # cloaked_t_length_rog - cloaked trajectory
+        # add cloaking information: cloaked_t_length_rog['cloaking_parameters']
+        dur_jsd = emet.get_duration_jsd(cloaked_t_length_rog, sigloc_gdf_u) # sigloc_gdf_u becuase we are interested in duration at all locations, not just significant ones
+        cloaked_t_length_rog['jsd_duration'] = dur_jsd
 
 
         cloaked_traj_l_u.append(cloaked_t_length_rog)
@@ -331,6 +339,9 @@ def get_repeated_cloaked_traj(n: int, t_gdf, sigloc_gdf, siglevel_list: list, mc
         chngRoG_poirmvd['change_rog_apoirmvd'] = chngRoG_poirmvd['change_rog_apoirmvd'].astype(float)
         chngRoG_poirmvd['iteration']=i
         t_cloaked_rpt_l_chngRoG_poirmvd.append(chngRoG_poirmvd)
+
+        # get metric (5) - jsd
+
 
 
 
