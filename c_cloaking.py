@@ -355,7 +355,7 @@ def get_repeated_cloaked_traj(n: int, t_gdf, sigloc_gdf, siglevel_list: list, mc
         JSD_LocNum = cloaked_t_siglvl_gdf.groupby(['uid', 'siglvl', 'og_cloaking_range'])['jsd_LocNum'].unique().reset_index()
         print(JSD_LocNum)
         JSD_LocNum['jsd_LocNum'] = JSD_LocNum['jsd_LocNum'].astype(float)
-        JSD_LocNum['jsd_LocNum'] = i
+        JSD_LocNum['iteration'] = i
         t_cloaked_rpt_l_JSD_LocNum.append(JSD_LocNum)
 
 
