@@ -48,6 +48,7 @@ def get_mcp(gdf, mcp_level):
 
     # get time spent within MCP
     mcp_duration = mcp_stp_points_gdf['duration_s'].sum()
+    
 
     # get convex hull for subset of points
     #mcp = mcp_stp_points_gdf.geometry.union_all().convex_hull
@@ -59,15 +60,20 @@ def get_mcp(gdf, mcp_level):
     mcp_gdf['rank'] = gdf['rank'].unique()[0]
     mcp_gdf['sigloc_mcp_level'] = mcp_level
     mcp_gdf[f'sum_time_{mcp_level}MCP_sec'] = mcp_duration
-    # list of stop_ids within MCP
-    l_stppts_mcp =  mcp_stp_points_gdf.stop_id.unique().tolist() 
-    mcp_gdf[f'stp_pts_{mcp_level}MCP'] = [l_stppts_mcp]
+    # list of stop_ids within MCP 
+    #l_stppts_mcp =  mcp_stp_points_gdf.stop_id.unique().tolist() 
+    #mcp_gdf[f'stp_pts_{mcp_level}MCP'] = [l_stppts_mcp]
+    
+    # get duration after cloaking
+    if 'duration_s_aclkng' in mcp_stp_points_gdf.columns:
+        mcp_duration_aclkng = mcp_stp_points_gdf['duration_s_aclkng'].sum()
+        mcp_gdf[f'sum_time_aclkng_{mcp_level}MCP_sec'] = mcp_duration_aclkng
+
     
     # calculate area of mcp
     mcp_gdf['sigloc_mcp_area_m2'] = mcp_gdf.geometry.area # in units of crs
 
     return mcp_gdf
-
 
 #%%
 def get_mcp_user(gdf, mcp_level, expected_crs):

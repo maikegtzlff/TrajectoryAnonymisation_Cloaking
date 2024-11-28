@@ -4,6 +4,28 @@ import pandas as pd
 
 
 #%% metric: duration
+#%% function to set duration at cloaked stop to 0 seconds
+
+def get_duration_stop_aftercklng(cloaked_traj, clstrd_stppts):
+    # input df: expecting one user
+    if cloaked_traj.uid.nunique()> 1:
+        raise ValueError('input df must only have one unique value for uid. \napply function to grouped (by uid) df instead')
+    
+    cloaked_traj['cloaking_method'] = cloaked_traj['og_cloaking_range'].str.replace(' ', '') + '_sigloc' + cloaked_traj['siglvl'].astype(str)
+    
+    # get list of (clustered) stops after cloaking
+    l_stops_aclkng = cloaked_traj['stop_id_clustered'].unique().tolist()
+    # not interested in False, drop False from list
+    l_stops_aclkng = [item for item in l_stops_aclkng if item]
+    #print('number of stops after cloaking', len(l_stops_aclkng))
+
+    # set duration at cloaked stop to 0 seconds
+    clstrd_stppts['cloaking_method'] = cloaked_traj['cloaking_method'].unique()[0]    # adding info on cloaking method
+    clstrd_stppts['duration_s_aclkng'] = np.where(clstrd_stppts['stop_id'].isin(l_stops_aclkng), clstrd_stppts['duration_s'], 0)
+
+    return clstrd_stppts
+
+
 
 #%% function to get probability distribution of duration metric
 '''
@@ -29,14 +51,12 @@ def get_duration_prob(clst_gdf, mcp_level=95, siglevel=2):
 
     # normalise time spent at the same location by an indvidual
     # extracing duration values from the df
-    P = duration_mcp_df['sum_time_0.95MCP_sec'].values
+    P = duration_mcp_df[f'sum_time_{mcp_level}MCP_sec'].values
+    Q = duration_mcp_df[f'sum_time_aclkng_{mcp_level}MCP_sec'].values
+
     
     # normalise duration values to be probability distributions
     P_norm = P / np.sum(P)
-
-    # get values after cloaking
-    duration_mcp_df['sum_time_0.95MCP_sec_aclked'] = np.where(duration_mcp_df['rank'] <= siglevel, 0, duration_mcp_df['sum_time_0.95MCP_sec'])
-    Q = duration_mcp_df['sum_time_0.95MCP_sec_aclked'].values   
     Q_norm = Q / np.sum(Q)
 
     return(P_norm, Q_norm)
@@ -59,8 +79,26 @@ def get_jsd(P, Q):
     _M = 0.5 * (_P + _Q)
     return 0.5 * (entropy(_P, _M) + entropy(_Q, _M))
 
-#%%
-for i in [2,4,5,10]:
-    dur_P_norm, dur_Q_norm_sigloc2 =get_duration_prob(rank_clustered_stppts, 95, i)
-    duration_jsd = get_jsd(dur_P_norm, dur_Q_norm_sigloc2 )
-    print(f'up to {i} significant locations cloaked: {round(duration_jsd,3)}')
+#%% 
+def get_duration_jsd(cloaked_traj, clstrd_stppts): #, mcp_level=95, siglevel=2):
+
+    # input df: expecting one user
+    if cloaked_traj.uid.nunique()> 1:
+        raise ValueError('input df must only have one unique value for uid. \napply function to grouped (by uid) df instead')
+    
+    clstrd_stppts_clkd = get_duration_stop_aftercklng(cloaked_traj, clstrd_stppts)
+
+    # get duration probability
+    # get mcp_level and siglevel as input
+    mcp_level = cloaked_traj.u_mcp_level.unique()[0]
+    siglevel = cloaked_traj.siglvl.unique()[0]
+
+    P_norm, Q_norm = get_duration_prob(clstrd_stppts_clkd, mcp_level=mcp_level, siglevel=siglevel)
+
+    duration_jsd = get_jsd(P_norm, Q_norm)
+
+    return duration_jsd # returns JSD value
+
+#%% test function
+reload(mcp)
+get_duration_jsd(test, rank_clustered_stppts) # how to store jsd
