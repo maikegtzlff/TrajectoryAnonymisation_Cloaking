@@ -26,7 +26,7 @@ def get_mcp(gdf, mcp_level):
         raise ValueError('input df must only have one unique value for cluster_id. \napply function to grouped df instead')
     
     cluster_id = gdf.cluster_id.unique()[0] 
-    print(f'    getting MCP of significant location: {cluster_id}')
+    #print(f'    getting MCP of significant location: {cluster_id}')
 
 
     # MCP is the convex hull of those cluster points closest to the centroid
