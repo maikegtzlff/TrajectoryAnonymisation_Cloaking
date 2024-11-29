@@ -259,8 +259,6 @@ def get_cloaked_traj(t_gdf, sigloc_gdf, siglevel: int, mcp_level: int, cloakingd
         # cloaked_t_length_rog - cloaked trajectory
         # add cloaking information: cloaked_t_length_rog['cloaking_parameters']
         dur_jsd, LocNum_jsd = emet.get_metric_jsd(cloaked_t_length_rog, sigloc_gdf_u) # sigloc_gdf_u because we are interested in duration at all locations, not just significant ones
-        print(type(LocNum_jsd))
-        print(LocNum_jsd)
         cloaked_t_length_rog['jsd_duration'] = dur_jsd
         cloaked_t_length_rog['jsd_LocNum'] = LocNum_jsd
 
@@ -353,7 +351,6 @@ def get_repeated_cloaked_traj(n: int, t_gdf, sigloc_gdf, siglevel_list: list, mc
 
         # get metric (6) - jsd of LocNum
         JSD_LocNum = cloaked_t_siglvl_gdf.groupby(['uid', 'siglvl', 'og_cloaking_range'])['jsd_LocNum'].unique().reset_index()
-        print(JSD_LocNum)
         JSD_LocNum['jsd_LocNum'] = JSD_LocNum['jsd_LocNum'].astype(float)
         JSD_LocNum['iteration'] = i
         t_cloaked_rpt_l_JSD_LocNum.append(JSD_LocNum)

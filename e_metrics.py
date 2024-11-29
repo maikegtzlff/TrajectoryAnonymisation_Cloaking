@@ -2,10 +2,17 @@
 import c_mcp as mcp
 import pandas as pd
 
+#%% i-rank and G-rank: visitation frequency of top X locations for either all users or an indvidual
+# top 100 lpocations fo all users (G-rank)
 
-#%% metric: duration
+
+
+
+
+
+
+
 #%% function to set duration at cloaked stop to 0 seconds
-
 def get_duration_stop_aftercklng(cloaked_traj, clstrd_stppts):
     # input df: expecting one user
     if cloaked_traj.uid.nunique()> 1:
@@ -14,30 +21,38 @@ def get_duration_stop_aftercklng(cloaked_traj, clstrd_stppts):
     cloaked_traj['cloaking_method'] = cloaked_traj['og_cloaking_range'].str.replace(' ', '') + '_sigloc' + cloaked_traj['siglvl'].astype(str)
     
     # get list of (clustered) stops after cloaking
-    l_stops_aclkng = cloaked_traj['stop_id_clustered'].unique().tolist()
-    # not interested in False, drop False from list
-    l_stops_aclkng = [item for item in l_stops_aclkng if item]
+    l_stops_aclkng = cloaked_traj['stop_id_clustered'].dropna().unique().tolist()
     #print('number of stops after cloaking', len(l_stops_aclkng))
 
     # set duration at cloaked stop to 0 seconds
     clstrd_stppts['cloaking_method'] = cloaked_traj['cloaking_method'].unique()[0]    # adding info on cloaking method
     clstrd_stppts['duration_s_aclkng'] = np.where(clstrd_stppts['stop_id'].isin(l_stops_aclkng), clstrd_stppts['duration_s'], 0)
 
+
     # LocNum metric
     # get date
     clstrd_stppts['date'] = clstrd_stppts['start_time'].dt.date
-
     # keep cluster id if stop is present after cloaking
-    clstrd_stppts['cluster_id_aclkng'] = np.where(clstrd_stppts['stop_id'].isin(l_stops_aclkng), clstrd_stppts['cluster_id'], False)
-    
+    #clstrd_stppts['cluster_id_aclkng'] = np.where(clstrd_stppts['stop_id'].isin(l_stops_aclkng), clstrd_stppts['cluster_id'], False)
+    clstrd_stppts['cluster_id_aclkng'] = np.where(clstrd_stppts['stop_id'].isin(l_stops_aclkng), clstrd_stppts['cluster_id'], np.nan) # nan  not counted by nunique()
+
+
     LocNum_before = clstrd_stppts.groupby('date')['cluster_id'].nunique().reset_index() # number of clusters by date
-    # but ignore false values
     LocNum_after = clstrd_stppts.groupby('date')['cluster_id_aclkng'].nunique().reset_index() # number of clusters by date
     # join based on date. left join so that all dates are kept. Cluster_id after cloaking should have nans where no cluster is left after cloaking
     LocNum = LocNum_before.merge(LocNum_after, on = 'date', how='left')
     # replace nan with 0 
-    LocNum['cluster_id_aclkng'] = LocNum['cluster_id_aclkng'].fillna(0)
-    # ready to get values for probability distribution
+    LocNum['cluster_id_aclkng'] = LocNum['cluster_id_aclkng'].fillna(0) # ready to get values for probability distribution
+
+    # i-rank metric: top 10 locations for an indvidual (i-rank)
+    irank_before = clstrd_stppts.groupby(['cluster_id'])['stop_id'].nunique().reset_index().sort_values(by='stop_id', ascending=False).head(10)
+    # i-rank relating to same top 10 locations
+    # 
+
+    # i-rank realting to new top 10 locations
+
+
+
 
 
     return clstrd_stppts, LocNum
@@ -56,6 +71,8 @@ def get_prob_values(df, column_before, column_after):
     Q_norm = Q / np.sum(Q)
 
     return(P_norm, Q_norm)
+
+
 #%% function to get probability distribution of duration metric
 '''
 duration: indicates the time spent at the same location by an individual --> time spent at clusters
@@ -82,8 +99,6 @@ def get_duration_prob(clst_gdf, mcp_level=95, siglevel=2):
     P_norm, Q_norm = get_prob_values(duration_mcp_df, f'sum_time_{mcp_level}MCP_sec', f'sum_time_aclkng_{mcp_level}MCP_sec')
 
     return(P_norm, Q_norm)
-
-#%%
 
 
 #%% JS divergence

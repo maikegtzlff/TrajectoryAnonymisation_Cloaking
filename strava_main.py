@@ -192,11 +192,10 @@ seg_poi_removed_length_rog.head()
 print('all stop points, including noise: ', seg_poi_removed_length_rog.stop_id.nunique())
 print('clustered stop points, i.e. no noise: ', len(l_rank_clustered_stppts))
 
-seg_poi_removed_length_rog['stop_id_clustered']= np.where(seg_poi_removed_length_rog['stop_id'].isin(l_rank_clustered_stppts), seg_poi_removed_length_rog['stop_id'], False)
+seg_poi_removed_length_rog['stop_id_clustered']= np.where(seg_poi_removed_length_rog['stop_id'].isin(l_rank_clustered_stppts), seg_poi_removed_length_rog['stop_id'], np.nan)
 
-#%% drop False from list
-l_cstp_seg_poi_removed_length_rog = seg_poi_removed_length_rog.stop_id_clustered.unique().tolist()
-l_cstp_seg_poi_removed_length_rog = [item for item in l_cstp_seg_poi_removed_length_rog if item]
+#%% drop nan from list
+l_cstp_seg_poi_removed_length_rog = seg_poi_removed_length_rog.stop_id_clustered.dropna().unique().tolist()
 print(len(l_cstp_seg_poi_removed_length_rog))
 # check that stop ids are the same
 set(l_cstp_seg_poi_removed_length_rog).issubset(l_rank_clustered_stppts)
@@ -208,48 +207,30 @@ import c_cloaking as clk
 reload(clk)
 
 ni =2
-cloaked_t_final, t_cloaked_rpt_il_raw_df, t_cloaked_rpt_il_df, t_cloaked_rpt_chngL_raw_df, t_cloaked_rpt_chngL_poirmvd_df, t_cloaked_rpt_chngMCP_raw_df, t_cloaked_rpt_chngMCP_poirmvd_df, t_cloaked_rpt_chngRoG_raw_df, t_cloaked_rpt_chngRoG_poirmvd_df = clk.cloaking_traj(ni, seg_poi_removed_length_rog, rank_clustered_stppts, [2, 4, 5, 10], mcp_level, [range(100,151), range(200,301), range(400,501)], expected_crs = local_crs)
-
-#####################################################################################################################
-#%% duration metric after cloaking
-# number of (clustered) stop points remaining after cloaking, ignoring False stop ids
-cloaked_t_final[cloaked_t_final['stop_id_clustered'].astype(bool)].groupby(['og_cloaking_range', 'siglvl'])['stop_id_clustered'].nunique()
-#%% check stop_id is still the same after cloaking - by cloaking method
-cloaked_t_final['cloaking_method'] = cloaked_t_final['og_cloaking_range'].str.replace(' ', '') + '_sigloc' + cloaked_t_final['siglvl'].astype(str)
-
-grouped_clkmthd = cloaked_t_final.groupby(['cloaking_method'])
-rank_clustered_stppts_clked_l = []
-
-for clkmthd, clkmthd_df in grouped_clkmthd:
-    rank_clustered_stppts_aclk = rank_clustered_stppts.copy()
-
-    print(f'cloaking method: {clkmthd[0]}')
-
-    # get list of (clustered) stops after cloaking
-    l_stops_aclkng = clkmthd_df.stop_id_clustered.unique().tolist()
-    # not interested in False, drop False from list
-    l_stops_aclkng = [item for item in l_stops_aclkng if item]
-    #print('number of stops after cloaking', len(l_stops_aclkng))
-
-    # set duration at cloaked stop to 0 seconds
-    rank_clustered_stppts_aclk['cloaking_method'] = clkmthd[0]    # adding info on cloaking method
-    rank_clustered_stppts_aclk['duration_s_aclkng'] = np.where(rank_clustered_stppts_aclk['stop_id'].isin(l_stops_aclkng), rank_clustered_stppts_aclk['duration_s'], 0)
-    #print(rank_clustered_stppts[rank_clustered_stppts['duration_s_aclkng'] != 0]['duration_s_aclkng'].nunique()) # works
-
-    rank_clustered_stppts_clked_l.append(rank_clustered_stppts_aclk)
-
-rank_clustered_stppts_clked_df = pd.concat(rank_clustered_stppts_clked_l)
-    
-rank_clustered_stppts_clked_df.cloaking_method.unique()    
-
+cloaked_t_final, t_cloaked_rpt_il_raw_df, t_cloaked_rpt_il_df, t_cloaked_rpt_chngL_raw_df, t_cloaked_rpt_chngL_poirmvd_df, t_cloaked_rpt_chngMCP_raw_df, t_cloaked_rpt_chngMCP_poirmvd_df, t_cloaked_rpt_chngRoG_raw_df, t_cloaked_rpt_chngRoG_poirmvd_df, t_cloaked_rpt_JSDduration_df, t_cloaked_rpt_JSDLocNum_df  = clk.cloaking_traj(ni, seg_poi_removed_length_rog, rank_clustered_stppts, [2, 4, 5, 10], mcp_level, [range(100,151), range(200,301), range(400,501)], expected_crs = local_crs)
 #%%
-rank_clustered_stppts_clked_l[0]
+cloaked_t_final.groupby(['uid', 'cloaking_method'])['jsd_duration'].unique()
+
+#####################################################
+#%% look at JSD
+t_cloaked_rpt_JSDduration_df # why 0 and 1 only? 
+
+
+#%% LocNum metric: Number of distinct locations vsitied by an individual per day
+cloaked_t_final.groupby(['uid', 'cloaking_method'])['jsd_LocNum'].unique()
 #%%
-rank_clustered_stppts_clked_df.groupby(['cloaking_method','cluster_id'])['stop_id'].size()
+t_cloaked_rpt_JSDLocNum_df 
+#t_cloaked_rpt_JSDLocNum_df.to_csv('stats/t_cloaked_rpt_JSDLocNum_df.csv', index=False)
+
+#####################################################
 
 
-#####################################################################################################################
+#%% alternatively: cluster represented by MCP
 
+# get MCP and stop ids with MCP
+
+
+#####################################################
 #%% number of trajectory points after cloaking, depending on cloaking parameters
 print(f'number of trajectory points before cloaking: {seg_poi_removed_length_rog.point_id.nunique()}')
 cloaked_t_final.groupby(['uid', 'og_cloaking_range', 'siglvl'])['point_id'].size()
