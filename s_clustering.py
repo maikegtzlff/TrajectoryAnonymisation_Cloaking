@@ -198,8 +198,8 @@ def get_ranked_clusters(gdf, cluster_km, cluster_min_pts, lat_col='lat', lng_col
     cluster_id_centroid_1 = stops_clustered_centroid.drop_duplicates(subset=['cluster_id'])
     cluster_id_centroid_2 = cluster_id_centroid_1[['cluster_id','centroid', 'centroid_lng', 'centroid_lat', 'geometry']].copy()
 
-    ranked_clustered_centroid = cluster_id_centroid_2.merge(ranked_clustered, on=['cluster_id'])
+    #ranked_clustered_centroid = cluster_id_centroid_2.merge(ranked_clustered, on=['cluster_id'])
     ranked_clustered_stoppoints = stops_clustered_centroid.merge(ranked_clustered, on=['cluster_id', 'uid'])
 
 
-    return(ranked_clustered_stoppoints, ranked_clustered_centroid)
+    return(ranked_clustered_stoppoints)#, ranked_clustered_centroid) output was not used in main
