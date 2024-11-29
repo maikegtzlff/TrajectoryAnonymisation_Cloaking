@@ -207,10 +207,9 @@ import c_cloaking as clk
 reload(clk)
 
 ni =1
-cloaked_t_final, t_cloaked_rpt_il_raw_df, t_cloaked_rpt_il_df, t_cloaked_rpt_chngL_raw_df, t_cloaked_rpt_chngL_poirmvd_df, t_cloaked_rpt_chngMCP_raw_df, t_cloaked_rpt_chngMCP_poirmvd_df, t_cloaked_rpt_chngRoG_raw_df, t_cloaked_rpt_chngRoG_poirmvd_df, t_cloaked_rpt_JSDduration_df, t_cloaked_rpt_JSDLocNum_df, t_cloaked_rpt_JSDrank_sametop10_df, t_cloaked_rpt_JSDrank_newtop10_df  = clk.cloaking_traj(ni, seg_poi_removed_length_rog, rank_clustered_stppts, [2, 4, 5, 10], mcp_level, [range(100,151), range(200,301), range(400,501)], expected_crs = local_crs)
+# t_cloaked_rpt_chngL_poirmvd_df, t_cloaked_rpt_chngMCP_poirmvd_df, t_cloaked_rpt_chngRoG_poirmvd_df
+cloaked_t_final, t_cloaked_rpt_il_raw_df, t_cloaked_rpt_il_df, t_cloaked_rpt_chngL_raw_df, t_cloaked_rpt_chngMCP_raw_df, t_cloaked_rpt_chngRoG_raw_df, t_cloaked_rpt_JSDduration_df, t_cloaked_rpt_JSDLocNum_df, t_cloaked_rpt_JSDrank_sametop10_df, t_cloaked_rpt_JSDrank_newtop10_df  = clk.cloaking_traj(ni, seg_poi_removed_length_rog, rank_clustered_stppts, [2, 4, 5, 10], mcp_level, [range(100,151), range(200,301), range(400,501)], expected_crs = local_crs)
 #%%
-cloaked_t_final.columns
-#cloaked_t_final.groupby(['uid', 'cloaking_method'])['jsd_duration'].unique()
 
 #####################################################
 #%% look at JSD
@@ -227,15 +226,7 @@ cloaked_t_final.groupby(['uid', 'cloaking_method'])['jsd_LocNum'].unique()
 t_cloaked_rpt_JSDLocNum_df 
 #t_cloaked_rpt_JSDLocNum_df.to_csv('stats/t_cloaked_rpt_JSDLocNum_df.csv', index=False)
 
-#####################################################
 
-
-#%% alternatively: cluster represented by MCP
-
-# get MCP and stop ids with MCP
-
-
-#####################################################
 #%% number of trajectory points after cloaking, depending on cloaking parameters
 print(f'number of trajectory points before cloaking: {seg_poi_removed_length_rog.point_id.nunique()}')
 cloaked_t_final.groupby(['uid', 'og_cloaking_range', 'siglvl'])['point_id'].size()
