@@ -24,14 +24,15 @@ from importlib import reload
 reload(mcp)
 
 #%%
-def load_UberNear(path, columns = ['nzl', 'hashed_id', 'latitude', 'longitude', 'unix_timestamp', 'geom', 'na', 'hashed_id_2']):
+def load_UberNear(path, columns = ['nzl', 'uid', 'lat', 'lng', 'unix_timestamp', 'geom', 'na', 'hashed_id_2']):
     df = pd.read_csv(path, header=None, sep='\t', names=columns)
     # drop duplicate columns
-    if df.hashed_id.equals(df.hashed_id_2) == True:
+    if df.uid.equals(df.hashed_id_2) == True:
         df.drop(columns=['na', 'hashed_id_2'], inplace=True)
     else:
         print('no duplicate hashed_id')
     return(df)
+
 #%%
 ### basic preprocessing functions ###
 #%% function to check all required columns are present
@@ -151,13 +152,15 @@ def get_active_users(df, mindactive=14, minhour=8, maxhour=20, minpointsd=12):
 #%% function for noise filtering
 def get_nf_traj(gdf: gpd.GeoDataFrame, maxkmh=150):
     # (1) crs must be 4326 for noisefiltering in skmob
-    if gdf.crs != 'EPSG:4326':
-        gdf = gdf.to_crs(epsg=4326)
-        gdf['lng_4326'] = gdf.geometry.x
-        gdf['lat_4326'] = gdf.geometry.y
+
+    # skmob only works with df of UberMedia sample
+    #if gdf.crs != 'EPSG:4326':
+    #    gdf = gdf.to_crs(epsg=4326)
+    #    gdf['lng_4326'] = gdf.geometry.x
+    #    gdf['lat_4326'] = gdf.geometry.y
 
     # (2) create TrajDataFrame in skmob
-    tdf = skmob.TrajDataFrame(gdf, latitude='lat_4326', longitude = 'lng_4326', datetime='datetime', user_id='uid', trajectory_id='tid', crs={'init':'epsg:4326'}) 
+    tdf = skmob.TrajDataFrame(gdf, latitude='lat', longitude = 'lng', datetime='datetime', user_id='uid', trajectory_id='tid', crs={'init':'epsg:4326'}) 
 
     # (3) noise filter trajectories
     # filter out all points with a speed (in km/h) from the previous point higher than 150 km/h - double the speed limit
@@ -303,7 +306,8 @@ def get_descstats_table(gdf, sample_loc):
     descstats_df = pd.DataFrame(descstats)
     if not os.path.exists('data/output/descstats'):
         os.makedirs('data/output/descstats')
-    descstats_df.to_csv(f'data/output/descstats/traj_nf_stats_{sample_loc}.csv', index=False)    
+    descstats_df.to_csv(f'data/output/descstats/traj_nf_stats_{sample_loc}.csv', index=False)
+    print(f'saved to data/output/descstats/traj_nf_stats_{sample_loc}.csv')   
 
     return descstats_df
 
