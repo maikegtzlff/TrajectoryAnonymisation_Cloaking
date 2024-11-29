@@ -10,6 +10,8 @@ from shapely import Point
 import c_mcp as mcp
 import p_preprocessing as pping
 import e_metrics as emet
+from importlib import reload
+reload(emet)
 
 
 
@@ -258,9 +260,12 @@ def get_cloaked_traj(t_gdf, sigloc_gdf, siglevel: int, mcp_level: int, cloakingd
         # (c5 & 6 ) JSD duration and LocNum
         # cloaked_t_length_rog - cloaked trajectory
         # add cloaking information: cloaked_t_length_rog['cloaking_parameters']
-        dur_jsd, LocNum_jsd = emet.get_metric_jsd(cloaked_t_length_rog, sigloc_gdf_u) # sigloc_gdf_u because we are interested in duration at all locations, not just significant ones
+        dur_jsd, LocNum_jsd, irank_sametop10_jsd, irank_newtop10_jsd = emet.get_metric_jsd(cloaked_t_length_rog, sigloc_gdf_u) # sigloc_gdf_u because we are interested in duration at all locations, not just significant ones
         cloaked_t_length_rog['jsd_duration'] = dur_jsd
         cloaked_t_length_rog['jsd_LocNum'] = LocNum_jsd
+        cloaked_t_length_rog['jsd_irank_sametop10'] = irank_sametop10_jsd
+        cloaked_t_length_rog['jsd_irank_newtop10'] = irank_newtop10_jsd
+
 
         cloaked_traj_l_u.append(cloaked_t_length_rog)
 
@@ -282,6 +287,9 @@ def get_repeated_cloaked_traj(n: int, t_gdf, sigloc_gdf, siglevel_list: list, mc
     t_cloaked_rpt_l_chngRoG_poirmvd = []
     t_cloaked_rpt_l_JSD_duration = []
     t_cloaked_rpt_l_JSD_LocNum = []
+    t_cloaked_rpt_l_JSD_irank_sametop10 = []
+    t_cloaked_rpt_l_JSD_irank_newtop10 = []
+
 
    
 
@@ -355,7 +363,16 @@ def get_repeated_cloaked_traj(n: int, t_gdf, sigloc_gdf, siglevel_list: list, mc
         JSD_LocNum['iteration'] = i
         t_cloaked_rpt_l_JSD_LocNum.append(JSD_LocNum)
 
+        # get metrid (7) - jsd of irank
+        JSD_irank_sametop10 = cloaked_t_siglvl_gdf.groupby(['uid', 'siglvl', 'og_cloaking_range'])['jsd_irank_sametop10'].unique().reset_index()
+        JSD_irank_sametop10['jsd_irank_sametop10'] = JSD_irank_sametop10['jsd_irank_sametop10'].astype(float)
+        JSD_irank_sametop10['iteration'] = i
+        t_cloaked_rpt_l_JSD_irank_sametop10.append(JSD_irank_sametop10)
 
+        JSD_irank_newtop10 = cloaked_t_siglvl_gdf.groupby(['uid', 'siglvl', 'og_cloaking_range'])['jsd_irank_newtop10'].unique().reset_index()
+        JSD_irank_newtop10['jsd_irank_newtop10'] = JSD_irank_newtop10['jsd_irank_newtop10'].astype(float)
+        JSD_irank_newtop10['iteration'] = i
+        t_cloaked_rpt_l_JSD_irank_newtop10.append(JSD_irank_newtop10)
 
 
     t_cloaked_rpt_il_df = pd.concat(t_cloaked_rpt_l_il, ignore_index=True) # information loss for each sig level and range and iteration
@@ -368,13 +385,12 @@ def get_repeated_cloaked_traj(n: int, t_gdf, sigloc_gdf, siglevel_list: list, mc
     t_cloaked_rpt_chngRoG_poirmvd_df = pd.concat(t_cloaked_rpt_l_chngRoG_poirmvd, ignore_index=True)
     t_cloaked_rpt_JSD_duration_df = pd.concat(t_cloaked_rpt_l_JSD_duration, ignore_index=True)
     t_cloaked_rpt_JSD_LocNum_df = pd.concat(t_cloaked_rpt_l_JSD_LocNum, ignore_index=True)
-
-
-
+    t_cloaked_rpt_JSD_irank_sametop10_df = pd.concat(t_cloaked_rpt_l_JSD_irank_sametop10, ignore_index=True)
+    t_cloaked_rpt_JSD_irank_newtop10_df = pd.concat(t_cloaked_rpt_l_JSD_irank_newtop10, ignore_index=True)
 
     # get median, min, max, std information loss
 
-    return(cloaked_t_siglvl_gdf, t_cloaked_rpt_il_raw_df, t_cloaked_rpt_il_df, t_cloaked_rpt_chngL_raw_df, t_cloaked_rpt_chngL_poirmvd_df, t_cloaked_rpt_chngMCP_raw_df, t_cloaked_rpt_chngMCP_poirmvd_df, t_cloaked_rpt_chngRoG_raw_df, t_cloaked_rpt_chngRoG_poirmvd_df, t_cloaked_rpt_JSD_duration_df, t_cloaked_rpt_JSD_LocNum_df)
+    return(cloaked_t_siglvl_gdf, t_cloaked_rpt_il_raw_df, t_cloaked_rpt_il_df, t_cloaked_rpt_chngL_raw_df, t_cloaked_rpt_chngL_poirmvd_df, t_cloaked_rpt_chngMCP_raw_df, t_cloaked_rpt_chngMCP_poirmvd_df, t_cloaked_rpt_chngRoG_raw_df, t_cloaked_rpt_chngRoG_poirmvd_df, t_cloaked_rpt_JSD_duration_df, t_cloaked_rpt_JSD_LocNum_df, t_cloaked_rpt_JSD_irank_sametop10_df, t_cloaked_rpt_JSD_irank_newtop10_df)
 
 #%% final function for cloaking at different cloaking distances
 def cloaking_traj(n: int, t_gdf, sigloc_gdf, siglevel_list: list, mcp_level: int, cloakingdist_list: list, expected_crs = 3395, n_iteration = 500, m_increase = 51, cluster_id = 'cluster_id', uid = 'uid'):
@@ -389,11 +405,13 @@ def cloaking_traj(n: int, t_gdf, sigloc_gdf, siglevel_list: list, mcp_level: int
     cloaked_t_rpt_l_chngRoG_poirmvd_stats_l = []
     cloaked_t_rpt_JSD_duration_stats_l = []
     cloaked_t_rpt_JSD_LocNum_stats_l = []
+    cloaked_t_rpt_JSD_irank_sametop10_stats_l = []
+    cloaked_t_rpt_JSD_irank_newtop10_stats_l = []
 
 
     for cdist in cloakingdist_list:
         print(cdist)
-        cloaked_t, t_cloaked_rpt_il_raw_stats, t_cloaked_rpt_il_stats, t_cloaked_rpt_chngL_raw_stats, t_cloaked_rpt_chngL_poirmvd_stats, t_cloaked_rpt_chngMCP_raw_stats, t_cloaked_rpt_chngMCP_poirmvd_stats, t_cloaked_rpt_chngRoG_raw_stats, t_cloaked_rpt_chngRoG_poirmvd_stats, t_cloaked_rpt_JSD_duration_stats, t_cloaked_rpt_JSD_LocNum_stats = get_repeated_cloaked_traj(n, t_gdf, sigloc_gdf, siglevel_list, mcp_level, cdist, expected_crs = expected_crs, n_iteration = n_iteration, m_increase = m_increase, cluster_id = cluster_id, uid = uid)
+        cloaked_t, t_cloaked_rpt_il_raw_stats, t_cloaked_rpt_il_stats, t_cloaked_rpt_chngL_raw_stats, t_cloaked_rpt_chngL_poirmvd_stats, t_cloaked_rpt_chngMCP_raw_stats, t_cloaked_rpt_chngMCP_poirmvd_stats, t_cloaked_rpt_chngRoG_raw_stats, t_cloaked_rpt_chngRoG_poirmvd_stats, t_cloaked_rpt_JSD_duration_stats, t_cloaked_rpt_JSD_LocNum_stats, t_cloaked_rpt_JSD_irank_sametop10_stats, t_cloaked_rpt_JSD_irank_newtop10_stats = get_repeated_cloaked_traj(n, t_gdf, sigloc_gdf, siglevel_list, mcp_level, cdist, expected_crs = expected_crs, n_iteration = n_iteration, m_increase = m_increase, cluster_id = cluster_id, uid = uid)
         
         cloaked_t_l.append(cloaked_t)
         cloaked_t_rpt_il_raw_stats_l.append(t_cloaked_rpt_il_raw_stats)
@@ -406,6 +424,8 @@ def cloaking_traj(n: int, t_gdf, sigloc_gdf, siglevel_list: list, mcp_level: int
         cloaked_t_rpt_l_chngRoG_poirmvd_stats_l.append(t_cloaked_rpt_chngRoG_poirmvd_stats)
         cloaked_t_rpt_JSD_duration_stats_l.append(t_cloaked_rpt_JSD_duration_stats)
         cloaked_t_rpt_JSD_LocNum_stats_l.append(t_cloaked_rpt_JSD_LocNum_stats)
+        cloaked_t_rpt_JSD_irank_sametop10_stats_l.append(t_cloaked_rpt_JSD_irank_sametop10_stats)
+        cloaked_t_rpt_JSD_irank_newtop10_stats_l.append(t_cloaked_rpt_JSD_irank_newtop10_stats)
 
 
     cloaked_t_final = pd.concat(cloaked_t_l)
@@ -419,9 +439,12 @@ def cloaking_traj(n: int, t_gdf, sigloc_gdf, siglevel_list: list, mcp_level: int
     cloaked_t_rpt_l_chngRoG_poirmvd_stats_final = pd.concat(cloaked_t_rpt_l_chngRoG_poirmvd_stats_l)
     cloaked_t_rpt_JSD_duration_stats_final = pd.concat(cloaked_t_rpt_JSD_duration_stats_l)
     cloaked_t_rpt_JSD_LocNum_stats_final = pd.concat(cloaked_t_rpt_JSD_LocNum_stats_l)
+    cloaked_t_rpt_JSD_irank_sametop10_stats_final = pd.concat(cloaked_t_rpt_JSD_irank_sametop10_stats_l)
+    cloaked_t_rpt_JSD_irank_newtop10_stats_final = pd.concat(cloaked_t_rpt_JSD_irank_newtop10_stats_l)
+
 
     
-    return cloaked_t_final, cloaked_t_rpt_il_raw_stats_final, cloaked_t_rpt_il_stats_final, cloaked_t_rpt_chngL_raw_stats_final, cloaked_t_rpt_l_chngL_poirmvd_stats_final, cloaked_t_rpt_l_chngMCP_raw_stats_final, cloaked_t_rpt_l_chngMCP_poirmvd_stats_final, cloaked_t_rpt_l_chngRoG_raw_stats_final, cloaked_t_rpt_l_chngRoG_poirmvd_stats_final, cloaked_t_rpt_JSD_duration_stats_final, cloaked_t_rpt_JSD_LocNum_stats_final
+    return cloaked_t_final, cloaked_t_rpt_il_raw_stats_final, cloaked_t_rpt_il_stats_final, cloaked_t_rpt_chngL_raw_stats_final, cloaked_t_rpt_l_chngL_poirmvd_stats_final, cloaked_t_rpt_l_chngMCP_raw_stats_final, cloaked_t_rpt_l_chngMCP_poirmvd_stats_final, cloaked_t_rpt_l_chngRoG_raw_stats_final, cloaked_t_rpt_l_chngRoG_poirmvd_stats_final, cloaked_t_rpt_JSD_duration_stats_final, cloaked_t_rpt_JSD_LocNum_stats_final, cloaked_t_rpt_JSD_irank_sametop10_stats_final, cloaked_t_rpt_JSD_irank_newtop10_stats_final
 
 
 #%% function for boxplot or violin chart

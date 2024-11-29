@@ -192,7 +192,7 @@ seg_poi_removed_length_rog.head()
 print('all stop points, including noise: ', seg_poi_removed_length_rog.stop_id.nunique())
 print('clustered stop points, i.e. no noise: ', len(l_rank_clustered_stppts))
 
-seg_poi_removed_length_rog['stop_id_clustered']= np.where(seg_poi_removed_length_rog['stop_id'].isin(l_rank_clustered_stppts), seg_poi_removed_length_rog['stop_id'], np.nan)
+seg_poi_removed_length_rog['stop_id_clustered'] = np.where(seg_poi_removed_length_rog['stop_id'].isin(l_rank_clustered_stppts), seg_poi_removed_length_rog['stop_id'], np.nan)
 
 #%% drop nan from list
 l_cstp_seg_poi_removed_length_rog = seg_poi_removed_length_rog.stop_id_clustered.dropna().unique().tolist()
@@ -206,15 +206,20 @@ set(l_cstp_seg_poi_removed_length_rog).issubset(l_rank_clustered_stppts)
 import c_cloaking as clk
 reload(clk)
 
-ni =2
-cloaked_t_final, t_cloaked_rpt_il_raw_df, t_cloaked_rpt_il_df, t_cloaked_rpt_chngL_raw_df, t_cloaked_rpt_chngL_poirmvd_df, t_cloaked_rpt_chngMCP_raw_df, t_cloaked_rpt_chngMCP_poirmvd_df, t_cloaked_rpt_chngRoG_raw_df, t_cloaked_rpt_chngRoG_poirmvd_df, t_cloaked_rpt_JSDduration_df, t_cloaked_rpt_JSDLocNum_df  = clk.cloaking_traj(ni, seg_poi_removed_length_rog, rank_clustered_stppts, [2, 4, 5, 10], mcp_level, [range(100,151), range(200,301), range(400,501)], expected_crs = local_crs)
+ni =1
+cloaked_t_final, t_cloaked_rpt_il_raw_df, t_cloaked_rpt_il_df, t_cloaked_rpt_chngL_raw_df, t_cloaked_rpt_chngL_poirmvd_df, t_cloaked_rpt_chngMCP_raw_df, t_cloaked_rpt_chngMCP_poirmvd_df, t_cloaked_rpt_chngRoG_raw_df, t_cloaked_rpt_chngRoG_poirmvd_df, t_cloaked_rpt_JSDduration_df, t_cloaked_rpt_JSDLocNum_df, t_cloaked_rpt_JSDrank_sametop10_df, t_cloaked_rpt_JSDrank_newtop10_df  = clk.cloaking_traj(ni, seg_poi_removed_length_rog, rank_clustered_stppts, [2, 4, 5, 10], mcp_level, [range(100,151), range(200,301), range(400,501)], expected_crs = local_crs)
 #%%
-cloaked_t_final.groupby(['uid', 'cloaking_method'])['jsd_duration'].unique()
+cloaked_t_final.columns
+#cloaked_t_final.groupby(['uid', 'cloaking_method'])['jsd_duration'].unique()
 
 #####################################################
 #%% look at JSD
-t_cloaked_rpt_JSDduration_df # why 0 and 1 only? 
+t_cloaked_rpt_JSDrank_sametop10_df
 
+#%%
+t_cloaked_rpt_JSDrank_newtop10_df
+#%%
+t_cloaked_rpt_JSDduration_df 
 
 #%% LocNum metric: Number of distinct locations vsitied by an individual per day
 cloaked_t_final.groupby(['uid', 'cloaking_method'])['jsd_LocNum'].unique()

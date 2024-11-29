@@ -33,9 +33,7 @@ def get_duration_stop_aftercklng(cloaked_traj, clstrd_stppts):
     # get date
     clstrd_stppts['date'] = clstrd_stppts['start_time'].dt.date
     # keep cluster id if stop is present after cloaking
-    #clstrd_stppts['cluster_id_aclkng'] = np.where(clstrd_stppts['stop_id'].isin(l_stops_aclkng), clstrd_stppts['cluster_id'], False)
-    clstrd_stppts['cluster_id_aclkng'] = np.where(clstrd_stppts['stop_id'].isin(l_stops_aclkng), clstrd_stppts['cluster_id'], np.nan) # nan  not counted by nunique()
-
+    clstrd_stppts['cluster_id_aclkng'] = np.where(clstrd_stppts['stop_id'].isin(l_stops_aclkng), clstrd_stppts['cluster_id'], np.nan) # nan  not counted by nunique(), also, no nan present before cloaking
 
     LocNum_before = clstrd_stppts.groupby('date')['cluster_id'].nunique().reset_index() # number of clusters by date
     LocNum_after = clstrd_stppts.groupby('date')['cluster_id_aclkng'].nunique().reset_index() # number of clusters by date
@@ -44,26 +42,33 @@ def get_duration_stop_aftercklng(cloaked_traj, clstrd_stppts):
     # replace nan with 0 
     LocNum['cluster_id_aclkng'] = LocNum['cluster_id_aclkng'].fillna(0) # ready to get values for probability distribution
 
+
     # i-rank metric: top 10 locations for an indvidual (i-rank)
     irank_before = clstrd_stppts.groupby(['cluster_id'])['stop_id'].nunique().reset_index().sort_values(by='stop_id', ascending=False).head(10)
     # i-rank relating to same top 10 locations
-    # 
+    # where cluster_id is 0
+    clstrd_stppts['stop_id_aclkng'] = np.where(clstrd_stppts['stop_id'].isin(l_stops_aclkng), clstrd_stppts['stop_id'], np.nan) # nan  not counted by nunique()
+    # count frequencies after cloaking
+    irank_after_all = clstrd_stppts.groupby(['cluster_id'])['stop_id_aclkng'].nunique().reset_index()
+    # match these frequency counts to the previously identfied top ten cluster, based on 
+    irank_sametop10 = irank_before.merge(irank_after_all, on = 'cluster_id', how='left')
 
     # i-rank realting to new top 10 locations
+    irank_after_newtop10 = clstrd_stppts.groupby(['cluster_id'])['stop_id_aclkng'].nunique().reset_index().sort_values(by='stop_id_aclkng', ascending=False).head(10)
 
 
-
-
-
-    return clstrd_stppts, LocNum
+    return clstrd_stppts, LocNum, irank_sametop10, irank_after_newtop10
 
 #%%
-def get_prob_values(df, column_before, column_after):
+def get_prob_values(df, column_before, column_after, df2=None):
 
     # normalise time spent at the same location by an indvidual
     # extracing duration values from the df
     P = df[column_before].values
-    Q = df[column_after].values
+    if df2 is None:
+        Q = df[column_after].values
+    else:
+        Q = df2[column_after].values
 
     
     # normalise duration values to be probability distributions
@@ -71,6 +76,8 @@ def get_prob_values(df, column_before, column_after):
     Q_norm = Q / np.sum(Q)
 
     return(P_norm, Q_norm)
+
+
 
 
 #%% function to get probability distribution of duration metric
@@ -125,7 +132,7 @@ def get_metric_jsd(cloaked_traj, clstrd_stppts): #, mcp_level=95, siglevel=2):
     if cloaked_traj.uid.nunique()> 1:
         raise ValueError('input df must only have one unique value for uid. \napply function to grouped (by uid) df instead')
     
-    clstrd_stppts_clkd, LocNum = get_duration_stop_aftercklng(cloaked_traj, clstrd_stppts)
+    clstrd_stppts_clkd, LocNum, irank_sametop10, irank_after_newtop10 = get_duration_stop_aftercklng(cloaked_traj, clstrd_stppts)
 
     # get duration probability
     # get mcp_level and siglevel as input
@@ -140,6 +147,14 @@ def get_metric_jsd(cloaked_traj, clstrd_stppts): #, mcp_level=95, siglevel=2):
     P_norm, Q_norm = get_prob_values(LocNum, 'cluster_id', 'cluster_id_aclkng')
     LocNum_jsd = get_jsd(P_norm, Q_norm)
 
+    # get p and q normalised for irank (same top 10 loc)
+    P_norm, Q_norm = get_prob_values(irank_sametop10, 'stop_id', 'stop_id_aclkng')
+    irank_sametop10_jsd = get_jsd(P_norm, Q_norm)
 
-    return duration_jsd, LocNum_jsd
+    # get p and q normalised for irank (new top 10 loc after cloaking)
+    P_norm, Q_norm = get_prob_values(irank_sametop10, 'stop_id', 'stop_id_aclkng', irank_after_newtop10)
+    irank_newtop10_jsd = get_jsd(P_norm, Q_norm)
+
+
+    return duration_jsd, LocNum_jsd, irank_sametop10_jsd, irank_newtop10_jsd
 
