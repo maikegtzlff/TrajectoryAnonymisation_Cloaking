@@ -23,7 +23,15 @@ import c_mcp as mcp
 from importlib import reload
 reload(mcp)
 
-
+#%%
+def load_UberNear(path, columns = ['nzl', 'hashed_id', 'latitude', 'longitude', 'unix_timestamp', 'geom', 'na', 'hashed_id_2']):
+    df = pd.read_csv(path, header=None, sep='\t', names=columns)
+    # drop duplicate columns
+    if df.hashed_id.equals(df.hashed_id_2) == True:
+        df.drop(columns=['na', 'hashed_id_2'], inplace=True)
+    else:
+        print('no duplicate hashed_id')
+    return(df)
 #%%
 ### basic preprocessing functions ###
 #%% function to check all required columns are present
@@ -379,6 +387,11 @@ def get_traj_segments(df: mpd.TrajectoryCollection, gap_mins = 60, stop_secs = 9
     # duplicate point ids: same point classed as stop and movement segment --> drop movement points
     t_segments.sort_values(by='segment_type', ascending=False, inplace=True)
     t_segments.drop_duplicates(subset='point_id', keep='first', inplace=True)
+    # store information on number of trajectory points before protection of sensitive pois
+    traj_seg_npts = t_segments.groupby('uid')['point_id'].nunique().reset_index()
+    traj_seg_npts.rename(columns={'point_id': 'n_pts_raw'}, inplace=True)
+    t_segments = t_segments.merge(traj_seg_npts, on='uid', how='left')
+
 
     t_segments_lines = pd.concat([traj_seg_lines, traj_stop_segments_lines])
 
