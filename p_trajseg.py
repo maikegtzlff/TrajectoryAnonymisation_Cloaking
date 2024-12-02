@@ -24,23 +24,7 @@ def get_traj_seg_gaps(df: mpd.TrajectoryCollection, gap_mins = 60):
 
     return trips
 
-#%%
-def get_traj_mov_seg(trips: mpd.TrajectoryCollection, stop_secs = 90, stop_distm = 50, path ='E:/data/output/top100users_alltime_maike_test_all/preprocessing/'):
-# (2) splitting at stops: 90 seconds in 50m
-    trips_stops = mpd.StopSplitter(trips).split(max_diameter=stop_distm, min_duration=timedelta(seconds=stop_secs)) #, min_length=0) 
-
-    return trips_stops
-
-
-#%%
-def get_traj_stop_seg(trips: mpd.TrajectoryCollection, stop_secs = 90, stop_distm = 50,  path ='E:/data/output/top100users_alltime_maike_test_all/preprocessing/'):
-    # (3) find missing trajectory points (i.e., stop segments)
-    detector = mpd.TrajectoryStopDetector(trips)
-    missing_stop_segments = detector.get_stop_segments(min_duration=timedelta(seconds=stop_secs), max_diameter=stop_distm)
-    
-    return missing_stop_segments
-
-#%%
+#%% add information on segment type etc to segment before exporting to parquet
 def get_segment_info(gdf, segmenttype):
     # note: modifies original df
     gdf['segment_type'] = segmenttype
@@ -51,3 +35,72 @@ def get_segment_info(gdf, segmenttype):
     gdf['tid'] = gdf['tid'].str.rsplit('_', n=1).str[0]
 
     return gdf
+
+
+#%% get segments of move
+def get_traj_mov_seg(trips: mpd.TrajectoryCollection, stop_secs = 90, stop_distm = 50, path ='E:/data/output/top100users_alltime_maike_test_all/preprocessing/'):
+# (2) splitting at stops: 90 seconds in 50m
+    trips_stops = mpd.StopSplitter(trips).split(max_diameter=stop_distm, min_duration=timedelta(seconds=stop_secs)) #, min_length=0) 
+    
+    # to points
+    trips_stops_segpoints = trips_stops.to_point_gdf()
+    trips_stops_segpoints_info = get_segment_info(trips_stops_segpoints, 'movement')
+    # save to parquet and delete 
+    del trips_stops_segpoints
+    trips_stops_segpoints_info.to_parquet(f'{path}movement_segments_segpoints.parquet')
+    del trips_stops_segpoints_info
+
+    # to lines
+    trips_stops_seglines = trips_stops.to_traj_gdf()
+    trips_stops_seglines_info = get_segment_info(trips_stops_seglines, 'movement')
+    # save to parquet and delete 
+    del trips_stops_seglines
+    trips_stops_seglines_info.to_parquet(f'{path}movement_segments_seglines.parquet')
+    del trips_stops_seglines_info
+
+    
+    #return trips_stops_segpoints_info, trips_stops_seglines_info
+
+
+#%% get segments of stops
+def get_traj_stop_seg(trips: mpd.TrajectoryCollection, stop_secs = 90, stop_distm = 50,  path ='E:/data/output/top100users_alltime_maike_test_all/preprocessing/'):
+    # (3) find missing trajectory points (i.e., stop segments)
+    detector = mpd.TrajectoryStopDetector(trips)
+    missing_stop_segments = detector.get_stop_segments(min_duration=timedelta(seconds=stop_secs), max_diameter=stop_distm)
+    
+    # to points
+    stop_segments_segpoints = missing_stop_segments.to_point_gdf()
+    stop_segments_segpoints_info = get_segment_info(stop_segments_segpoints, 'short_stop')
+
+    # save to parquet and delete 
+    del stop_segments_segpoints
+    stop_segments_segpoints_info.to_parquet(f'{path}stop_segments_segpoints.parquet')
+    del stop_segments_segpoints_info
+
+
+    # to lines
+    stop_segments_segpoints_seglines = missing_stop_segments.to_traj_gdf()
+    stop_segments_segpoints_seglines_info = get_segment_info(stop_segments_segpoints_seglines, 'short_stop')
+
+    # save to parquet and delete 
+    del stop_segments_segpoints_seglines
+    stop_segments_segpoints_seglines_info.to_parquet(f'{path}stop_segments_segpoints_seglines.parquet')
+    del stop_segments_segpoints_seglines_info
+    
+
+    #return stop_segments_segpoints_info, stop_segments_segpoints_seglines_info
+
+#%%
+def get_segmented_traj(movseg_gdf, stopseg_gdf, geomtype, path='E:/data/output/top100users_alltime_maike_test_all/preprocessing/'):
+    traj_seg = pd.concat([movseg_gdf, stopseg_gdf])
+    del movseg_gdf, stopseg_gdf # saving memory
+    traj_seg = traj_seg.reset_index() # to get datetime column back
+    
+    if geomtype != 'lines':
+        # duplicate point ids: same point classed as stop and movement segment --> drop movement points
+        traj_seg = traj_seg.sort_values(by='segment_type', ascending=False)
+        traj_seg = traj_seg.drop_duplicates(subset='point_id', keep='first')
+    
+    traj_seg.to_parquet(f'{path}traj_seg_seg{geomtype}.parquet')
+
+    

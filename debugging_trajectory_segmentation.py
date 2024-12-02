@@ -36,36 +36,34 @@ print(len(u_traj_gdf_nf_active_desc_stps)) # 10,456
 print(list(u_traj_gdf_nf_active_desc_stps.columns))
 u_traj_gdf_nf_active_desc_stps.tid.unique()[0] # date and uid
 
-#%% (1) splitting trajectory at 1 hour gaps\
-u_t_seg_gaps = tseg.get_traj_seg_gaps(u_traj_gdf_nf_active_desc_stps)
-#%%
-#import matplotlib.pyplot as plt
-#u_t_seg_gaps.plot() # mpd: trajectoryCollection as lines
-#plt.show()
-#print(f'{type(u_t_seg_gaps)} are plotted as lines') # movingpandas
 
-#%%
-# (2) splitting at stops: 90 seconds in 50m
-u_trips_btwn_stops = tseg.get_traj_mov_seg(u_t_seg_gaps)
-# to points
-u_trips_btwn_stops_points = u_trips_btwn_stops.to_point_gdf()
-# to lines
-u_trips_btwn_stops_lines = u_trips_btwn_stops.to_traj_gdf()
-
-
-
-#%% (3) find missing trajectory points (i.e., stop segments)
-u_trips_stops = tseg.get_traj_stop_seg(u_t_seg_gaps)
-# to points
-u_trips_stops_points = u_trips_stops.to_point_gdf()
-# to lines
-u_trips_stops = u_trips_stops.to_traj_gdf()
-
-#%%
-
-
-#%% adding segment info to gdf
+#%% TRAJECTPRY SEGMENTATION - for full trajectory collection, not by user (split by user, but calculated for full sample)
 reload(tseg)
-seg_i = tseg.get_segment_info(u_trips_btwn_stops_points, 'short_stop')
-seg_i.head()
+#%% (1) splitting trajectory at 1 hour gaps
+u_t_seg_gaps = tseg.get_traj_seg_gaps(u_traj_gdf_nf_active_desc_stps)
+# (2) splitting at stops: 90 seconds in 50m
+tseg.get_traj_mov_seg(u_t_seg_gaps)
+# (3) find missing trajectory points (i.e., stop segments)
+tseg.get_traj_stop_seg(u_t_seg_gaps)
+del u_t_seg_gaps
+
+
+#%% final segmented df: merge df of points together
+reload(tseg)
+
+movement_segments_segpoints = gpd.read_parquet('E:/data/output/top100users_alltime_maike_test_all/preprocessing/movement_segments_segpoints.parquet')
+stop_segments_segpoints = gpd.read_parquet('E:/data/output/top100users_alltime_maike_test_all/preprocessing/stop_segments_segpoints.parquet')
+
+tseg.get_segmented_traj(movement_segments_segpoints, stop_segments_segpoints, 'points')
+
+
+#%% final segmented df: merge df of lines together
+reload(tseg)
+
+movement_segments_seglines = gpd.read_parquet('E:/data/output/top100users_alltime_maike_test_all/preprocessing/movement_segments_seglines.parquet')
+stop_segments_segpoints_seglines = gpd.read_parquet('E:/data/output/top100users_alltime_maike_test_all/preprocessing/stop_segments_segpoints_seglines.parquet')
+
+tseg.get_segmented_traj(movement_segments_seglines, stop_segments_segpoints_seglines, 'lines')
+
+
 # %%
