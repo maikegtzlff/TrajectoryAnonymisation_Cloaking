@@ -1,5 +1,5 @@
 #%%
-
+import geopandas as gpd
 import pandas as pd
 from datetime import datetime, timedelta
 
@@ -7,6 +7,7 @@ import movingpandas as mpd
 import warnings
 warnings.filterwarnings("ignore")
 
+import p_preprocessing as pping
 
 
 
@@ -103,4 +104,48 @@ def get_segmented_traj(movseg_gdf, stopseg_gdf, geomtype, path='E:/data/output/t
     
     traj_seg.to_parquet(f'{path}traj_seg_seg{geomtype}.parquet')
 
+
+
+
+
+#####################  
+#%%
+#%% function to get tids to be removed from data sample as linked to sensitive pois
+def get_lngstps_segids(lng_stops_lines_df, traj_seg_lines_df, expected_crs=3857):
+    print('identifying ids to be removed to protect sensitive pois')
+
+    # better to do it by stop id, so that segments directly before and after can be identified
+    # trajectory segments: traj_seg_lines_df
+    # stop segments at sensitive poi: lng_stops_lines_df
+
+    # ()df must be projected so that measurements are in m
+    lng_stops_lines_df = pping.get_crs_projected(lng_stops_lines_df, expected_crs=expected_crs)
+    traj_seg_lines_df = pping.get_crs_projected(traj_seg_lines_df, expected_crs=expected_crs)
+
+
+    # get more generic id to match stop segments to main trajectory segments
+    lng_stops_lines_df.rename(columns={'tid': 'lng_stop_id'}, inplace=True)
+    lng_stops_lines_df['tid'] = lng_stops_lines_df['lng_stop_id'].apply(lambda x: x.rsplit('_', 1)[0])
+
+    # make a copy of geometry_right to keep after join
+    lng_stops_lines_df['geometry_stop'] = lng_stops_lines_df['geometry']
+
+    # intersect lines of stops at sensitive points with lines of trajectory segments
+    # group by id, only lines with the same "main" id should be intersected
+    grouped = lng_stops_lines_df.groupby('lng_stop_id')
+    poi_segments_l = []
+
+    for stopseg, group in grouped:
+        print(f'stop_id of stop segment: {stopseg}')
+        # get matching trajectory segments
+        print(group.tid.nunique())
+        stop_tid = group.tid.unique()[0]
+        t_segments_id = traj_seg_lines_df[traj_seg_lines_df['tid']== stop_tid]
+        # sort by start time, reset index
+        t_segments_id.sort_values(by='start_t', ascending=True, inplace=True)
+        t_segments_id.reset_index(drop=True, inplace=True)
     
+        # join stop segment(s) to trajectory
+        segments_joined = gpd.sjoin(t_segments_id, group, how='inner', predicate='intersects')
+        print('number of stop segments (1):', segments_joined.lng_stop_id.nunique())
+        print('assigned to trajectory segments', segments_joined.segment_id.nunique())
