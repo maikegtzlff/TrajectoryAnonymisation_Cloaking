@@ -23,7 +23,7 @@ from pathlib import Path
 sample_loc = 'Auckland, New Zealand'
 sample_loc_dt = 'Pacific/Auckland'
 mcp_level = 95
-local_crs = 27700
+local_crs = 4167
 
 
 #%% split area into four to reduce memory usage
@@ -88,7 +88,7 @@ def get_split_gdf(gdf, bbx, loc, output_name, path='data/output/top100users_allt
         if gdf_clipped_bbx.empty:
             print(f'No data in polygon {bbx}')
         else: # export to parquet
-            folder_path = Path(f'{path}{bbx}')
+            folder_path = Path(f'{path}/{bbx}')
             folder_path.mkdir(parents=True, exist_ok=True)
             gdf_clipped_bbx.to_parquet(f'{path}/{bbx}/{loc}_{output_name}_{bbx}.parquet')
   
