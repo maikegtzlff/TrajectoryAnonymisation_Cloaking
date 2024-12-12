@@ -64,30 +64,6 @@ len(l_rank_clustered_stppts)
 
 #####################################################
 #%% get MCP of clustered stop points
-#%%
-rank_clustered_stppts.columns
-#%%
-%%time
-import c_mcp_debugging as mcp
-reload(mcp)
-
-# ONLY NEED MCP FOR SIG LOC UP TO 10
-rank_clustered_stppts = rank_clustered_stppts[rank_clustered_stppts['rank']<=10]
-
-grouped = rank_clustered_stppts.groupby('cluster_id')
-mcp_sigloc_poly_l =[]
-
-for i, cluster in grouped:
-    mcp_sigloc_poly = mcp.get_mcp(cluster, mcp_level) # returns MCP geometry, cluster_id and rank, mcp_level and mcp area
-    mcp_sigloc_poly = mcp.get_mcp_info(mcp_sigloc_poly) # returns centroid geometry of MCP, as well as info on longest line
-
-    mcp_sigloc_poly_l.append(mcp_sigloc_poly)
-mcp_sigloc_poly = pd.concat(mcp_sigloc_poly_l)
-
-
-
-
-#%% alternative approach
 import c_mcp_debugging as mcp
 reload(mcp)
 
@@ -144,85 +120,17 @@ mcp_sigloc_nopoly['sigloc_mcp_area_m2'] = mcp_sigloc_nopoly.area
 mcp_sigloc_poly = pd.concat([mcp_sigloc_poly, mcp_sigloc_nopoly])
 # print(mcp_sigloc_poly.geom_type.unique())
 
-#%% (c) add info on mcp geometries
+# (c) add info on mcp geometries
 mcp_sigloc_poly = mcp.get_mcp_info(mcp_sigloc_poly) # returns centroid geometry of MCP, as well as info on longest line
 mcp_sigloc_poly.head()
 
 
 
 #%% get randomly displaced centroid and buffer for each MCP
-reload(clk)
-cloaking_dist = range(100,150)
-sigloc_buffered = clk.get_cloaking_geom(mcp_sigloc_poly, cloaking_dist)
-sigloc_buffered.head()
-
-#%% what if mcp is not covered fully
-
-#%% repeat cloaking
-def get_repeat_cloaking_geom(sigloc_buffered, cloaking_dist, n_iteration=100):
-    sigloc_buffered_F = sigloc_buffered[sigloc_buffered['mcp_covered']==False]
-    sigloc_covered = sigloc_buffered[sigloc_buffered['mcp_covered']==True]
-
-    i_loop = 0
-    covered_arefresh = []
-
-    while i_loop <= n_iteration and not sigloc_buffered_F['mcp_covered'].all():
-        # The loop will terminate when either i_loop reaches 100 or all values in 'mcp_covered' are True
-        i_loop = i_loop + 1
-        print(f'            iteration: {i_loop}')
-        # (1a) generate random cloaking area
-        # set geometry to MCP centroid
-        sigloc_buffered_F.set_geometry('mcp_centroid_geometry', inplace=True)
-        # generate cloaking area again
-        sigloc_buffered_F = clk.get_cloaking_geom(sigloc_buffered_F, cloaking_dist)
-        # store and remove MCPs that are covered
-        sigloc_buffered_r = sigloc_buffered_F[sigloc_buffered_F['mcp_covered'] == True]
-        sigloc_buffered_r['mcp_covered_loop'] = i_loop
-        covered_arefresh.append(sigloc_buffered_r)
-        print(f'number of MCPs covered in {i_loop}th try:', len(sigloc_buffered_r))
-        sigloc_buffered_F = sigloc_buffered_F[sigloc_buffered_F['mcp_covered'] != True]
-        print(f'number of MCPs not covered after {i_loop}th iteration: {len(sigloc_buffered_F)}')
-
-    # add MCPs covered by cloaking area after repeated generation of random cloaking area to df 
-    covered_arefresh_df = pd.concat(covered_arefresh)
-    sigloc_covered = pd.concat([sigloc_covered, covered_arefresh_df])
-
-    return sigloc_covered, sigloc_buffered_F
-
-#%% increase cloaking distance for remaining MCPs
-
-def get_increased_cloaking_geom(sigloc_buffered, cloaking_dist, n_iteration=100, dist_increase= 51, max_cloaking_dist = 5000):
-    sigloc_buffered['og_cloaking_range'] = str(cloaking_dist)
-    
-    # repeat generation of cloaking geometry until MCP is covered
-    sigloc_covered, sigloc_buffered_F = get_repeat_cloaking_geom(sigloc_buffered, cloaking_dist, n_iteration= n_iteration)
-
-
-    # repeat cloaking with increased cloaking range
-    covered_arefresh = []
-    max_dist = max(cloaking_dist)
-
-    while max_dist <= max_cloaking_dist and not sigloc_buffered_F['mcp_covered'].all():
-        # increase cloaking distance
-        min_dist = max(cloaking_dist)
-        max_dist = max(cloaking_dist) + dist_increase
-
-        cloaking_dist = range(min_dist, max_dist)
-        print(f'increased cloaking distance: {str(cloaking_dist)}')
-
-        # repeat cloaking geometry generation until MCP is fully covered
-        sigloc_covered_increased, sigloc_buffered_F = get_repeat_cloaking_geom(sigloc_buffered_F, cloaking_dist, n_iteration=n_iteration)
-        sigloc_covered_increased['increased_cloaking_range'] = str(cloaking_dist)
-        covered_arefresh.append(sigloc_covered_increased)
-    sigloc_covered_increased = pd.concat(covered_arefresh)
-    sigloc_covered = pd.concat([sigloc_covered, sigloc_covered_increased])
-
-    return sigloc_covered, sigloc_buffered_F
-
-#%% TEST FUNCTION
 %%time
+reload(clk)
 cloaking_dist = range(100,151)
-mcp_covered, mcp_not_covered =  get_increased_cloaking_geom(sigloc_buffered, cloaking_dist, n_iteration=100, dist_increase= 51, max_cloaking_dist = 5000)
+mcp_covered =  clk.get_increased_cloaking_geom(mcp_sigloc_poly, cloaking_dist, n_iteration=100, dist_increase= 51, max_cloaking_dist = 5000)
 mcp_covered
 
 
@@ -231,27 +139,6 @@ mcp_covered
 
 
 
-#%% test get_cloaking_geom_mcp function
-u = rank_clustered_stppts.uid.sample(2).tolist()
-# for two random users
-sigloc_u = rank_clustered_stppts[rank_clustered_stppts['uid'].isin(u)]
-# get matching clusters
-c = sigloc_u.cluster_id.unique().tolist()
-mcp_sigloc_poly_u = mcp_sigloc_poly[mcp_sigloc_poly['cluster_id'].isin(c)]
-
-# for sig level one
-sigloc_u = sigloc_u[sigloc_u['rank'] == 1]
-#%%
-%%time
-import c_cloaking_debugging as clk
-reload(clk)
-cloakinggeom = clk.get_cloaking_geom_mcp(sigloc_gdf = sigloc_u, mcp_siglocs_centroid_gdf = mcp_sigloc_poly_u, cloakingdist = [range(400,500)], expected_crs = local_crs)
-cloakinggeom.head()
-#%%
-m=sigloc_u.explore(tiles='CartoDB Positron', color='red')
-mcp_sigloc_poly_u_mcpgeom = mcp_sigloc_poly_u.set_geometry('mcp_geometry')
-mcp_sigloc_poly_u_mcpgeom.explore(m=m, color = 'black', alpha=.7)
-cloakinggeom.explore(m=m)
 
 #####################################################
 
@@ -260,11 +147,5 @@ cloakinggeom.explore(m=m)
 
 
 
-#%% repeat cloaking 100 times to look at median information (and other metrics)
-%%time
-import c_cloaking_debugging as clk
-ni = 100
-cloaked_t_final, t_cloaked_rpt_il_raw_df, t_cloaked_rpt_il_df, t_cloaked_rpt_chngL_raw_df, t_cloaked_rpt_chngMCP_raw_df, t_cloaked_rpt_chngRoG_raw_df, t_cloaked_rpt_JSDduration_df, t_cloaked_rpt_JSDLocNum_df, t_cloaked_rpt_JSDrank_sametop10_df, t_cloaked_rpt_JSDrank_newtop10_df  = clk.cloaking_traj(ni, traj_gdf_nf_active_desc_stps_senpts_rmvd, rank_clustered_stppts, [2, 5, 10], mcp_level, [range(100,151), range(200,301), range(400,501)], expected_crs = local_crs)
-
-#%% not automatically exported
+#%% cloaking (and metrics)
 
