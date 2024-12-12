@@ -163,14 +163,14 @@ def get_increased_cloaking_geom(mcp_sigloc_centroid, cloaking_dist, n_iteration=
 
 
 #%% function to cloak trajectory points
-def get_cloaked_traj(t_gdf, sigloc_gdf, siglevel: int, mcp_level: int, cloakingdist: range, expected_crs = 3395, n_iteration = 500, m_increase=51, cluster_id = 'cluster_id', uid='uid'):
+def get_cloaked_traj(t_gdf, sigloc_gdf, expected_crs = 3395):
     
     # check crs is projected for all input gdf
     t_gdf = crs_is_projected(t_gdf, projected_crs=expected_crs)
     sigloc_gdf = crs_is_projected(sigloc_gdf, projected_crs=expected_crs)
 
     # cloaking: process trajectories by user
-    grouped_users = t_gdf.groupby(uid)
+    grouped_users = t_gdf.groupby('uid')
     cloaked_traj_l_u = []
     n_users = t_gdf.uid.nunique()
     n = 0
@@ -180,65 +180,64 @@ def get_cloaked_traj(t_gdf, sigloc_gdf, siglevel: int, mcp_level: int, cloakingd
         print(f'processing user {uid}, {n}/{n_users}')
 
         # (a) get cloaking geometries
-        # subset sig loc by user
+        # subset sig loc (cloaking geom) by user
         sigloc_gdf_u = sigloc_gdf[sigloc_gdf['uid']==uid]
-        # subset sig loc by significance level
-        sigloc_gdf_u_siglvl = sigloc_gdf_u[sigloc_gdf_u['rank'] <= siglevel]
-        cloaking_geom = get_cloaking_geom_mcp(sigloc_gdf_u_siglvl, mcp_level, cloakingdist, expected_crs, n_iteration, m_increase, cluster_id)
-        
+    
         # (b) cloaking: delete trajectory point within cloaking areas
         # identify points to remove from trajectory
-        points_intersect = gpd.sjoin(user, cloaking_geom, predicate='intersects') 
+        points_intersect = gpd.sjoin(user, sigloc_gdf_u, predicate='intersects') 
         # removing points from trajectory
         cloaked_t = user[~user.point_id.isin(points_intersect.point_id.unique())]
-        # add info on cloaking distance and sig level
-        cloaked_t['mcp_per'] = mcp_level
-        cloaked_t['og_cloaking_range'] = str(cloakingdist)
-        cloaked_t['siglvl'] = siglevel
-        cloaked_t['cloaking_parameters'] = (cloaked_t['og_cloaking_range'].str.replace(' ', '') + '_sigloc' + cloaked_t['siglvl'].astype(str) + '_' + cloaked_t['mcp_per'].astype(str) + 'MCP')
-
-        
 
         # (c) calculate some metrics after cloaking
         # (c1) information loss based on gdf with sensitive pois removed
         cloaked_t['il_per_u']= round((abs(len(user) -  len(cloaked_t)) / len(user)) * 100, 2)
-        cloaked_t['il_per_u_raw'] = round((abs(user.n_pts_raw.unique()[0] - len(cloaked_t)) / user.n_pts_raw.unique()[0])*100, 2)
+#        cloaked_t['il_per_u_raw'] = round((abs(user.n_pts_raw.unique()[0] - len(cloaked_t)) / user.n_pts_raw.unique()[0])*100, 2)
+
+        cloaked_traj_l_u.append(cloaked_t)
+    return cloaked_traj_l_u
+    
+#%%
+        # (c) calculate some metrics after cloaking
+        # (c1) information loss based on gdf with sensitive pois removed
+#        cloaked_t['il_per_u']= round((abs(len(user) -  len(cloaked_t)) / len(user)) * 100, 2)
+#        cloaked_t['il_per_u_raw'] = round((abs(user.n_pts_raw.unique()[0] - len(cloaked_t)) / user.n_pts_raw.unique()[0])*100, 2)
 
         
         # (c2) trajectory length - movingpandas
-        cloaked_t_length = pping.get_traj_descstats(cloaked_t, mcp_level, expected_crs)
+#        cloaked_t_length = pping.get_traj_descstats(cloaked_t, mcp_level, expected_crs)
         # get difference in trajectory length in percent
         #cloaked_t_length['diff_t_l_per'] = round(((cloaked_t_length['t_l_m'] - cloaked_t_length['t_l_m_raw']) / cloaked_t_length['t_l_m_raw']) * 100 , 2)
         # get difference in distance travelled by user
-        cloaked_t_length['decrease_dist_u_per'] = (round(((cloaked_t_length['u_dist_km'] - cloaked_t_length['u_dist_km_raw']) / cloaked_t_length['u_dist_km_raw']) * 100 , 2))*-1
+#        cloaked_t_length['decrease_dist_u_per'] = (round(((cloaked_t_length['u_dist_km'] - cloaked_t_length['u_dist_km_raw']) / cloaked_t_length['u_dist_km_raw']) * 100 , 2))*-1
         #cloaked_t_length['decrease_dist_u_per_apoirmvd'] = (round(((cloaked_t_length['u_dist_km'] - cloaked_t_length['u_dist_km_poi_rmvd']) / cloaked_t_length['u_dist_km_poi_rmvd']) * 100 , 2))*-1
         
         # (c3) change in users MCP
-        cloaked_t_length['change_u_mcp_raw'] = (round(((cloaked_t_length['u_mcp_area_km2'] - cloaked_t_length['u_mcp_area_km2_raw']) / cloaked_t_length['rog_km_raw']) * 100 , 2))
+#        cloaked_t_length['change_u_mcp_raw'] = (round(((cloaked_t_length['u_mcp_area_km2'] - cloaked_t_length['u_mcp_area_km2_raw']) / cloaked_t_length['rog_km_raw']) * 100 , 2))
         #cloaked_t_length['change_u_mcp_apoirmvd'] = (round(((cloaked_t_length['u_mcp_area_km2'] - cloaked_t_length['u_mcp_area_km2_poi_rmvd']) / cloaked_t_length['u_mcp_area_km2_poi_rmvd']) * 100 , 2))
     
         # (c4) radius of gyration - scikit mobility
         # get rog
-        cloaked_t_length_rog = pping.get_rog(cloaked_t_length)
+#        cloaked_t_length_rog = pping.get_rog(cloaked_t_length)
         # get change in rog
-        cloaked_t_length_rog['change_rog_raw'] = (round(((cloaked_t_length_rog['rog_km'] - cloaked_t_length_rog['rog_km_raw']) / cloaked_t_length_rog['rog_km_raw']) * 100 , 2))
+#        cloaked_t_length_rog['change_rog_raw'] = (round(((cloaked_t_length_rog['rog_km'] - cloaked_t_length_rog['rog_km_raw']) / cloaked_t_length_rog['rog_km_raw']) * 100 , 2))
         #cloaked_t_length_rog['change_rog_apoirmvd'] = (round(((cloaked_t_length_rog['rog_km'] - cloaked_t_length_rog['rog_km_poi_removed']) / cloaked_t_length_rog['rog_km_poi_removed']) * 100 , 2))
 
         # (c5 & 6 ) JSD duration and LocNum
         # cloaked_t_length_rog - cloaked trajectory
         # add cloaking information: cloaked_t_length_rog['cloaking_parameters']
-        dur_jsd, LocNum_jsd, irank_sametop10_jsd, irank_newtop10_jsd = emet.get_metric_jsd(cloaked_t_length_rog, sigloc_gdf_u) # sigloc_gdf_u because we are interested in duration at all locations, not just significant ones
-        cloaked_t_length_rog['jsd_duration'] = dur_jsd
-        cloaked_t_length_rog['jsd_LocNum'] = LocNum_jsd
-        cloaked_t_length_rog['jsd_irank_sametop10'] = irank_sametop10_jsd
-        cloaked_t_length_rog['jsd_irank_newtop10'] = irank_newtop10_jsd
+#       dur_jsd, LocNum_jsd, irank_sametop10_jsd, irank_newtop10_jsd = emet.get_metric_jsd(cloaked_t_length_rog, sigloc_gdf_u) # sigloc_gdf_u because we are interested in duration at all locations, not just significant ones
+#       cloaked_t_length_rog['jsd_duration'] = dur_jsd
+#        cloaked_t_length_rog['jsd_LocNum'] = LocNum_jsd
+#        cloaked_t_length_rog['jsd_irank_sametop10'] = irank_sametop10_jsd
+#        cloaked_t_length_rog['jsd_irank_newtop10'] = irank_newtop10_jsd
 
 
-        cloaked_traj_l_u.append(cloaked_t_length_rog)
+#        cloaked_traj_l_u.append(cloaked_t_length_rog)
 
     
-    cloaked_traj = pd.concat(cloaked_traj_l_u)
-    return(cloaked_traj)
+#    cloaked_traj = pd.concat(cloaked_traj_l_u)
+#    return(cloaked_traj)
 
 #%% function to repeat cloaking
 

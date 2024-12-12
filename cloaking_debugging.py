@@ -85,18 +85,53 @@ mcp_covered
 
 
 #%% cloaking: remove points within cloaking geometry
-# for each user
+print(traj_gdf_nf_active_desc_stps_senpts_rmvd.crs)
+print(mcp_covered.crs)
+#%% cloaking at range 100, 151, sig loc = 2
+mcp_covered_sigloc = mcp_covered[mcp_covered['rank']<=2]
+
+#%% for each user
+%%time
+reload(clk)
+
+u_clked = clk.get_cloaked_traj(traj_gdf_nf_active_desc_stps_senpts_rmvd, mcp_covered_sigloc, local_crs)
+u_clked_df = pd.concat(u_clked)
+u_clked_df.il_per_u.unique()
+#%% scatterplot of information loss vs actual cloaking range
+# only one information loss per user
+import seaborn as sns
+u_clked_df_u = u_clked_df.drop_duplicates('uid')
+#%%
+import matplotlib.pyplot as plt
+sns.histplot(u_clked_df_u['il_per_u'], kde=False)
+plt.xlabel("information loss by user")
+plt.show()
+#%% median information loss of users
+print(u_clked_df_u['il_per_u'].median())
+print(u_clked_df_u['il_per_u'].min())
+print(u_clked_df_u['il_per_u'].max())
+
+#%%
+group_sizes = mcp_covered_sigloc.groupby('cloaking_range').size()
+per = round((group_sizes / group_sizes.sum() * 100),2).reset_index()
+per
+#%% look at cloaking range
+u_mcp_covered_sigloc = mcp_covered_sigloc[mcp_covered_sigloc['uid'].isin(u_traj_gdf_nf_active_desc_stps_senpts_rmvd.uid.unique())]
+u_mcp_covered_sigloc.head()
+
+#%% cloak one user manually
+u = traj_gdf_nf_active_desc_stps_senpts_rmvd['uid'].sample(1).tolist()
+u_traj_gdf_nf_active_desc_stps_senpts_rmvd = traj_gdf_nf_active_desc_stps_senpts_rmvd[traj_gdf_nf_active_desc_stps_senpts_rmvd['uid'].isin(u)]
+u_mcp_covered_sigloc = mcp_covered_sigloc[mcp_covered_sigloc['uid'].isin(u)]
+print(f'number of users {traj_gdf_nf_active_desc_stps_senpts_rmvd.uid.nunique()}')
+print(f'number of significant locations {mcp_covered_sigloc.cluster_id.nunique()}')
+print(f'looking at user {u_traj_gdf_nf_active_desc_stps_senpts_rmvd.uid.unique()}')
+print(f'number of significant locations for this user {u_mcp_covered_sigloc.cluster_id.nunique()}')
 
 
+# check crs is projected for all input gdf
+u_traj_gdf_nf_active_desc_stps_senpts_rmvd = clk.crs_is_projected(u_traj_gdf_nf_active_desc_stps_senpts_rmvd, projected_crs=local_crs)
+u_mcp_covered_sigloc = clk.crs_is_projected(u_mcp_covered_sigloc, projected_crs=local_crs)
 
 
-
-#####################################################
-
-
-
-
-
-
-#%% cloaking (and metrics)
-
+#%% metrics
