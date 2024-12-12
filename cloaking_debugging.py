@@ -150,41 +150,85 @@ mcp_sigloc_poly.head()
 
 
 
-#%% 
-#%% 
-
-
-
-
 #%% get randomly displaced centroid and buffer for each MCP
 reload(clk)
-cloaking_dist = range(400,500)
+cloaking_dist = range(100,150)
 sigloc_buffered = clk.get_cloaking_geom(mcp_sigloc_poly, cloaking_dist)
 sigloc_buffered.head()
 
 #%% what if mcp is not covered fully
-sigloc_buffered_F = sigloc_buffered[sigloc_buffered['mcp_covered']==False]
-print(len(sigloc_buffered_F)) # 19
-sigloc_buffered_F.cloaking_geometry.unique() # some polygons are empty!
-# why? because longestline and length_ll_m are empty!
-#%%
 
-#%%
-n_iteration = 1-
+#%% repeat cloaking
+def get_repeat_cloaking_geom(sigloc_buffered, cloaking_dist, n_iteration=100):
+    sigloc_buffered_F = sigloc_buffered[sigloc_buffered['mcp_covered']==False]
+    sigloc_covered = sigloc_buffered[sigloc_buffered['mcp_covered']==True]
 
-i_loop = 0
-covered_arefresh = []
+    i_loop = 0
+    covered_arefresh = []
 
-while i_loop <= n_iteration and not sigloc_buffered_F['mcp_covered'].all():
-    # The loop will terminate when either i_loop reaches 500 or all values in 'mcp_covered' are True
-    i_loop = i_loop + 1
-    #print(f'            iteration: {i_loop}')
-    # (1a) generate random cloaking area
-    # set geometry to MCP centroid
-    sigloc_buffered_F.set_geometry('mcp_centroid_geometry', inplace=True)
-    # generate cloaking area again
-    sigloc_buffered_F = clk.get_cloaking_geom(sigloc_buffered_F, cloaking_dist)
- 
+    while i_loop <= n_iteration and not sigloc_buffered_F['mcp_covered'].all():
+        # The loop will terminate when either i_loop reaches 100 or all values in 'mcp_covered' are True
+        i_loop = i_loop + 1
+        print(f'            iteration: {i_loop}')
+        # (1a) generate random cloaking area
+        # set geometry to MCP centroid
+        sigloc_buffered_F.set_geometry('mcp_centroid_geometry', inplace=True)
+        # generate cloaking area again
+        sigloc_buffered_F = clk.get_cloaking_geom(sigloc_buffered_F, cloaking_dist)
+        # store and remove MCPs that are covered
+        sigloc_buffered_r = sigloc_buffered_F[sigloc_buffered_F['mcp_covered'] == True]
+        sigloc_buffered_r['mcp_covered_loop'] = i_loop
+        covered_arefresh.append(sigloc_buffered_r)
+        print(f'number of MCPs covered in {i_loop}th try:', len(sigloc_buffered_r))
+        sigloc_buffered_F = sigloc_buffered_F[sigloc_buffered_F['mcp_covered'] != True]
+        print(f'number of MCPs not covered after {i_loop}th iteration: {len(sigloc_buffered_F)}')
+
+    # add MCPs covered by cloaking area after repeated generation of random cloaking area to df 
+    covered_arefresh_df = pd.concat(covered_arefresh)
+    sigloc_covered = pd.concat([sigloc_covered, covered_arefresh_df])
+
+    return sigloc_covered, sigloc_buffered_F
+
+#%% increase cloaking distance for remaining MCPs
+
+def get_increased_cloaking_geom(sigloc_buffered, cloaking_dist, n_iteration=100, dist_increase= 51, max_cloaking_dist = 5000):
+    sigloc_buffered['og_cloaking_range'] = str(cloaking_dist)
+    
+    # repeat generation of cloaking geometry until MCP is covered
+    sigloc_covered, sigloc_buffered_F = get_repeat_cloaking_geom(sigloc_buffered, cloaking_dist, n_iteration= n_iteration)
+
+
+    # repeat cloaking with increased cloaking range
+    covered_arefresh = []
+    max_dist = max(cloaking_dist)
+
+    while max_dist <= max_cloaking_dist and not sigloc_buffered_F['mcp_covered'].all():
+        # increase cloaking distance
+        min_dist = max(cloaking_dist)
+        max_dist = max(cloaking_dist) + dist_increase
+
+        cloaking_dist = range(min_dist, max_dist)
+        print(f'increased cloaking distance: {str(cloaking_dist)}')
+
+        # repeat cloaking geometry generation until MCP is fully covered
+        sigloc_covered_increased, sigloc_buffered_F = get_repeat_cloaking_geom(sigloc_buffered_F, cloaking_dist, n_iteration=n_iteration)
+        sigloc_covered_increased['increased_cloaking_range'] = str(cloaking_dist)
+        covered_arefresh.append(sigloc_covered_increased)
+    sigloc_covered_increased = pd.concat(covered_arefresh)
+    sigloc_covered = pd.concat([sigloc_covered, sigloc_covered_increased])
+
+    return sigloc_covered, sigloc_buffered_F
+
+#%% TEST FUNCTION
+%%time
+cloaking_dist = range(100,151)
+mcp_covered, mcp_not_covered =  get_increased_cloaking_geom(sigloc_buffered, cloaking_dist, n_iteration=100, dist_increase= 51, max_cloaking_dist = 5000)
+mcp_covered
+
+
+
+
+
 
 
 #%% test get_cloaking_geom_mcp function
