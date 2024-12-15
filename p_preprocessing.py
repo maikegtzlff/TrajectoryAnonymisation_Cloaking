@@ -1,4 +1,7 @@
 #%%
+
+
+
 import os
 import pandas as pd
 import geopandas as gpd
@@ -102,6 +105,18 @@ def get_point_id(df, uidcol, datetimecol, datimeid):
     # add point id to trajectory point
     df['point_id'] = df[datimeid].astype(str) + '_' + df[uidcol]
     df.head()
+
+#%% clip data to study area
+import osmnx as ox
+
+def get_clip_studyarea(location, traj_df):
+    sa_boundary = ox.geocode_to_gdf(location)
+    # geopandas spatial join, i.e., spatial index is automatically applied
+    traj_sa = gpd.sjoin(traj_df, sa_boundary, how='inner', predicate='within')
+    return traj_sa
+
+
+
 
 
 #%% find active users
