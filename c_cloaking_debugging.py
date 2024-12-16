@@ -115,8 +115,9 @@ def get_repeat_cloaking_geom(sigloc_buffered, cloaking_dist, n_iteration=100):
         #print(f'number of MCPs not covered after {i_loop}th iteration: {len(sigloc_buffered_F)}')
 
     # add MCPs covered by cloaking area after repeated generation of random cloaking area to df 
-    covered_arefresh_df = pd.concat(covered_arefresh)
-    sigloc_covered = pd.concat([sigloc_covered, covered_arefresh_df])
+    if len(covered_arefresh) != 0:
+        covered_arefresh_df = pd.concat(covered_arefresh)
+        sigloc_covered = pd.concat([sigloc_covered, covered_arefresh_df])
 
     return sigloc_covered, sigloc_buffered_F
 
@@ -124,50 +125,60 @@ def get_repeat_cloaking_geom(sigloc_buffered, cloaking_dist, n_iteration=100):
 
 def get_increased_cloaking_geom(mcp_sigloc_centroid, cloaking_dist, n_iteration=100, dist_increase= 51, max_cloaking_dist = 5000):
     sigloc_buffered = get_cloaking_geom(mcp_sigloc_centroid, cloaking_dist)
-
-    
     sigloc_buffered['og_cloaking_range'] = str(cloaking_dist)
     
     # repeat generation of cloaking geometry until MCP is covered
-    sigloc_covered, sigloc_buffered_F = get_repeat_cloaking_geom(sigloc_buffered, cloaking_dist, n_iteration= n_iteration)
+    # only if needed
+    if (sigloc_buffered['mcp_covered'] == False).any():
+
+        sigloc_covered, sigloc_buffered_F = get_repeat_cloaking_geom(sigloc_buffered, cloaking_dist, n_iteration= n_iteration)
+    
+        # repeat cloaking with increased cloaking range
+        covered_arefresh = []
+        max_dist = max(cloaking_dist)
+
+        while max_dist <= max_cloaking_dist and not sigloc_buffered_F['mcp_covered'].all():
+            # increase cloaking distance
+            min_dist = max(cloaking_dist)
+            max_dist = max(cloaking_dist) + dist_increase
+
+            cloaking_dist = range(min_dist, max_dist)
+            #print(f'increased cloaking distance: {str(cloaking_dist)}')
+
+            # repeat cloaking geometry generation until MCP is fully covered
+            sigloc_covered_increased, sigloc_buffered_F = get_repeat_cloaking_geom(sigloc_buffered_F, cloaking_dist, n_iteration=n_iteration)
+            sigloc_covered_increased['increased_cloaking_range'] = str(cloaking_dist)
+            covered_arefresh.append(sigloc_covered_increased)
+
+        sigloc_covered_increased = pd.concat(covered_arefresh)
+        sigloc_covered = pd.concat([sigloc_covered, sigloc_covered_increased])
+
+        if not sigloc_buffered_F.empty:
+            raise ValueError('must increase maximum cloaking distance to cover MCP fully')
 
 
-    # repeat cloaking with increased cloaking range
-    covered_arefresh = []
-    max_dist = max(cloaking_dist)
+        return sigloc_covered
+    
 
-    while max_dist <= max_cloaking_dist and not sigloc_buffered_F['mcp_covered'].all():
-        # increase cloaking distance
-        min_dist = max(cloaking_dist)
-        max_dist = max(cloaking_dist) + dist_increase
+    return sigloc_buffered
 
-        cloaking_dist = range(min_dist, max_dist)
-        #print(f'increased cloaking distance: {str(cloaking_dist)}')
-
-        # repeat cloaking geometry generation until MCP is fully covered
-        sigloc_covered_increased, sigloc_buffered_F = get_repeat_cloaking_geom(sigloc_buffered_F, cloaking_dist, n_iteration=n_iteration)
-        sigloc_covered_increased['increased_cloaking_range'] = str(cloaking_dist)
-        covered_arefresh.append(sigloc_covered_increased)
-
-    sigloc_covered_increased = pd.concat(covered_arefresh)
-    sigloc_covered = pd.concat([sigloc_covered, sigloc_covered_increased])
-
-    if not sigloc_buffered_F.empty:
-        raise ValueError('must increase maximum cloaking distance to cover MCP fully')
-
-
-    return sigloc_covered
 
 
 
 
 
 #%% function to cloak trajectory points
-def get_cloaked_traj(t_gdf, sigloc_gdf, expected_crs = 3395):
+def get_cloaked_traj(t_gdf, sigloc_gdf, siglevel, cloaking_dist_range, n_iteration=100, dist_increase= 51, max_cloaking_dist = 5000, expected_crs = 3395):
     
     # check crs is projected for all input gdf
     t_gdf = crs_is_projected(t_gdf, projected_crs=expected_crs)
     sigloc_gdf = crs_is_projected(sigloc_gdf, projected_crs=expected_crs)
+
+    # get cloaking geometry
+    sigloc_gdf_siglvl = sigloc_gdf[sigloc_gdf['rank'] <= siglevel]
+    print('getting cloaking geometry')
+    mcp_covered = get_increased_cloaking_geom(sigloc_gdf_siglvl, cloaking_dist_range, n_iteration, dist_increase, max_cloaking_dist)
+
 
     # cloaking: process trajectories by user
     grouped_users = t_gdf.groupby('uid')
@@ -179,20 +190,16 @@ def get_cloaked_traj(t_gdf, sigloc_gdf, expected_crs = 3395):
         n = n + 1
         print(f'processing user {uid}, {n}/{n_users}')
 
-        # (a) get cloaking geometries
+        # (a) get cloaking geometries for user
         # subset sig loc (cloaking geom) by user
-        sigloc_gdf_u = sigloc_gdf[sigloc_gdf['uid']==uid]
-    
+        sigloc_gdf_u = mcp_covered[mcp_covered['uid']==uid]
+  
+
         # (b) cloaking: delete trajectory point within cloaking areas
         # identify points to remove from trajectory
         points_intersect = gpd.sjoin(user, sigloc_gdf_u, predicate='intersects') 
         # removing points from trajectory
         cloaked_t = user[~user.point_id.isin(points_intersect.point_id.unique())]
-
-        # (c) calculate some metrics after cloaking
-        # (c1) information loss based on gdf with sensitive pois removed
-        cloaked_t['il_per_u']= round((abs(len(user) -  len(cloaked_t)) / len(user)) * 100, 2)
-#        cloaked_t['il_per_u_raw'] = round((abs(user.n_pts_raw.unique()[0] - len(cloaked_t)) / user.n_pts_raw.unique()[0])*100, 2)
 
         cloaked_traj_l_u.append(cloaked_t)
     return cloaked_traj_l_u
