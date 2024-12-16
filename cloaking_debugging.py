@@ -1,5 +1,7 @@
 #%% import libraries and set working directory
 import os 
+import gc
+
 #os.chdir(r'\\tsclient\R\AdvancedCloaking')
 #os.chdir('R:/AdvancedCloaking/data/')
 #os.chdir('/Volumes/ressci202400127-anonymisationdata/AdvancedCloaking/data/')
@@ -97,6 +99,8 @@ reload(clk)
 u_clked = clk.get_cloaked_traj(traj_gdf_nf_active_desc_stps_senpts_rmvd, mcp_covered_sigloc, local_crs)
 u_clked_df = pd.concat(u_clked)
 u_clked_df.il_per_u.unique()
+#%%
+u_clked_df.to_parquet('E:/data/output/top100users_alltime_maike_test_all/cloaking/u_clked_sig2_100150m.parquet')
 #%% scatterplot of information loss vs actual cloaking range
 # only one information loss per user
 import seaborn as sns
@@ -110,6 +114,129 @@ plt.show()
 print(u_clked_df_u['il_per_u'].median())
 print(u_clked_df_u['il_per_u'].min())
 print(u_clked_df_u['il_per_u'].max())
+
+#%% look at information loss by tid vs trajectory length
+traj_gdf_nf_active_desc_stps_senpts_rmvd.groupby('uid')['n_pts_raw'].unique().reset_index().head() # 'n_pts_raw' is by user, not trajectory
+#%% get n_pts_raw by trajectory id (to compare information loss to trajectory length)
+traj_gdf_nf_active_desc_stps = gpd.read_parquet('E:/data/output/top100users_alltime_maike_test_all/preprocessing/traj_gdf_nf_active_desc_stps.parquet')
+traj_gdf_nf_active_desc_stps['n_pts_tid_raw'] = traj_gdf_nf_active_desc_stps.groupby('tid')['point_id'].transform('count')
+#%% look at trajectory length
+print(traj_gdf_nf_active_desc_stps['t_l_m'].isna().unique()) # True, why
+l_0 = traj_gdf_nf_active_desc_stps[traj_gdf_nf_active_desc_stps['t_l_m'].isna()]
+n_l_0 = l_0.groupby(['tid'])['point_id'].size().reset_index() # trajectories with only 1 of two points
+n_l_0
+# tid = date + uid, --> user only had one location recorded that day
+#%%
+group_sizes = l_0.groupby(['tid'])['point_id'].size()
+# Step 2: Get the unique values of the group sizes
+unique_sizes = group_sizes.unique()
+# Step 3: Count how often each unique size occurs
+size_counts = group_sizes.value_counts()
+size_counts
+#point_id
+#1    411
+#2     14
+#%% trajectory length for trajecories with 1 point can be set to 0
+n_l_0.rename(columns={'point_id':'tid_n_point_id'}, inplace=True) # equals n_pts_tid_raw, no merge required
+l_0 = l_0.merge(n_l_0, on='tid', how='left')
+l_0
+
+#%% look at trajectories with 2 points but nan length
+l_0_2 = l_0[l_0['n_pts_tid_raw']==2]
+l_0_2
+#%% are points duplicates?
+duplicates_check = l_0_2.groupby('tid')['geom'].nunique()
+# Step 2: Check if all values in 'point_id' are duplicates (i.e., only one unique value in the group)
+all_duplicates = duplicates_check == 1
+all_duplicates # true if duplicate
+#%% map points, coloured by tid
+l_0_2.explore(tiles='CartoDB Positron', column='tid')
+#%% look at trajectory by trajectory
+import matplotlib.pyplot as plt
+
+grouped = l_0_2.groupby('tid')
+
+for t, group in grouped:
+    # Create a new figure for each group to avoid overlapping
+    fig, ax = plt.subplots(figsize=(8, 8))  # Adjust the size as needed
+    group.plot(ax=ax, color='red', legend=True)  # Plot the group
+    ax.set_title(f"Group {t}")  # Set the title as the tid value
+    plt.show()  # Show the plot for this group
+#%%
+import geopandas as gpd
+from shapely.geometry import Point
+
+# Assuming l_0_2 is your GeoDataFrame and 'tid' is the grouping column
+
+grouped = l_0_2.groupby('tid')
+
+for t, group in grouped:
+    # Ensure the geometry column is of type Point and has a CRS set (e.g., WGS84 or UTM)
+    if group.crs is None:
+        print(f"Group {t} doesn't have a CRS set.")
+        continue
+    
+    # Calculate distance between every pair of points in the group
+    distances = []
+    for i, point1 in group.iterrows():
+        for j, point2 in group.iterrows():
+            if i < j:  # To avoid double-counting (e.g., (i,j) and (j,i))
+                dist = point1.geometry.distance(point2.geometry)
+                distances.append((i, j, dist))
+    
+    # Print the distances or process further
+    print(f"Distances within group {t}:")
+    for i, j, dist in distances:
+        print(f"Distance between point {i} and point {j}: {dist} units")
+
+# distances are close to 0, replace nan with 0
+
+
+#%%
+#%% replace t_l_m nan with 0
+traj_gdf_nf_active_desc_stps['t_l_m_0'] = traj_gdf_nf_active_desc_stps['t_l_m'].fillna(0)
+tid_npts = traj_gdf_nf_active_desc_stps[['tid', 'n_pts_tid_raw', 't_l_m_0']].copy() # also require information on trajectory length
+traj_gdf_nf_active_desc_stps= pd.DataFrame()
+del traj_gdf_nf_active_desc_stps
+import gc
+gc.collect()
+
+tid_npts = tid_npts.drop_duplicates(subset='tid')
+tid_npts.to_parquet('E:/data/output/top100users_alltime_maike_test_all/preprocessing/raw_tid_npts.parquet')
+#%% add count of points per trajectory to df
+#traj_gdf_nf_active_desc_stps_senpts_rmvd = gpd.read_parquet('E:/data/output/top100users_alltime_maike_test_all/preprocessing/traj_gdf_nf_active_desc_stps_senpts_rmvd_length_rog.parquet')
+u_clked_df = gpd.read_parquet('E:/data/output/top100users_alltime_maike_test_all/cloaking/u_clked_sig2_100150m.parquet')
+tid_npts = pd.read_parquet('E:/data/output/top100users_alltime_maike_test_all/preprocessing/raw_tid_npts.parquet')
+tid_npts.rename(columns={'t_l_m_0':'t_l_m_raw_bc'}, inplace=True)
+
+print(len(u_clked_df))
+u_clked_df_il = u_clked_df.merge(tid_npts, on='tid', how='outer') # want to keep info on both to identify tid's where infromation loss is 100%
+print(len(u_clked_df_il))
+# calculate information loss by tid
+u_clked_df_il['n_pts_tid_clkd'] = u_clked_df_il.groupby('tid')['point_id'].transform('count')
+u_clked_df_il.head()
+#%% # calculate information loss by tid
+u_clked_df_il.drop_duplicates(subset='tid', inplace = True)
+u_clked_df_il['il_tid'] = round(((u_clked_df_il['n_pts_tid_clkd'] - u_clked_df_il['n_pts_tid_raw']) / u_clked_df_il['n_pts_tid_raw']) * 100, 2)*-1
+u_clked_df_il.head()
+#%% # length in km
+u_clked_df_il['t_l_km_raw_bc'] = u_clked_df_il['t_l_m_raw_bc']/1000
+#%% scatter plot information loss vs trajectory length
+import seaborn as sns
+
+sns.scatterplot(data=u_clked_df_il, x='t_l_km_raw_bc', y='il_tid', alpha=0.5)
+plt.title('cloaking two significant locations at 100 to 150m')
+plt.xlabel('trajectory length (km)')
+plt.ylabel('information loss (%) by trajectory')
+
+
+
+
+#%% get change in points per trajectory (i.e., information loss)
+n_pts_tid_senptsrmvd = traj_gdf_nf_active_desc_stps_senpts_rmvd.groupby('tid').size().reset_index()
+n_pts_tid_clkd = u_clked_df.groupby('tid').size().reset_index()
+
+
 
 #%%
 group_sizes = mcp_covered_sigloc.groupby('cloaking_range').size()

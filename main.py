@@ -47,9 +47,6 @@ local_crs = 2193
 reload(pping)
 traj_df = pping.load_UberNear('E:/data/raw_trajectories/topp100users_alltime/maike_test_all.csv')
 
-#%%
-traj_df = pping.get_clip_studyarea(sample_loc, traj_df )
-
 #%% add missing columnnds
 # datetime related columns
 traj_df['datetime_gmt'] = pd.to_datetime(traj_df['unix_timestamp'], unit='s')
@@ -67,10 +64,9 @@ traj_df['tid'] = traj_df['date'].astype(str).str.replace('-', '') + '_' + traj_d
 traj_df['point_id'] = traj_df['uid'] + '_' + traj_df['unix_timestamp'].astype(str) 
 
 #%% to gpd
-#traj_gdf = gpd.GeoDataFrame(
-#        traj_df, geometry=gpd.points_from_xy(traj_df['lng'], traj_df['lat']), crs='EPSG:4326')
-#traj_gdf['lng_4326'] = traj_gdf.geometry.x
-#traj_gdf['lat_4326'] = traj_gdf.geometry.y
+traj_gdf = gpd.GeoDataFrame(traj_df, geometry=gpd.points_from_xy(traj_df['lng'], traj_df['lat']), crs='EPSG:4326')
+traj_gdf['lng_4326'] = traj_gdf.geometry.x
+traj_gdf['lat_4326'] = traj_gdf.geometry.y
 
 #traj_gdf.dtypes
 #%% START PROCESSING DATA
@@ -78,9 +74,7 @@ traj_df['point_id'] = traj_df['uid'] + '_' + traj_df['unix_timestamp'].astype(st
 pping.check_columns(traj_gdf)
 
 #%% (0) CLIP DATA TO STURDY AREA
-
-
-
+traj_gdf = pping.get_clip_studyarea(sample_loc, traj_gdf)
 
 #%% (1) noise filter data and get rog because data is in skomb format already
 %%time
@@ -100,6 +94,8 @@ del traj_gdf_nf
 %%time
 reload(pping)
 traj_gdf_nf_active_desc = pping.get_traj_descstats(traj_gdf_nf_active, mcp_level, local_crs)
+traj_gdf_nf_active_desc['t_l_m'] = traj_gdf_nf_active_desc['t_l_m'].fillna(0)
+
 del traj_gdf_nf_active
 
 
@@ -184,6 +180,8 @@ traj_gdf_nf_active_desc_stps_senpts_rmvd = pping.get_rog(traj_gdf_nf_active_desc
 traj_gdf_nf_active_desc_stps_senpts_rmvd.rename(columns={'rog_km': 'rog_km_poi_removed'}, inplace=True)
 
 
+
+
 #%% CLUSTERING - cluster stop points, and ranking clusters for cloaking
 %%time 
 traj_stop_points = gpd.read_parquet('E:/data/output/top100users_alltime_maike_test_all/preprocessing/traj_stop_points.parquet') 
@@ -196,7 +194,13 @@ del traj_stop_points
 gc.collect()
 # cluster_centroid_ranked # no function is referencing the centroid, no need for get_ranked_clusters to even calcualte the centroids
 
-#%% CLOAKING
+
+
+
+
+
+
+#%% prep for CLOAKING
 # prep data: only one uid column, crs in m
 # remove duplicate columns
 rank_clustered_stppts = pping.get_crs_projected(rank_clustered_stppts, expected_crs=local_crs)
@@ -205,18 +209,17 @@ rank_clustered_stppts['lat'] = rank_clustered_stppts.geometry.y
 print('cluster size (# of stop points):\n',rank_clustered_stppts.groupby('cluster_id')['stop_id'].size().reset_index())
 
 rank_clustered_stppts.rename(columns={'uid_x': 'uid'}, inplace=True)
-#%% store clustered stop points, i.e., no noise
+# store clustered stop points, i.e., no noise
 l_rank_clustered_stppts = rank_clustered_stppts.stop_id.unique().tolist()
 len(l_rank_clustered_stppts)
 
 
-#%% add info on clustered stop points to df
+# add info on clustered stop points to df
 #print('all stop points, including noise: ', traj_gdf_nf_active_desc_stps_senpts_rmvd_length_rog.stop_id.nunique())
 #print('clustered stop points, i.e. no noise: ', len(l_rank_clustered_stppts))
 traj_gdf_nf_active_desc_stps_senpts_rmvd['stop_id_clustered'] = np.where(traj_gdf_nf_active_desc_stps_senpts_rmvd['stop_id'].isin(l_rank_clustered_stppts), traj_gdf_nf_active_desc_stps_senpts_rmvd['stop_id'], np.nan)
 
-#%%
-traj_gdf_nf_active_desc_stps_senpts_rmvd.to_parquet('E:/data/output/top100users_alltime_maike_test_all/preprocessing/traj_gdf_nf_active_desc_stps_senpts_rmvd_length_rog.parquet')
+traj_gdf_nf_active_desc_stps_senpts_rmvd.to_parquet('E:/data/output/top100users_alltime_maike_test_all/preprocessing/traj_gdf_nf_active_desc_stps_senpts_rmvd_length_rog_studyarea.parquet')
 #traj_gdf_nf_active_desc_stps_senpts_rmvd_length_rog = gpd.read_parquet('E:/data/output/top100users_alltime_maike_test_all/preprocessing/traj_gdf_nf_active_desc_stps_senpts_rmvd_length_rog.parquet')
 #traj_gdf_nf_active_desc_stps_senpts_rmvd_length_rog.head()
 
@@ -234,6 +237,10 @@ for var in global_vars:
 import gc
 gc.collect()
 
+
+
+
+#%% cloaking
 
 #%% repeat cloaking 100 times to look at median information (and other metrics)
 %%time

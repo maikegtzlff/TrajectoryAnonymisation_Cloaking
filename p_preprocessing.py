@@ -113,6 +113,9 @@ def get_clip_studyarea(location, traj_df):
     sa_boundary = ox.geocode_to_gdf(location)
     # geopandas spatial join, i.e., spatial index is automatically applied
     traj_sa = gpd.sjoin(traj_df, sa_boundary, how='inner', predicate='within')
+    # only keep columns from input df
+    traj_sa.columns = [col.replace('_left', '') if '_left' in col else col for col in traj_sa.columns]
+    traj_sa = traj_sa[traj_df.columns]
     return traj_sa
 
 
@@ -239,6 +242,8 @@ def get_traj_descstats(gdf: gpd.GeoDataFrame, mcp_level, expected_crs):
         t_descstats_l.append((tid, t_si, t_l_m )) # save trajectory sampling interval and length to list
 
     t_descstats_df = pd.DataFrame(t_descstats_l, columns=['tid', 't_si_sec' , 't_l_m'])
+    # set nan to 0 length (i.e., same coordinates ot very close to each other)
+    t_descstats_df['t_l_m'] = t_descstats_df['t_l_m'].fillna(0)
     t_descstats_df['t_si_sec'] = t_descstats_df['t_si_sec'].dt.total_seconds()
 
 
@@ -269,11 +274,20 @@ def get_traj_descstats(gdf: gpd.GeoDataFrame, mcp_level, expected_crs):
     u_mcp = mcp.get_mcp_user(gdf_descstats, mcp_level, expected_crs)
     u_mcp = u_mcp.rename_geometry('mcp_geometry')
 
-    gdf_descstats_final = pd.merge(gdf_descstats, u_mcp, on='uid', how='left')
-    gdf_descstats_final.set_geometry('geometry', inplace=True)
+    gdf_descstats = pd.merge(gdf_descstats, u_mcp, on='uid', how='left')
+    gdf_descstats.set_geometry('geometry', inplace=True)
 
+    # (4) get number of points by user
+    n_u = gdf_descstats.groupby(['uid'])['point_id'].size().reset_index()
+    n_u.rename(columns={'point_id':'uid_n_point_id'}, inplace=True)
+    gdf_descstats = gdf_descstats.merge(n_u, on='uid', how='left')
 
-    return gdf_descstats_final
+    # (5) get number of points by trajectory
+    n_t = gdf_descstats.groupby(['tid'])['point_id'].size().reset_index()
+    n_t.rename(columns={'point_id':'tid_n_point_id'}, inplace=True)
+    gdf_descstats = gdf_descstats.merge(n_t, on='tid', how='left')
+
+    return gdf_descstats
 
 
 def get_descstats_table(gdf, sample_loc):
