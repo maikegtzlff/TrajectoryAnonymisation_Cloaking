@@ -187,9 +187,13 @@ def get_mcp_info(mcp_gdf):
 
 
 #%% final mcp of sig loc function
+import p_preprocessing as pping
 
-def get_sigloc_mcp(rank_clustered_stppts, mcp_level = 95):
+def get_sigloc_mcp(rank_clustered_stppts, mcp_level = 95, expected_crs = 3857):
     
+    # crs must be in m
+    rank_clustered_stppts = pping.get_crs_projected(rank_clustered_stppts, expected_crs=expected_crs)
+
     # (a) get mcp
     grouped = rank_clustered_stppts.groupby('cluster_id')
     mcp_sigloc_poly_l =[]
