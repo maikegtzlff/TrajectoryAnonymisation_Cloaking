@@ -25,7 +25,7 @@ def get_duration_stop_aftercklng(cloaked_traj, clstrd_stppts):
     #print('number of stops after cloaking', len(l_stops_aclkng))
 
     # set duration at cloaked stop to 0 seconds
-    clstrd_stppts['cloaking_method'] = cloaked_traj['cloaking_method'].unique()[0]    # adding info on cloaking method
+    clstrd_stppts['cloaking_method'] = cloaked_traj['cloaking_method'].unique()[0] # adding info on cloaking method
     clstrd_stppts['duration_s_aclkng'] = np.where(clstrd_stppts['stop_id'].isin(l_stops_aclkng), clstrd_stppts['duration_s'], 0)
 
 

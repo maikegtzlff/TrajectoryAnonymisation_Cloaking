@@ -12,6 +12,8 @@ import p_preprocessing as pping
 import e_metrics as emet
 from importlib import reload
 reload(emet)
+reload(mcp)
+reload(pping)
 
 
 
@@ -173,7 +175,7 @@ import gc
 import c_mcp_debugging as mcp
 reload(mcp)
 
-def get_cloaked_traj(t_gdf, mcp_sigloc_poly, rank_clustered_stppts, siglevel, cloaking_dist_range, n_iteration=100, dist_increase= 51, max_cloaking_dist = 5000, expected_crs = 3395, return_cloaked=False):
+def get_cloaked_traj(t_gdf, mcp_sigloc_poly, rank_clustered_stppts, siglevel, cloaking_dist_range, mcplevel=95, n_iteration=100, dist_increase= 51, max_cloaking_dist = 5000, expected_crs = 3395, return_cloaked=False):
     
     # check crs is projected for all input gdf
     t_gdf = crs_is_projected(t_gdf, projected_crs=expected_crs)
@@ -207,7 +209,7 @@ def get_cloaked_traj(t_gdf, mcp_sigloc_poly, rank_clustered_stppts, siglevel, cl
 
     for uid, user in grouped_users:
         n = n + 1
-        print(f'processing user {uid}, {n}/{n_users}')
+        #print(f'cloaking user {uid}, {n}/{n_users}')
 
         # (a) get cloaking geometries for user
         # subset sig loc (cloaking geom) by user
@@ -267,7 +269,7 @@ def get_cloaked_traj(t_gdf, mcp_sigloc_poly, rank_clustered_stppts, siglevel, cl
     # (c) calculate and store metrics
     # get desc statistics after cloaking
     print(f'{datetime.now()}: getting desc stats after cloaking')
-    clkd_traj_desc = pping.get_traj_descstats(cloaked_traj_l_u_df, siglevel, expected_crs)
+    clkd_traj_desc = pping.get_traj_descstats(cloaked_traj_l_u_df, mcplevel, expected_crs)
     print(f'{datetime.now()}: getting rog after cloaking')
     clkd_traj_desc = pping.get_rog(clkd_traj_desc) # in main calculated while noise filtering data
  

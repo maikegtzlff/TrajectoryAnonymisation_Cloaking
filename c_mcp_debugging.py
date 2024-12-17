@@ -18,7 +18,7 @@ def get_mcp(gdf, mcp_level):
     if mcp_level > 1:
         mcp_level = mcp_level/100
     if not (0.5 <= mcp_level <= 0.95):
-        raise ValueError('MCP level must be between 0.5 and 0.95')
+        raise ValueError(f'{mcp_level}: MCP level must be between 0.5 and 0.95')
     
     # store information on significant location
     # input MUST only have one cluster id to store cluster id information    
