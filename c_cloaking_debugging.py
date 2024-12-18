@@ -175,7 +175,7 @@ import gc
 import c_mcp_debugging as mcp
 reload(mcp)
 
-def get_cloaked_traj(t_gdf, mcp_sigloc_poly, rank_clustered_stppts, siglevel, cloaking_dist_range, mcplevel=95, n_iteration=100, dist_increase= 51, max_cloaking_dist = 5000, expected_crs = 3395, return_cloaked=False):
+def get_cloaked_traj(r, t_gdf, mcp_sigloc_poly, rank_clustered_stppts, siglevel, cloaking_dist_range, mcplevel=95, n_iteration=100, dist_increase= 51, max_cloaking_dist = 5000, expected_crs = 3395,return_cloaked=False, opath = 'E:/data/output/top100users_alltime_maike_test_all/cloaking/metrics'):
     
     # check crs is projected for all input gdf
     t_gdf = crs_is_projected(t_gdf, projected_crs=expected_crs)
@@ -192,7 +192,7 @@ def get_cloaked_traj(t_gdf, mcp_sigloc_poly, rank_clustered_stppts, siglevel, cl
     # cloaking: process trajectories by user
     grouped_users = t_gdf.groupby('uid')
     cloaked_traj_l_u = []
-    tid_mcp_l_u = []
+    #tid_mcp_l_u = []
 
     # lists for JSD metrics
     uid_l = []
@@ -229,10 +229,10 @@ def get_cloaked_traj(t_gdf, mcp_sigloc_poly, rank_clustered_stppts, siglevel, cl
    
 
         # get info on tid in MCP
-        tid_mcp = points_intersect[['uid_left', 'cluster_id', 'tid']].copy()
-        tid_mcp.drop_duplicates(subset=['tid'], inplace=True)
+        #tid_mcp = points_intersect[['uid_left', 'cluster_id', 'tid']].copy()
+        #tid_mcp.drop_duplicates(subset=['tid'], inplace=True)
                                 
-        tid_mcp_l_u.append(tid_mcp)
+        #tid_mcp_l_u.append(tid_mcp)
         cloaked_traj_l_u.append(cloaked_t)
 
         # (c) calculate some metrics after cloaking
@@ -242,7 +242,7 @@ def get_cloaked_traj(t_gdf, mcp_sigloc_poly, rank_clustered_stppts, siglevel, cl
         dur_jsd, LocNum_jsd, irank_sametop10_jsd, irank_newtop10_jsd = emet.get_metric_jsd(cloaked_t, rank_clustered_stppts_u) # rank_clustered_stppts_u because we are interested in duration at all locations, not just significant ones
         uid_l.append(uid)
         siglevel_l.append(siglevel)
-        cloaking_dist_range_l.append(cloaking_dist_range)
+        cloaking_dist_range_l.append(str(cloaking_dist_range))
         dur_jsd_l.append(dur_jsd)
         LocNum_jsd_l.append(LocNum_jsd)
         irank_sametop10_jsd_l.append(irank_sametop10_jsd)
@@ -270,16 +270,26 @@ def get_cloaked_traj(t_gdf, mcp_sigloc_poly, rank_clustered_stppts, siglevel, cl
     # get desc statistics after cloaking
     print(f'{datetime.now()}: getting desc stats after cloaking')
     clkd_traj_desc = pping.get_traj_descstats(cloaked_traj_l_u_df, mcplevel, expected_crs)
+    # check trajectory length
+    if clkd_traj_desc['t_l_m'].isna().any():
+        clkd_traj_desc['t_l_m'] = np.where(clkd_traj_desc['t_l_m'].isna() & (clkd_traj_desc['tid_n_point_id'] == 1), 0, clkd_traj_desc['t_l_m'])
+        if clkd_traj_desc['t_l_m'].isna().any():
+            test = clkd_traj_desc[clkd_traj_desc['t_l_m'].isna()]
+            print(test[['tid', 't_l_m', 't_l_m_raw', 'tid_n_point_id']])
+            raise ValueError('t_l_m has nan, should have been replaced with 0')
+    
     print(f'{datetime.now()}: getting rog after cloaking')
     clkd_traj_desc = pping.get_rog(clkd_traj_desc) # in main calculated while noise filtering data
  
     print(f'{datetime.now()}: calculating change')
     # calculate change in these metrics
     clkd_traj_desc['t_l_m_chng_per'] = round(((clkd_traj_desc['t_l_m'] - clkd_traj_desc['t_l_m_raw']) / clkd_traj_desc['t_l_m_raw']) * 100, 2)
+    # trajectory length 0 before and after: change na or 0?
+    #clkd_traj_desc['t_l_m_chng_per'] = np.where((clkd_traj_desc['t_l_m_chng_per'].isna()) & (clkd_traj_desc['t_l_m'] == 0) & (clkd_traj_desc['t_l_m_raw'] == 0), 0, clkd_traj_desc['t_l_m_chng_per'])
     clkd_traj_desc['u_dist_km_chng_per'] = round(((clkd_traj_desc['u_dist_km'] - clkd_traj_desc['u_dist_km_raw']) / clkd_traj_desc['u_dist_km_raw']) * 100, 2)
     clkd_traj_desc['u_mcp_area_m2_chng_per'] = round(((clkd_traj_desc['u_mcp_area_m2'] - clkd_traj_desc['u_mcp_area_m2_raw']) / clkd_traj_desc['u_mcp_area_m2_raw']) * 100, 2)
-    clkd_traj_desc['u_mcp_area_km2_raw_chng_per'] = round(((clkd_traj_desc['u_mcp_area_km2'] - clkd_traj_desc['u_mcp_area_km2_raw']) / clkd_traj_desc['u_mcp_area_km2_raw']) * 100, 2)
-    #clkd_traj_desc['n_pts_chng_per'] = round(((clkd_traj_desc['n_pts'] - clkd_traj_desc['n_pts_raw']) / clkd_traj_desc['n_pts_raw']) * 100, 2)
+    #clkd_traj_desc['u_mcp_area_km2_raw_chng_per'] = round(((clkd_traj_desc['u_mcp_area_km2'] - clkd_traj_desc['u_mcp_area_km2_raw']) / clkd_traj_desc['u_mcp_area_km2_raw']) * 100, 2) # returns inf values
+    #clkd_traj_desc['n_pts_chng_per'] = round(((clkd_traj_desc['n_pts'] - clkd_traj_desc['n_pts_raw']) / clkd_traj_desc['n_pts_raw']) * 100, 2) # no 'n_pts'
     clkd_traj_desc['uid_n_point_id_chng_per'] = round(((clkd_traj_desc['uid_n_point_id'] - clkd_traj_desc['uid_n_point_id_raw']) / clkd_traj_desc['uid_n_point_id_raw']) * 100, 2)
     clkd_traj_desc['tid_n_point_id_chng_per'] = round(((clkd_traj_desc['tid_n_point_id'] - clkd_traj_desc['tid_n_point_id_raw']) / clkd_traj_desc['uid_n_point_id_raw']) * 100, 2)
     clkd_traj_desc['rog_km_raw_chng_per'] = round(((clkd_traj_desc['rog_km'] - clkd_traj_desc['rog_km_raw']) / clkd_traj_desc['rog_km_raw']) * 100, 2)
@@ -288,23 +298,42 @@ def get_cloaked_traj(t_gdf, mcp_sigloc_poly, rank_clustered_stppts, siglevel, cl
     # only keep columns of interest: uid/tid + metric, no info on trajectory itself
 
     # metrics by tid
-    clkd_traj_desc_m_tid = clkd_traj_desc[['uid', 'tid', 't_l_m', 't_l_m_chng_per', 'tid_n_point_id_chng_per']].copy()
+    clkd_traj_desc_m_tid = clkd_traj_desc[['uid', 'tid', 't_l_m', 't_l_m_raw', 't_l_m_chng_per', 'tid_n_point_id_chng_per']].copy()
     clkd_traj_desc_m_tid.drop_duplicates(subset=['tid'], inplace=True)
 
 
     # metrics by uid
-    clkd_traj_desc_m_uid = clkd_traj_desc[['uid', 'u_dist_km_chng_per', 'u_mcp_area_m2_chng_per', 'u_mcp_area_km2_raw_chng_per', 'uid_n_point_id_chng_per', 'rog_km_raw_chng_per']].copy()
+    clkd_traj_desc_m_uid = clkd_traj_desc[['uid', 'u_dist_km_chng_per', 'u_mcp_area_m2_chng_per', 'uid_n_point_id_chng_per', 'rog_km_raw_chng_per']].copy()
     clkd_traj_desc_m_uid.drop_duplicates(subset=['uid'], inplace=True)
     # join jsd metrics
     clkd_traj_desc_m_uid = clkd_traj_desc_m_uid.merge(jsd_df, on='uid', how='left')
 
     if return_cloaked == True:
-        return cloaked_traj_l_u_df, tid_mcp_l_u, clkd_traj_desc_m_uid, clkd_traj_desc_m_tid
+        #return cloaked_traj_l_u_df, tid_mcp_l_u, clkd_traj_desc_m_uid, clkd_traj_desc_m_tid
+        return cloaked_traj_l_u_df, clkd_traj_desc_m_uid, clkd_traj_desc_m_tid
+
     else:
         cloaked_traj_l_u_df = pd.DataFrame()
         del cloaked_traj_l_u_df
+        #return tid_mcp_l_u, clkd_traj_desc_m_uid, clkd_traj_desc_m_tid
+        #return clkd_traj_desc_m_uid, clkd_traj_desc_m_tid
+        # add info on repeated cloaking
+        clkd_traj_desc_m_uid['repeated_cloaking'] = r
+        clkd_traj_desc_m_tid['repeated_cloaking'] = r
+        # get info on cloaking method
+        c_method = 'siglvl' + str(siglevel) + '_' + str(cloaking_dist_range).replace(' ', '') + '_' + str(sigloc_gdf_u['sigloc_mcp_level'].unique()[0]) + 'mcp' 
+        clkd_traj_desc_m_uid.to_parquet(f'{opath}/byTrajectory/{c_method}/clkd_traj_desc_m_uid_{c_method}_{r}.parquet')
+        clkd_traj_desc_m_tid.to_parquet(f'{opath}/byUser/{c_method}/clkd_traj_desc_m_tid_{c_method}_{r}.parquet')
+
+        clkd_traj_desc_m_uid = pd.DataFrame()
+        del clkd_traj_desc_m_uid
+        clkd_traj_desc_m_tid = pd.DataFrame()
+        del clkd_traj_desc_m_tid
+
+
         gc.collect()
-        return tid_mcp_l_u, clkd_traj_desc_m_uid, clkd_traj_desc_m_tid
+
+
     
     # DO NOT ALWAYS CALCULATE AND RETURN tid_mcp_l_u ONLY FOR DEBUGGING
     
