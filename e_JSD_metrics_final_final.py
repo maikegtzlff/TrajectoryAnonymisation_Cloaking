@@ -14,6 +14,7 @@ print(f'user 6 has {u6_c2_duration.cluster_id.nunique()} different clusters - th
 #%% by hand
 distance.jensenshannon(np.array([3,0,1,0,1]), np.array([5,0,0,0,0]))** 2 # scipy JS distance is the squareoot of JS divergence, hence **2 to get JS Divergence
 # jsd 0.16
+
 #%% same not by hand
 input_values = u6_c2_duration['sum_time_sec'].values
 q_distribution, base = np.histogram(input_values, bins=[0, 3601, 7201, 10801, 14401, 18000])
@@ -28,9 +29,17 @@ p_distribution, base = np.histogram(u6_c2_duration['sum_time_aclkng_sec'].values
 print(f'distribution before cloaking: {q_distribution}')
 print(f'distribution after cloaking: {p_distribution}')
 
+# normalise distribution - not properly normalised, adss to more than 1
+
+Q_norm = q_distribution / q_distribution.sum()
+print(f'normalised distribution before cloaking: {Q_norm}')
+P_norm = p_distribution / p_distribution.sum()
+print(f'normalised distribution before cloaking: {P_norm}')
+
 # get JS divergence
 # input not normalised, because JS function normalises before calcualting JS
-distance.jensenshannon(q_distribution, p_distribution)** 2 # scipy JS distance is the squareoot of JS divergence, hence **2 to get JS Divergence
+distance.jensenshannon(Q_norm, P_norm)** 2 # scipy JS distance is the squareoot of JS divergence, hence **2 to get JS Divergence
+# 0.16389659003355966 same as if not normalised
 
 #%% dynamic bins
 n_bins = 5
