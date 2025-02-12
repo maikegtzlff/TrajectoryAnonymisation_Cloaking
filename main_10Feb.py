@@ -332,12 +332,27 @@ def cloaking_jsd_u(r, t_gdf, mcp_sigloc_poly_u, rank_clustered_stppts_u, sigleve
         cid_aclkg = clusters_aclkng_u_id.stop_id_clustered.unique()
 
         rank_clustered_stppts_acklg = rank_clustered_stppts[rank_clustered_stppts['stop_id'].isin(cid_aclkg)]
-        duration_date, LocNum, irank = jsdm.get_metricsjsd(rank_clustered_stppts_acklg, 'cloaked')
+        # no clusters left after cloaking?
+        if rank_clustered_stppts_acklg.empty:
+            # creating a df with info on the user, otherwise NaN
+            #duration_date = pd.DataFrame({'uid': [u], 'date': [np.nan], 'cluster_id': [np.nan], 'duration_s_date_raw': [np.nan]})
+            #LocNum = pd.DataFrame({'uid':[u], 'date': [np.nan], 'Loc_num_raw': [np.nan]})
+            #irank = pd.DataFrame({'uid': [u], 'cluster_id': [np.nan], 'freq_stop_raw': [np.nan]})
+            # add 0 for column after
+            duration_m = duration_date_raw.copy()
+            duration_m['duration_s_date_cloaked'] = 0
+            LocNum_m = LocNum_raw.copy()
+            LocNum_m['Loc_num_cloaked'] = 0
+            irank_m = irank_raw.copy()
+            irank_m['freq_stop_cloaked'] = 0
+        else:
+            # calculate metrics after cloaking
+            duration_date, LocNum, irank = jsdm.get_metricsjsd(rank_clustered_stppts_acklg, 'cloaked')
 
-        # (c.1) compare metrics before and after cloaking
-        duration_m = jsdm.compare_metricsjsd(duration_date_raw, duration_date, 'duration_s_date_cloaked')
-        LocNum_m = jsdm.compare_metricsjsd(LocNum_raw, LocNum, 'Loc_num_cloaked')
-        irank_m = jsdm.compare_metricsjsd(irank_raw, irank, 'freq_stop_cloaked')
+            # (c.1) compare metrics before and after cloaking
+            duration_m = jsdm.compare_metricsjsd(duration_date_raw, duration_date, 'duration_s_date_cloaked')
+            LocNum_m = jsdm.compare_metricsjsd(LocNum_raw, LocNum, 'Loc_num_cloaked')
+            irank_m = jsdm.compare_metricsjsd(irank_raw, irank, 'freq_stop_cloaked')
 
         # (c.2) calculate JSD
         duration_jsd = jsdm.get_jsd(duration_m, 'duration_s_date_raw', 'duration_s_date_cloaked', duration_bins)
@@ -461,6 +476,31 @@ get_jsd_cloaked(traj_gdf_nf_active_desc_stps_senpts_rmvd, mcp_sigloc_poly, rank_
                 range(400,501), 5, range(1,101), local_crs)
 print(pd.Timestamp.now())
 gc.collect()
+
+#%% look at user who is causing problems
+reload(jsdm)
+u = traj_gdf_nf_active_desc_stps_senpts_rmvd[traj_gdf_nf_active_desc_stps_senpts_rmvd['uid']=='34a42d4b37c212d7b8b5b574cc37923e7e32449a']
+get_jsd_cloaked(u, mcp_sigloc_poly, rank_clustered_stppts, 
+                range(400,501), 5, range(1,101), local_crs)
+
+# duration_date, LocNum, irank = jsdm.get_metricsjsd(rank_clustered_stppts_acklg, 'cloaked')
+# irank = u_df.groupby(['uid', 'cluster_id'])['stop_id'].nunique().reset_index().sort_values(by='stop_id', ascending=False).head(10)
+# irank_l.append(irank)
+# ValueError: No objects to concatenate
+# rank_clustered_stppts[rank_clustered_stppts['stop_id'].isin(cid_aclkg)] IS empty
+# no clusters left after cloaking
+# --> adding a row of NaN to empty df so df is not empty
+# worked, but only for two repetitions... empty df again for third iteration
+# did not work, df was not empty for first two iterations..
+#%% look at raw JSD metrics
+rank_clustered_stppts_u = rank_clustered_stppts[rank_clustered_stppts['uid']=='34a42d4b37c212d7b8b5b574cc37923e7e32449a']
+
+duration_date_raw, LocNum_raw, irank_raw = jsdm.get_metricsjsd(rank_clustered_stppts_u, 'raw')
+
+
+#%% run for remaining users
+
+
 
 #%%
 print(pd.Timestamp.now())
