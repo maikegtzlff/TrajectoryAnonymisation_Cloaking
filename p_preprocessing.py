@@ -219,6 +219,25 @@ def get_rog(gdf: gpd.GeoDataFrame):
 
     return gdf_rog
 
+#%%
+def get_rog_u(gdf: gpd.GeoDataFrame):
+    # (1) crs must be 4326 for noisefiltering in skmob
+    if gdf.crs != 'EPSG:4326':
+        gdf = gdf.to_crs(epsg=4326)
+        gdf['lng_4326'] = gdf.geometry.x
+        gdf['lat_4326'] = gdf.geometry.y
+
+    # (2) create TrajDataFrame in skmob
+    tdf = skmob.TrajDataFrame(gdf, latitude='lat_4326', longitude = 'lng_4326', datetime='datetime', user_id='uid', trajectory_id='tid', crs={'init':'epsg:4326'}) 
+
+    # (3) get rog
+    # radius of gyration for user (in km)
+    u_rog = radius_of_gyration(tdf)
+    u_rog.rename(columns={'radius_of_gyration': 'rog_km'}, inplace=True)
+
+
+    return u_rog
+
 
 
 #%% function to get total distance travelled and sampling interval by user
@@ -232,6 +251,8 @@ def get_traj_descstats(gdf: gpd.GeoDataFrame, mcp_level, expected_crs):
     # (1) get data in movingpandas format
     print(f'{datetime.now()}: getting trajectory length')
     traj_collection = mpd.TrajectoryCollection(gdf, 'tid', t='datetime', x='lng_4326', y='lat_4326')
+    #print('debugging')
+    #print('d: got traj_collection')
    
 
     # (2) get trajectory length and sampling interval
@@ -243,6 +264,7 @@ def get_traj_descstats(gdf: gpd.GeoDataFrame, mcp_level, expected_crs):
         # same result as t.df.timedelta.median()
         t_si = traj.get_sampling_interval() # based on trajectory
         t_l_m = traj.get_length()
+        #print('d: got length of one trajectory')
 
         t_descstats_l.append((tid, t_si, t_l_m )) # save trajectory sampling interval and length to list
 
@@ -256,10 +278,21 @@ def get_traj_descstats(gdf: gpd.GeoDataFrame, mcp_level, expected_crs):
 
 
     # link back to traj gdf 
-    gdf_descstats = pd.merge(gdf, t_descstats_df, on='tid', how='left')
-    # did not create movingpandas trajectory for each tid, set distance to 0
-    gdf_descstats['t_l_m'] = gdf_descstats['t_l_m'].fillna(0)
+    gdf_descstats = pd.merge(gdf, t_descstats_df, on='tid', how='left', suffixes=('_raw', ''))
+    #print(gdf_descstats.columns)
+    # debugging
+    #print('d: columns')
+    #print(gdf_descstats.columns)
+    # remove _y suffix
+    #gdf_descstats.columns = [col[:-2] if col.endswith('_y') else col for col in gdf_descstats.columns]
     #print(gdf_descstats.columns) # column 't_si_sec' from t_descstats_df is missing
+
+
+    # did not create movingpandas trajectory for each tid, set distance to 0
+    if 't_l_m' in gdf_descstats.columns:
+        gdf_descstats['t_l_m'] = gdf_descstats['t_l_m'].fillna(0)
+    else:
+        raise KeyError('column t_l_m not found in df')
 
 
     # get total distance recorded by user
@@ -288,8 +321,10 @@ def get_traj_descstats(gdf: gpd.GeoDataFrame, mcp_level, expected_crs):
     u_mcp = mcp.get_mcp_user(gdf_descstats, mcp_level, expected_crs)
     u_mcp = u_mcp.rename_geometry('mcp_geometry')
 
-    i = random.choice(string.ascii_letters) # to ensure suffixes/column names are unique
-    gdf_descstats = pd.merge(gdf_descstats, u_mcp, on='uid', how='left', suffixes=(f'_descstats_{i}', f'_mcp_{i}'))
+    #i = random.choice(string.ascii_letters) # to ensure suffixes/column names are unique
+    #gdf_descstats = pd.merge(gdf_descstats, u_mcp, on='uid', how='left', suffixes=(f'_descstats_{i}', f'_mcp_{i}'))
+    gdf_descstats = pd.merge(gdf_descstats, u_mcp, on='uid', how='left', suffixes=('_raw', ''))
+
     gdf_descstats.set_geometry('geometry', inplace=True)
 
     # (4) get number of points by user
