@@ -1,6 +1,6 @@
 
 #%% load libraries and data
-import pandas as gpd
+import pandas as pd
 traj_gdf_nf_active_desc = gpd.read_parquet('D:/data/output/Geolife/clipped/preprocessing/geolife_clipped_nf_active_desc.parquet')
 type(traj_gdf_nf_active_desc) # pandas not geopandas
 
@@ -109,3 +109,4 @@ max_workers
 get_stops_multi(max_workers, traj_path='D:/data/output/Geolife/clipped/preprocessing/byUser_sample', opath='D:/data/output/Geolife/clipped/preprocessing/stops_byUser/')
 
 #%%
+get_stops_multi(max_workers, traj_path='D:/data/output/Geolife/clipped/preprocessing/byUser_1', opath='D:/data/output/Geolife/clipped/preprocessing/stops_byUser/')
