@@ -222,6 +222,10 @@ def get_metrics_cloaked_u(mcp_sigloc_poly, rank_clustered_stppts, cloaking_range
             #print(f'processing {file_path.name}')
             # read parquet file into a gpd df
             user_df = gpd.read_parquet(file_path)  
+            
+            # rename to avoid error - Error processing u18_geolife_clipped_preprocessed_final.parquet: Passing 'suffixes' which cause duplicate columns {'u_mcp_level_raw'} is not allowed.
+            user_df.rename(columns={'u_mcp_level_raw': 'u_mcp_level_raw_trajdf'}, inplace=True)
+
             # to align with dtype of mcp and stop points
             user_df['uid'] = user_df['uid'].astype('object')
             uid = user_df.uid.unique()[0]
@@ -326,7 +330,9 @@ opath = 'D:/data/output/Geolife/clipped/cloaking_metrics/'
 # %% 2 sig loc at 100 to 150m - for User sample A
 get_metrics_cloaked_u(mcp_sigloc_poly, rank_clustered_stppts, range(100,151), 2, iterations_range, local_crs, traj_path, opath)
 
-
+#%%
+#Error processing u43_geolife_clipped_preprocessed_final.parquet: Passing 'suffixes' which cause duplicate columns {'u_mcp_level_raw'} is not allowed.
+# however, script keeps running - no ouput generated
 #%%
 get_metrics_cloaked_u(mcp_sigloc_poly, rank_clustered_stppts, range(100,151), 5, iterations_range, local_crs, traj_path, opath)
 #%%
