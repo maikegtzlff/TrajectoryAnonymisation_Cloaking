@@ -211,49 +211,50 @@ def cloaking_jsd_u(r, t_gdf, mcp_sigloc_poly_u, rank_clustered_stppts_u, sigleve
 
 
 #%% read each user individually
-from pathlib import Path
+#from pathlib import Path
 
-def get_metrics_cloaked_u(mcp_sigloc_poly, rank_clustered_stppts, cloaking_range, sigloc, iterations_range, local_crs, traj_path = 'D:/data/output/Geolife/preprocessing/traj_byUser_Geolife/traj_byUserr', opath ='D:/data/output/Geolife/cloaking/metrics/final_metrics/'):
+#def get_metrics_cloaked_u(mcp_sigloc_poly, rank_clustered_stppts, cloaking_range, sigloc, iterations_range, local_crs, traj_path = 'D:/data/output/Geolife/preprocessing/traj_byUser_Geolife/traj_byUserr', opath ='D:/data/output/Geolife/cloaking/metrics/final_metrics/'):
 
     # open trajectory file for each user
-    traj_path = Path(traj_path)
-    n = 0
-    n_users = sum(1 for f in traj_path.iterdir() if f.is_file() and f.suffix == '.parquet')
+#    traj_path = Path(traj_path)
+#    n = 0
+#    n_users = sum(1 for f in traj_path.iterdir() if f.is_file() and f.suffix == '.parquet')
 
-    for file_path in traj_path.iterdir():
-        if file_path.is_file() and file_path.suffix == '.parquet':
+#    for file_path in traj_path.iterdir():
+#        if file_path.is_file() and file_path.suffix == '.parquet':
 
             #print(f'processing {file_path.name}')
             # read parquet file into a gpd df
-            user_df = gpd.read_parquet(file_path)  
+#            user_df = gpd.read_parquet(file_path)  
 
             # debugging: there is two mcp columns, only one is needed
-            user_df.drop(columns=['u_mcp_level_raw'], inplace=True)
+#            user_df.drop(columns=['u_mcp_level_raw'], inplace=True)
+#            print(user_df.columns)
 
             # to align with dtype of mcp and stop points
-            user_df['uid'] = user_df['uid'].astype('object')
-            uid = user_df.uid.unique()[0]
+#            user_df['uid'] = user_df['uid'].astype('object')
+#            uid = user_df.uid.unique()[0]
 
             # get mcp poly and ranked stppts per user
-            mcp_sigloc_poly_u = mcp_sigloc_poly[mcp_sigloc_poly['uid']==uid]
-            rank_clustered_stppts_u = rank_clustered_stppts[rank_clustered_stppts['uid']==uid]
+#            mcp_sigloc_poly_u = mcp_sigloc_poly[mcp_sigloc_poly['uid']==uid]
+#            rank_clustered_stppts_u = rank_clustered_stppts[rank_clustered_stppts['uid']==uid]
 
-            n = n + 1
-            print(pd.Timestamp.now())
-            print(f'cloaking user {uid}, {n}/{n_users}')
-            metrics_df_u = cloaking_jsd_u(iterations_range, user_df, mcp_sigloc_poly_u, rank_clustered_stppts_u, sigloc, cloaking_range, expected_crs = local_crs)
+#            n = n + 1
+#            print(pd.Timestamp.now())
+#            print(f'cloaking user {uid}, {n}/{n_users}')
+#            metrics_df_u = cloaking_jsd_u(iterations_range, user_df, mcp_sigloc_poly_u, rank_clustered_stppts_u, sigloc, cloaking_range, expected_crs = local_crs)
 
             # write metrics to parquet for each user
-            cloaking_mthd = f'jsd_sigloc{str(sigloc)}_c{str(cloaking_range)}'.replace(" ", "")
-            iterations = f'{str(iterations_range)}'.replace(" ", "")
-            if not os.path.exists(f'{opath}{cloaking_mthd}'):
-                os.makedirs(f'{opath}{cloaking_mthd}')
-            print(f'writing to {opath}{cloaking_mthd}/{cloaking_mthd}_uid{uid}_iterations{iterations}.parquet')
-            metrics_df_u.to_parquet(f'{opath}{cloaking_mthd}/{cloaking_mthd}_uid{uid}_iterations{iterations}.parquet')
+#            cloaking_mthd = f'jsd_sigloc{str(sigloc)}_c{str(cloaking_range)}'.replace(" ", "")
+#            iterations = f'{str(iterations_range)}'.replace(" ", "")
+#            if not os.path.exists(f'{opath}{cloaking_mthd}'):
+#                os.makedirs(f'{opath}{cloaking_mthd}')
+#            print(f'writing to {opath}{cloaking_mthd}/{cloaking_mthd}_uid{uid}_iterations{iterations}.parquet')
+#            metrics_df_u.to_parquet(f'{opath}{cloaking_mthd}/{cloaking_mthd}_uid{uid}_iterations{iterations}.parquet')
 
             # save on memory
-            metrics_df_u = pd.DataFrame()
-            gc.collect()
+#            metrics_df_u = pd.DataFrame()
+#            gc.collect()
 
 
 
@@ -276,6 +277,10 @@ def process_user_file(file_path, mcp_sigloc_poly, rank_clustered_stppts, sigloc,
     try:
         # Read parquet file into a GeoDataFrame
         user_df = gpd.read_parquet(file_path)
+
+        # this columnn causes issues
+        user_df.drop(columns=['u_mcp_level_raw'], inplace=True)
+
         # To align with dtype of mcp and stop points
         user_df['uid'] = user_df['uid'].astype('object')
         uid = user_df.uid.unique()[0]
