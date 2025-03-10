@@ -38,8 +38,12 @@ def get_change_metrics_u(cloaked_gdf, local_crs, mcp_level =95):
     #debugging
     #print('debugging')
     #print(cloaked_t_desc.columns)
+    # this next line introduces duplicate column names
+    # cloaked_t_desc.columns = [col.replace('_x', '_raw').replace('_y', '') for col in cloaked_t_desc.columns] 
+    # instead do this
+    cloaked_t_desc.drop(columns=['uid_n_point_id_y', 'tid_n_point_id_y'], inplace=True)
+    cloaked_t_desc.rename(columns={'uid_n_point_id_x': 'uid_n_point_id_raw', 'tid_n_point_id_x': 'tid_n_point_id_raw'}, inplace=True)    
 
-    cloaked_t_desc.columns = [col.replace('_x', '_raw').replace('_y', '') for col in cloaked_t_desc.columns] 
     cloaked_t_desc.rename(columns={'rog_km': 'rog_km_raw'}, inplace=True)    
     
     # only keep those columns, and unique values (one value per user)
@@ -54,9 +58,6 @@ def get_change_metrics_u(cloaked_gdf, local_crs, mcp_level =95):
     print(f'{pd.Timestamp.now()}: getting rog after cloaking')
     cloaked_t_rog = pping.get_rog_u(cloaked_gdf) # in main calculated while noise filtering data
     # join rog to cloaked_t_desc
-    # debugging: rename columns
-    #cloaked_t_desc.rename(columns={'u_mcp_level_raw': 'u_mcp_level_raw_desc'}, inplace=True)
-    cloaked_t_rog.rename(columns={'u_mcp_level_raw': 'u_mcp_level_raw_rog'}, inplace=True)
     cloaked_t_desc = cloaked_t_desc.merge(cloaked_t_rog, on='uid')
     
     # calculate change in these metrics
@@ -225,10 +226,9 @@ def get_metrics_cloaked_u(mcp_sigloc_poly, rank_clustered_stppts, cloaking_range
             #print(f'processing {file_path.name}')
             # read parquet file into a gpd df
             user_df = gpd.read_parquet(file_path)  
-            
-            # rename to avoid error - Error processing u18_geolife_clipped_preprocessed_final.parquet: Passing 'suffixes' which cause duplicate columns {'u_mcp_level_raw'} is not allowed.
-            #user_df.rename(columns={'u_mcp_level_raw': 'u_mcp_level_raw_trajdf'}, inplace=True)
-            # still error 
+
+            # debugging: there is two mcp columns, only one is needed
+            user_df.drop(columns=['u_mcp_level_raw'], inplace=True)
 
             # to align with dtype of mcp and stop points
             user_df['uid'] = user_df['uid'].astype('object')
