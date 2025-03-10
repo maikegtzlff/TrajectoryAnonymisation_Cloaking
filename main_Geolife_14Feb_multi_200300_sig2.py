@@ -54,6 +54,9 @@ def get_change_metrics_u(cloaked_gdf, local_crs, mcp_level =95):
     print(f'{pd.Timestamp.now()}: getting rog after cloaking')
     cloaked_t_rog = pping.get_rog_u(cloaked_gdf) # in main calculated while noise filtering data
     # join rog to cloaked_t_desc
+    # debugging: rename columns
+    #cloaked_t_desc.rename(columns={'u_mcp_level_raw': 'u_mcp_level_raw_desc'}, inplace=True)
+    cloaked_t_rog.rename(columns={'u_mcp_level_raw': 'u_mcp_level_raw_rog'}, inplace=True)
     cloaked_t_desc = cloaked_t_desc.merge(cloaked_t_rog, on='uid')
     
     # calculate change in these metrics
@@ -198,7 +201,7 @@ def cloaking_jsd_u(r, t_gdf, mcp_sigloc_poly_u, rank_clustered_stppts_u, sigleve
 
     chng_metrics_df = pd.concat(chng_metrics_l)
     metrics_df = jsd_df.merge(chng_metrics_df, on=['uid', 'iteration'])
-    print('debugging: ', len(metrics_df) == len(chng_metrics_df) == len(jsd_df))
+    #print('debugging: ', len(metrics_df) == len(chng_metrics_df) == len(jsd_df))
 
 
     gc.collect()
@@ -224,7 +227,8 @@ def get_metrics_cloaked_u(mcp_sigloc_poly, rank_clustered_stppts, cloaking_range
             user_df = gpd.read_parquet(file_path)  
             
             # rename to avoid error - Error processing u18_geolife_clipped_preprocessed_final.parquet: Passing 'suffixes' which cause duplicate columns {'u_mcp_level_raw'} is not allowed.
-            user_df.rename(columns={'u_mcp_level_raw': 'u_mcp_level_raw_trajdf'}, inplace=True)
+            #user_df.rename(columns={'u_mcp_level_raw': 'u_mcp_level_raw_trajdf'}, inplace=True)
+            # still error 
 
             # to align with dtype of mcp and stop points
             user_df['uid'] = user_df['uid'].astype('object')
@@ -330,9 +334,7 @@ opath = 'D:/data/output/Geolife/clipped/cloaking_metrics/'
 # %% 2 sig loc at 100 to 150m - for User sample A
 get_metrics_cloaked_u(mcp_sigloc_poly, rank_clustered_stppts, range(100,151), 2, iterations_range, local_crs, traj_path, opath)
 
-#%%
-#Error processing u43_geolife_clipped_preprocessed_final.parquet: Passing 'suffixes' which cause duplicate columns {'u_mcp_level_raw'} is not allowed.
-# however, script keeps running - no ouput generated
+
 #%%
 get_metrics_cloaked_u(mcp_sigloc_poly, rank_clustered_stppts, range(100,151), 5, iterations_range, local_crs, traj_path, opath)
 #%%
