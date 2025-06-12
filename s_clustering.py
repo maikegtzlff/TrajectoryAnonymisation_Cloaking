@@ -17,34 +17,32 @@ def get_cluster(gdf, radius, min_points): # radius in km
     # must be a gdf 
     # crs must be epsg 4326
     # must have lat and lng columns
-    if isinstance(gdf, gpd.geodataframe.GeoDataFrame) and gdf.crs == 4326 and set(['lat','lng']).issubset(gdf.columns):
-        # clustering
 
-        matrix = gdf[['lat', 'lng']].to_numpy()
+    # clustering
+    matrix = gdf[['lat', 'lng']].to_numpy()
 
-        kms_per_radian = 6371.0088
-        epsilon = radius / kms_per_radian
+    kms_per_radian = 6371.0088
+    epsilon = radius / kms_per_radian
 
-        db = DBSCAN(eps=epsilon, min_samples=min_points, algorithm='ball_tree', metric='haversine').fit(np.radians(matrix))
-        cluster_labels = db.labels_
-        num_clusters = len(set(cluster_labels))
-        n_noise_ = list(cluster_labels).count(-1)
-        clusters_DBSCAN = pd.Series([matrix[cluster_labels == n] for n in range(num_clusters)])
-        print('Number of clusters: {}'.format(num_clusters))
-        print('Estimated number of noise points: %d' % n_noise_)
+    db = DBSCAN(eps=epsilon, min_samples=min_points, algorithm='ball_tree', metric='haversine').fit(np.radians(matrix))
+    cluster_labels = db.labels_
+    num_clusters = len(set(cluster_labels))
+    n_noise_ = list(cluster_labels).count(-1)
+    clusters_DBSCAN = pd.Series([matrix[cluster_labels == n] for n in range(num_clusters)])
+    print('Number of clusters: {}'.format(num_clusters))
+    print('Estimated number of noise points: %d' % n_noise_)
 
-        # adding cluster labels to gdf
-        cluster_gdf = gdf
-        cluster_gdf['cluster'] = cluster_labels
+    # adding cluster labels to gdf
+    cluster_gdf = gdf
+    cluster_gdf['cluster'] = cluster_labels
 
-        # removing noisy clusters
-        cluster_gdf_nn = cluster_gdf[cluster_gdf.cluster != -1]
+    # removing noisy clusters
+    cluster_gdf_nn = cluster_gdf[cluster_gdf.cluster != -1]
 
 
-        return(cluster_gdf_nn)
+    return(cluster_gdf_nn)
     
-    else:
-        print('input gdf must be in epsg crs 4326, must have lat and lng columns')
+
 
 
 
@@ -62,12 +60,11 @@ def get_cluster_centroid(gdf):
     for key, group in grouped_stops:
         print('cluster_id:', key)
         print('Number of points in cluster:', len(group), "\n")
-        print(type(group))
     
         # find centroid of cluster
         # c_centroid = shapely.geometry.MultiPoint(gdf.geometry).centroid.xy # runs much longer - about 35 minutes, centorid not as point geometry but as tuple: ([174.7776560434242], [-36.87243252447589])
         c_array = np.stack([group.lng, group.lat], axis=1)
-        print(c_array) # array of xy of cluster points
+        #print(c_array) # array of xy of cluster points
         c_centroid = (MultiPoint(c_array).centroid.x, MultiPoint(c_array).centroid.y)
         print('centroid of cluster:', c_centroid)
     
@@ -84,22 +81,20 @@ def get_cluster_centroid(gdf):
     c_centroids_df['centroid_lat'] = c_centroids_df['centroid_lat'].astype(float)
 
     # join centroid info to cluster data
-    clustered_c_stop_segments_gdf_4326 = gdf.merge(c_centroids_df, on='cluster_id')
+    clustered_c_stop_segments_gdf_4326 = gdf.merge(c_centroids_df, on=['cluster_id'])
     print('Number of centroids', c_centroids_df.shape[0]) 
     print('Number of centroid ids', gdf.cluster_id.nunique()) 
     print('Number of clustered stop segments with centroid information', gdf.shape[0]) 
+
+
     return(clustered_c_stop_segments_gdf_4326)
 
 
 #%%
-def get_cluster_by_user(gdf, cluster_km, cluster_min_pts):
+def get_cluster_by_user(gdf, cluster_km, cluster_min_pts,):
 
-    # set crs
     # get_cluster function requires lat lng columns IN DEGREES (4326)
-    # haversine requires co-ordinate pairs to be specified in radians, not degrees - https://towardsdatascience.com/lets-do-spatial-clustering-with-dbscan-c3dbfd9fc4d2
-    if gdf.crs is None:
-        gdf = gdf.set_crs('epsg:4326')
-        print(gdf.crs)
+    # haversine requires co-ordinate pairs to be specified in radians, not degrees - https://towardsdatascience.com/lets-do-spatial-clustering-with-dbscan-c3dbfd9fc4d2  
 
     # cluster by uid
     emptylist = []
@@ -110,7 +105,6 @@ def get_cluster_by_user(gdf, cluster_km, cluster_min_pts):
     for u, g in grouped:
         print('loop count:', n)
         print('uid:' + str(u))
-        #print(type(g)) # gdf
         print('number of trajecory points by user', len(g))
         #print(g)
 
@@ -118,15 +112,17 @@ def get_cluster_by_user(gdf, cluster_km, cluster_min_pts):
         n=n+1 
     #list to df
     stops_clustered = gpd.GeoDataFrame(pd.concat(emptylist, ignore_index=True), crs=emptylist[0].crs)
-    stops_clustered.head()
+    if stops_clustered.empty:
+        raise ValueError('only noise cluster detected. no meaningful clutsers, df is empty. Stopping execution')
+    else:
+        # add cluster id, unique for each user
+        stops_clustered['cluster_id'] = stops_clustered['uid'] + '_' + stops_clustered['cluster'].astype('str')
 
-    # add cluster id, unique for each user
-    stops_clustered['cluster_id'] = stops_clustered['uid'] + '_' + stops_clustered['cluster'].astype('str')
-
-    # get centroids
-    stops_clustered_centroid = get_cluster_centroid(stops_clustered)
-
-    return(stops_clustered_centroid)
+        # get centroids
+        print('caluclating centroids')
+        stops_clustered_centroid = get_cluster_centroid(stops_clustered)
+    
+        return(stops_clustered_centroid)
 
 
 #%% ################# rank clusters #################
@@ -176,7 +172,24 @@ def ranking_clusters(gdf):
     return(clusters_ratio)
 
 #%%
-def get_ranked_clusters(gdf, cluster_km, cluster_min_pts):
+def get_ranked_clusters(gdf, cluster_km, cluster_min_pts, lat_col='lat', lng_col='lng'):
+
+    # check that input is a gdf
+    if not isinstance(gdf, gpd.GeoDataFrame):
+        raise ValueError('input must be a GeoDataFrame')
+    # check crs requirements
+    if gdf.crs is None:
+        raise ValueError('no crs set')
+    if gdf.crs.to_epsg() != 4326:
+        # transform to WGS84
+        gdf.to_crs(epsg=4326, inplace=True)
+    # check lat lng columns
+    if lat_col not in gdf.columns or lng_col not in gdf.columns:
+        raise ValueError(f'columns {lat_col} and/or {lng_col} not found')
+    # rename columns for easier processing in next functions
+    gdf['lat'] = gdf[lat_col]
+    gdf['lng'] = gdf[lng_col]
+
     # get clustered stops
     stops_clustered_centroid = get_cluster_by_user(gdf, cluster_km, cluster_min_pts)
     # rank clusters
@@ -184,7 +197,9 @@ def get_ranked_clusters(gdf, cluster_km, cluster_min_pts):
     # add ranking to clustered stops
     cluster_id_centroid_1 = stops_clustered_centroid.drop_duplicates(subset=['cluster_id'])
     cluster_id_centroid_2 = cluster_id_centroid_1[['cluster_id','centroid', 'centroid_lng', 'centroid_lat', 'geometry']].copy()
-   
-    ranked_clustered_centroid = cluster_id_centroid_2.merge(ranked_clustered, on='cluster_id')
- 
-    return(ranked_clustered_centroid)
+
+    #ranked_clustered_centroid = cluster_id_centroid_2.merge(ranked_clustered, on=['cluster_id'])
+    ranked_clustered_stoppoints = stops_clustered_centroid.merge(ranked_clustered, on=['cluster_id', 'uid'])
+
+
+    return(ranked_clustered_stoppoints)#, ranked_clustered_centroid) output was not used in main

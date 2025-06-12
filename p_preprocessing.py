@@ -219,6 +219,26 @@ def get_rog(gdf: gpd.GeoDataFrame):
 
     return gdf_rog
 
+#%%
+def get_rog_u(gdf: gpd.GeoDataFrame):
+    # (1) crs must be 4326 for noisefiltering in skmob
+    if gdf.crs != 'EPSG:4326':
+        gdf = gdf.to_crs(epsg=4326)
+        gdf['lng_4326'] = gdf.geometry.x
+        gdf['lat_4326'] = gdf.geometry.y
+
+    # (2) create TrajDataFrame in skmob
+    tdf = skmob.TrajDataFrame(gdf, latitude='lat_4326', longitude = 'lng_4326', datetime='datetime', user_id='uid', trajectory_id='tid', crs={'init':'epsg:4326'}) 
+
+    # (3) get rog
+    # radius of gyration for user (in km)
+    u_rog = radius_of_gyration(tdf)
+    u_rog.rename(columns={'radius_of_gyration': 'rog_km'}, inplace=True)
+
+
+    return u_rog
+
+
 
 
 #%% function to get total distance travelled and sampling interval by user
@@ -260,7 +280,7 @@ def get_traj_descstats(gdf: gpd.GeoDataFrame, mcp_level, expected_crs):
 
     # link back to traj gdf 
     gdf_descstats = pd.merge(gdf, t_descstats_df, on='tid', how='left', suffixes=('_raw', ''))
-    print(gdf_descstats.columns)
+    #print(gdf_descstats.columns)
     # debugging
     #print('d: columns')
     #print(gdf_descstats.columns)

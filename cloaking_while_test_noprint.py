@@ -8,6 +8,13 @@ import pandas as pd
 import math
 import random
 
+#%% reading files from
+# set wd
+os.chdir('D:/DataProcessing/CloakingTrajectories/')
+
+# writing files to
+# "E:/DataProcessing/CloakingTrajectories'
+#%%
 
 
 # # Grant's final randpoint function
@@ -371,7 +378,11 @@ print(len(c_dist_stp_r10.drop_duplicates(subset=['cluster_id']))) # 840
 print(mcp95_gdf.id.nunique()) # 828, lost some clusters because minimum number of points was not met *i.e.,at least 5 points
 
 
-#%% cloak full sample - 5min run time
+#%% cloak full sample 
+# range(100, 151), sig 5 ==> 5min run time
+# range(200, 301), sig 5 ==> 1 min run time
+
+
 #%%time
 #t_cloaked_t_gdf_c100150_sig5_u500i_i51, t_ptscloaked_gdf_c100150_sig5_u500i_i51 = get_cloaked_traj_final(traj_gdf_nf_a_2193, mcp95_gdf, c_dist_stp_r10, 5, range(100, 151))
 ##print(t_ptscloaked_gdf_c100150_sig5_u500i_i51.head())
@@ -384,35 +395,104 @@ warnings.filterwarnings("ignore")
 
 
 #%% different cloaking ranges applied to varying number of significant locations
-%%time
-
+#%%time
 # freezes after about an hour of running
 # maybe because to many #print statements are genereated??
-l_t_cloaked_t_gdf = []
-l_t_ptscloaked_gdf = []
-for r in [range(100, 151), range(200, 301), range(400, 501)]:
+# reduced print statements and removed warnings
+
+# might freeze becuase the files created and stored are too large (combined, taking up too much memory for VS code)...
+
+#l_t_cloaked_t_gdf = []
+#l_t_ptscloaked_gdf = []
+#for r in [range(100, 151), range(200, 301), range(400, 501)]:
     #print('range cloaked', r)
-    for s in [2, 4, 5, 10]:
+#    for s in [2, 4, 5, 10]:
         #print('number of signicicant locations cloaked', s)
-        t_cloaked_t_gdf, t_ptscloaked_gdf = get_cloaked_traj_final(traj_gdf_nf_a_2193, mcp95_gdf, c_dist_stp_r10, s, r)
+#        t_cloaked_t_gdf, t_ptscloaked_gdf = get_cloaked_traj_final(traj_gdf_nf_a_2193, mcp95_gdf, c_dist_stp_r10, s, r)
+#        l_t_cloaked_t_gdf.append(t_cloaked_t_gdf)
+#        l_t_ptscloaked_gdf.append(t_ptscloaked_gdf)
+#        print(f'cloaked at {r} and significance level up to {s}')
+        # last print statement should be range(400, 501) and up to 10
+        # crashed VM while cloaking range (200, 301) at significance 5 - worked on second try
+        # crashed VS afterwards -> sig level 10, range (200, 301)
+
+#%% broken into smaller chuncks
+def get_cloaked_siglevels(traj_gdf, mcp_gdf, clusters_ranked, clk_range, siglevel = [2, 4, 5, 10]):
+    
+    #empty lists
+    l_t_cloaked_t_gdf = []
+    l_t_ptscloaked_gdf = []
+    
+    #cloak trajectories
+    for s in siglevel:
+        #print('number of signicicant locations cloaked', s)
+        t_cloaked_t_gdf, t_ptscloaked_gdf = get_cloaked_traj_final(traj_gdf, mcp_gdf, clusters_ranked, s, clk_range)
         l_t_cloaked_t_gdf.append(t_cloaked_t_gdf)
         l_t_ptscloaked_gdf.append(t_ptscloaked_gdf)
-        print(f'cloaked at {r} and significance level up to {s}')
-        # last print statement should be range(400, 501) and up to 10
+        print(f'cloaked at {clk_range} and significance level up to {s}')
+    
+    return(l_t_cloaked_t_gdf, l_t_ptscloaked_gdf)
+    
+    # store as dfs
+
+#%% range 100 to 151m
+%%time
+# 13 mins
+t_cloaked_95mcp_r100150, cloaked_pts_95mcp_r100150 = get_cloaked_siglevels(traj_gdf_nf_a_2193, mcp95_gdf, c_dist_stp_r10, range(100,151))
+
+#%% save output before running next chunck
+from typing import Literal
+
+#%% function to write lists of df to csv
+# file_name = t_cloaked_95mcp_r200300  - same as df name
+# trajOrPoi either cloaked_traj or points_cloaked
+
+def df_l_to_csv(l_df: list, file_name: str, trajOrPoi: Literal['cloaked_traj', 'points_cloaked'], output_path = 'E:/DataProcessing/CloakingTrajectories/output/UberNear/cloaking/cloaking_traj_points/'):
+    for i in range(0, len(l_df)):
+        sig_level = l_df[i].sig_rank_cloaked.unique()[0]
+        l_df[i].to_csv(f'{output_path}{trajOrPoi}/{file_name}_{sig_level}.csv', index=False)
+        print(f'saved to csv {trajOrPoi}/{file_name}_{sig_level}.csv')
+
+#%% save cloaked trajectories at r100 to 150m
+%%time
+df_l_to_csv(t_cloaked_95mcp_r100150, 't_cloaked_95mcp_r100150', 'cloaked_traj')
+
+#%% save cloaked points
+%%time
+# 1 hours
+# points_cloaked/cloaked_pts_95mcp_r100150_2.csv
+# points_cloaked/cloaked_pts_95mcp_r100150_4.csv
+# points_cloaked/cloaked_pts_95mcp_r100150_5.csv
+# points_cloaked/cloaked_pts_95mcp_r100150_10.csv
+df_l_to_csv(cloaked_pts_95mcp_r100150, 'cloaked_pts_95mcp_r100150', 'points_cloaked')
+
+
+#%% 
+%%time
+# 5 to 6 min
+t_cloaked_95mcp_r200300, cloaked_pts_95mcp_r200300 = get_cloaked_siglevels(traj_gdf_nf_a_2193, mcp95_gdf, c_dist_stp_r10, range(200,301))
+# save output before running next chunck
 #%%
 %%time
-#t_cloaked_t_gdf = pd.concat(l_t_cloaked_t_gdf, ignore_index=True)
-#t_ptscloaked_gdf = pd.concat(l_t_ptscloaked_gdf, ignore_index=True)
-#%%
-print(type(l_t_cloaked_t_gdf))
-print(len(l_t_cloaked_t_gdf), 'expected 16') 
+# 1h 20 min
+df_l_to_csv(t_cloaked_95mcp_r200300, 't_cloaked_95mcp_r200300', 'cloaked_traj')
+df_l_to_csv(cloaked_pts_95mcp_r200300, 'cloaked_pts_95mcp_r200300', 'points_cloaked')
 
-for i in range(0, len(l_t_cloaked_t_gdf)):
-    print(i)
-    print(l_t_cloaked_t_gdf[i].cloaking_method.unique())
-# %%
-l_t_cloaked_t_gdf[0].head()
-#%%
-l_t_cloaked_t_gdf[4].head()
+#%% crashes VS code, not after restarting the kernel and no other cloaked trajectories in memory!
+%%time
+# 4 min 21s
+t_cloaked_95mcp_r400500, cloaked_pts_95mcp_r400500 = get_cloaked_siglevels(traj_gdf_nf_a_2193, mcp95_gdf, c_dist_stp_r10, range(400,501))
 
-#%% exporting list of lists
+#%%
+%%time
+# 1h 29 minutes
+df_l_to_csv(t_cloaked_95mcp_r400500, 't_cloaked_95mcp_r400500', 'cloaked_traj')
+df_l_to_csv(cloaked_pts_95mcp_r400500, 'cloaked_pts_95mcp_r400500', 'points_cloaked')
+
+
+
+
+
+#%% metrics
+
+
