@@ -1,4 +1,7 @@
-import c_RandomBuffer as crndm
+from importlib import reload
+reload(crndm)
+
+#import c_RandomBuffer as crndm
 import geopandas as gpd
 from shapely import Point
 import pandas as pd
@@ -7,13 +10,13 @@ import random
 
 
 
-def get_cloakedtraj(siglvl, stptsclstered_gdf,  tnf_gdf, clkingdist, mindisplcmnt):
+def get_cloakedtraj(siglvl, stptsclstered_gdf,  tnf_gdf, clkingdist, maxdisplcmnt, mindisplcmnt):
 
     # subset trajectories based on significance level
     t_sig = stptsclstered_gdf.loc[stptsclstered_gdf['rank'] <= siglvl].reset_index(drop=True)
 
     # get buffer for cloaking
-    cloakingarea= crndm.get_cloakingbuffer(t_sig, clkingdist, mindisplcmnt)
+    cloakingarea= crndm.get_cloakingbuffer(t_sig, clkingdist, maxdisplcmnt, mindisplcmnt)
 
     # point in polygon and cloaking
     t_cloaked_list = [] # empty list

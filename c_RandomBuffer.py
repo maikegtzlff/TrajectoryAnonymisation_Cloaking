@@ -9,11 +9,13 @@ import random
 # # Grant's final randpoint function
 # https://github.com/ptal-io/locationprivacy/blob/main/notebooks/Geomasking.ipynb
 # This function expects a Shapely Point geometry and Buffer radius as input.
+
 def randPoint(row):
     # maximum displacement = half the widest length of the mcp
     pt = row['geometry']
     maxdisplcmnt=row.length_ll_m/2
     mindisplcmnt = 0
+
     
     # Determine radius as the buffer multiplied by a random decimal value between 0 and 1
     r = (maxdisplcmnt-mindisplcmnt) * random.random() + mindisplcmnt    
@@ -32,6 +34,7 @@ def randPoint(row):
 
 # function for buffer based on displaced centroid
 def get_cloakingbuffer(gdf, cloakingdist): #, maxdisplcmnt, mindisplcmnt):
+
     # check crs, must be in m for random point generation and buffering
     print('input crs', gdf.crs)
     if gdf.crs != 'epsg:2193':
@@ -49,6 +52,7 @@ def get_cloakingbuffer(gdf, cloakingdist): #, maxdisplcmnt, mindisplcmnt):
     gdf['cloaking_geometry'] = gdf.geometry.buffer(cloakingdist)
     gdf.set_geometry('cloaking_geometry', inplace=True, crs='EPSG:2193')
     #gdf.to_crs(epsg=4326, inplace=True)
+
     print('output crs', gdf.crs)
     # add info on buffer distance to gdf
     gdf['cloaking_distance_m'] = cloakingdist

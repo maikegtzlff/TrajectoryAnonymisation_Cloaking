@@ -240,6 +240,7 @@ def get_rog_u(gdf: gpd.GeoDataFrame):
 
 
 
+
 #%% function to get total distance travelled and sampling interval by user
 def get_traj_descstats(gdf: gpd.GeoDataFrame, mcp_level, expected_crs): 
     # (0) check crs

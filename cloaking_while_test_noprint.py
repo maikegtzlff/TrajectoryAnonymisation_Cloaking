@@ -15,6 +15,8 @@ os.chdir('D:/DataProcessing/CloakingTrajectories/')
 # writing files to
 # "E:/DataProcessing/CloakingTrajectories'
 #%%
+
+
 # # Grant's final randpoint function
 # https://github.com/ptal-io/locationprivacy/blob/main/notebooks/Geomasking.ipynb
 # This function expects a Shapely Point geometry and Buffer radius as input.
@@ -380,6 +382,7 @@ print(mcp95_gdf.id.nunique()) # 828, lost some clusters because minimum number o
 # range(100, 151), sig 5 ==> 5min run time
 # range(200, 301), sig 5 ==> 1 min run time
 
+
 #%%time
 #t_cloaked_t_gdf_c100150_sig5_u500i_i51, t_ptscloaked_gdf_c100150_sig5_u500i_i51 = get_cloaked_traj_final(traj_gdf_nf_a_2193, mcp95_gdf, c_dist_stp_r10, 5, range(100, 151))
 ##print(t_ptscloaked_gdf_c100150_sig5_u500i_i51.head())
@@ -491,3 +494,5 @@ df_l_to_csv(cloaked_pts_95mcp_r400500, 'cloaked_pts_95mcp_r400500', 'points_cloa
 
 
 #%% metrics
+
+

@@ -11,6 +11,7 @@ from itertools import combinations
 
 import p_preprocessing as pping
 
+
 #%% function to get mcp
 def get_mcp(gdf, mcp_level):
 
@@ -27,6 +28,7 @@ def get_mcp(gdf, mcp_level):
     
     cluster_id = gdf.cluster_id.unique()[0] 
     #print(f'    getting MCP of significant location: {cluster_id}')
+
 
 
     # MCP is the convex hull of those cluster points closest to the centroid
@@ -48,7 +50,7 @@ def get_mcp(gdf, mcp_level):
 
     # get time spent within MCP
     mcp_duration = mcp_stp_points_gdf['duration_s'].sum()
-    
+
 
     # get convex hull for subset of points
     #mcp = mcp_stp_points_gdf.geometry.union_all().convex_hull
@@ -68,6 +70,7 @@ def get_mcp(gdf, mcp_level):
     if 'duration_s_aclkng' in mcp_stp_points_gdf.columns:
         mcp_duration_aclkng = mcp_stp_points_gdf['duration_s_aclkng'].sum()
         mcp_gdf[f'sum_time_aclkng_{mcp_level}MCP_sec'] = mcp_duration_aclkng
+
 
     
     # calculate area of mcp
