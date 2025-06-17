@@ -601,6 +601,7 @@ plt.show
 #%% figures combined
 #%%
 
+#%%
 import matplotlib.pyplot as plt
 import contextily as ctx
 from matplotlib_scalebar.scalebar import ScaleBar
@@ -609,26 +610,32 @@ import matplotlib.patheffects as path_effects
 
 fig, (ax1, ax2) = plt.subplots(1, 2, figsize=(20, 10))  # 2 columns, 1 row
 
+# === Compute unified bounds ===
+bounds1 = traj_collection_tc_lines_3857.total_bounds
+bounds2 = rank_clustered_stppts_3857.total_bounds
+offset = 250
+minx = min(bounds1[0], bounds2[0]) - offset
+maxx = max(bounds1[2], bounds2[2]) + offset
+miny = min(bounds1[1], bounds2[1]) - offset
+maxy = max(bounds1[3], bounds2[3]) + offset
+
 # === FIGURE A (ax1) ===
 traj_collection_tc_lines_3857.plot(ax=ax1, color='black', edgecolor='none', alpha=0.15, zorder=1, label='Trajectories')
 strava_stop_segments_3857.plot(ax=ax1, color='blue', edgecolor='none', alpha=0.7, zorder=2, label='Stop segments')
 strava_stop_points_3857.plot(ax=ax1, color='red', edgecolor='white', alpha=0.3, zorder=3, label='Stop points')
 
 ctx.add_basemap(ax1, source=ctx.providers.CartoDB.PositronNoLabels, attribution=False)
-bounds = traj_collection_tc_lines_3857.total_bounds
-offset = 250
-ax1.set_xlim(bounds[0] - offset, bounds[2] + offset)
-ax1.set_ylim(bounds[1] - offset, bounds[3] + offset)
+ax1.set_xlim(minx, maxx)
+ax1.set_ylim(miny, maxy)
+ax1.set_aspect('equal')
 
 ax1.grid(False)
 ax1.legend(loc='upper right', frameon=True, fontsize=14)
 ax1.add_artist(ScaleBar(1, location='lower right')) 
 ax1.set_xticks([]), ax1.set_yticks([])
 
-#inset_ax1 = inset_axes(ax1, width='40%', height='50%', loc='lower left')
 inset_ax1 = inset_axes(ax1, width='40%', height='50%', loc='lower left', 
                        bbox_to_anchor=(0.03, 0.03, 1, 1), bbox_transform=ax1.transAxes, borderpad=0)
-
 for spine in inset_ax1.spines.values():
     spine.set_edgecolor('black')  
 
@@ -640,8 +647,8 @@ inset_ax1.set_xlim(-15850, -15550)
 inset_ax1.set_ylim(6716650, 6717050)
 inset_ax1.text(0.035, 0.95, 'one stop segment', fontsize=18, weight='bold', 
     transform=inset_ax1.transAxes, path_effects=[path_effects.withStroke(linewidth=3, foreground='white')], ha='left', va='top')
-inset_ax1.text(0.05, 0.4, 'stop start\n16:45', fontsize=14, weight='normal', transform=inset_ax1.transAxes, ha='left', va='top')
-inset_ax1.text(0.4, 0.75, 'stop end\n16:53', fontsize=14, weight='normal', transform=inset_ax1.transAxes, ha='left', va='top')
+inset_ax1.text(0.05, 0.4, 'stop start\n16:45', fontsize=14, transform=inset_ax1.transAxes, ha='left', va='top')
+inset_ax1.text(0.4, 0.75, 'stop end\n16:53', fontsize=14, transform=inset_ax1.transAxes, ha='left', va='top')
 ctx.add_basemap(inset_ax1, source=ctx.providers.CartoDB.PositronNoLabels, attribution=False)
 inset_ax1.set_xticks([]), inset_ax1.set_yticks([])
 ax1.indicate_inset_zoom(inset_ax1, edgecolor='black', linewidth=1.5, alpha=1)
@@ -651,15 +658,12 @@ ax1.text(0.0125, 0.985, "A", fontsize=22, fontweight='bold', transform=ax1.trans
 
 # === FIGURE B (ax2) ===
 traj_collection_tc_lines_3857.plot(ax=ax2, color='black', edgecolor='none', alpha=0.15, zorder=1, label='Trajectories')
-#rank_clustered_stppts_3857.plot(ax=ax2, column='rank_c', cmap='Greens_r', edgecolor='white', alpha=1, zorder=4)
 rank_clustered_stppts_3857.plot(ax=ax2, column='rank_c', cmap='Greens_r', edgecolor='white', alpha=1, label='Cluster of stop points (ranked)', zorder=4)
-
 strava_stop_segments_3857[strava_stop_segments_3857['cluster'] == True].plot(
     ax=ax2, color='green', edgecolor='none', alpha=0.7, zorder=2, label='Clustered stop segments')
 strava_stop_segments_3857[strava_stop_segments_3857['cluster'] != True].plot(
     ax=ax2, color='blue', edgecolor='none', alpha=0.7, zorder=2, label='Other stop segments')
 
-# label clusters
 for x, y, label in zip(centroids_3857.geometry.x, centroids_3857.geometry.y, centroids_3857['rank'].astype(int)):
     text = ax2.text(x + 150, y + 3, label, fontsize=12, ha='right', color='green', fontweight='bold', zorder=5)
     text.set_path_effects([
@@ -668,15 +672,17 @@ for x, y, label in zip(centroids_3857.geometry.x, centroids_3857.geometry.y, cen
     ])
 
 ctx.add_basemap(ax2, source=ctx.providers.CartoDB.PositronNoLabels, attribution=False)
+ax2.set_xlim(minx, maxx)
+ax2.set_ylim(miny, maxy)
+ax2.set_aspect('equal')
+
 ax2.grid(False)
 ax2.legend(loc='upper left', frameon=True, fontsize=14)
 ax2.add_artist(ScaleBar(1, location='lower right')) 
 ax2.set_xticks([]), ax2.set_yticks([])
 
-#inset_ax2 = inset_axes(ax2, width='40%', height='50%', loc='lower left')
 inset_ax2 = inset_axes(ax2, width='40%', height='50%', loc='lower left', 
                        bbox_to_anchor=(0.03, 0.03, 1, 1), bbox_transform=ax2.transAxes, borderpad=0)
-
 for spine in inset_ax2.spines.values():
     spine.set_edgecolor('black')  
 
@@ -695,10 +701,10 @@ ax2.text(0.965, 0.985, "B", fontsize=22, fontweight='bold', transform=ax2.transA
 
 # === Save or show ===
 plt.tight_layout()
-
 plt.savefig(f'//tsclient/R/AdvancedCloaking/Figures/{output_folder_now}/{unix_timestamp}_combined_AB.svg', dpi=600, bbox_inches='tight')
 
 plt.show()
+
 
 
 
