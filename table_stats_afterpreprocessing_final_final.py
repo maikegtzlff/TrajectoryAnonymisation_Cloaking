@@ -1,13 +1,13 @@
 #%%
+import pandas as pd
 import geopandas as gpd
-#Bng = gpd.read_parquet("//tsclient/R/AdvancedCloaking/Beijing_control/geolife_clipped_preprocessed_final.parquet")
-Bng = gpd.read_parquet("//tsclient/R/AdvancedCloaking/data/Geolife_preprocessed/traj_gdf_nf_active_desc_stps_senpts_rmvd_length_rog_studyarea_final/traj_gdf_nf_active_desc_stps_senpts_rmvd_length_rog_studyarea_final.parquet")
-
-
-#%% number of users (99 Auckland, 90 Beijing, 93 Geolife)
-Bng.uid.nunique() # geolife, 98 -i.e., some user too many
-
 #%%
+#Bng = gpd.read_parquet("//tsclient/R/AdvancedCloaking/Beijing_control/geolife_clipped_preprocessed_final.parquet")
+#Geolife = gpd.read_parquet("//tsclient/R/AdvancedCloaking/data/Geolife_preprocessed/traj_gdf_nf_active_desc_stps_senpts_rmvd_length_rog_studyarea_final/traj_gdf_nf_active_desc_stps_senpts_rmvd_length_rog_studyarea_final.parquet")
+akl = gpd.read_parquet("//tsclient/R/AdvancedCloaking/data/UberMedia/traj_gdf_nf_active_desc_stps_senpts_rmvd.parquet")
+
+
+#%% to get Geolife filtered users
 from pathlib import Path
 
 folder_path = Path("D:/output_final/trajectories_noisefiltered/Geolife_all/traj_byUser")
@@ -22,12 +22,10 @@ Geolife = Bng[Bng['uid'].isin(ids)]
 
 import pandas as pd
 Bng = pd.DataFrame()
-#%%
-Geolife.uid.nunique() # geolife, 98 -i.e., some user too many
-#%%
-import pandas as pd
-Bng = pd.DataFrame()
 
+
+#%% number of users (99 Auckland, 90 Beijing, 93 Geolife)
+akl.uid.nunique() # geolife, 98 -i.e., some user too many
 
 #%% number of trajectories (26,895 Auckland, 10,369 Geolife)
 Geolife.tid.nunique()
@@ -203,26 +201,26 @@ from skmob.measures.individual import _radius_of_gyration_individual
 from tqdm import tqdm
 
 # Keep only needed columns and optimize types
-Geolife['year_month'] = Geolife['datetime_loc_tz'].dt.to_period('M').astype(str)
-Geolife['uid_yearmonth'] = Geolife['uid'].astype('str') + '_' + Geolife['year_month']
+akl['year_month'] = akl['datetime_loc_tz'].dt.to_period('M').astype(str)
+akl['uid_yearmonth'] = akl['uid'].astype('str') + '_' + akl['year_month']
 
-#%%
-df = Geolife[['uid_yearmonth', 'lat_4326', 'lng_4326', 'datetime_loc_tz']].copy()
-Geolife = pd.DataFrame()
-#%%
+df = akl[['uid', 'uid_yearmonth', 'lat_4326', 'lng_4326', 'datetime_loc_tz']].copy()
+akl = pd.DataFrame()
+
 df['lat_4326'] = df['lat_4326'].astype('float32')
 df['lng_4326'] = df['lng_4326'].astype('float32')
+df['uid'] = df['uid'].astype('category')
 df['uid_yearmonth'] = df['uid_yearmonth'].astype('category')
 df['datetime_loc_tz'] = pd.to_datetime(df['datetime_loc_tz']).dt.tz_localize(None)
 
 #%%
 # Group by user and compute RoG individually
 results = []
-for uid, group in tqdm(df.groupby('uid_yearmonth'), total=df['uid_yearmonth'].nunique()):
+for uid, group in tqdm(df.groupby('uid'), total=df['uid'].nunique()):
     if len(group) < 2:
         continue
     tdf = skmob.TrajDataFrame(group, latitude='lat_4326', longitude='lng_4326',
-                              datetime='datetime_loc_tz', user_id='uid_yearmonth')
+                              datetime='datetime_loc_tz', user_id='uid')
     try:
         rog = _radius_of_gyration_individual(tdf)
         results.append((uid, rog))  # <- store both UID and ROG
@@ -233,6 +231,7 @@ for uid, group in tqdm(df.groupby('uid_yearmonth'), total=df['uid_yearmonth'].nu
 rg_df = pd.DataFrame(results, columns=['uid', 'radius_of_gyration'])
 
 #%%
+print('overall rog')
 rg_df.radius_of_gyration.median()
 
 ##%% monthly RoG
