@@ -14,37 +14,40 @@ from shapely.geometry import MultiPoint
 
 def get_cluster(gdf, radius, min_points): # radius in km
     # control input fulfills requirements
-    # must be a gdf 
     # crs must be epsg 4326
-    # must have lat and lng columns
-    if isinstance(gdf, gpd.geodataframe.GeoDataFrame) and gdf.crs == 4326 and set(['lat','lng']).issubset(gdf.columns):
-        # clustering
-
-        matrix = gdf[['lat', 'lng']].to_numpy()
-
-        kms_per_radian = 6371.0088
-        epsilon = radius / kms_per_radian
-
-        db = DBSCAN(eps=epsilon, min_samples=min_points, algorithm='ball_tree', metric='haversine').fit(np.radians(matrix))
-        cluster_labels = db.labels_
-        num_clusters = len(set(cluster_labels))
-        n_noise_ = list(cluster_labels).count(-1)
-        clusters_DBSCAN = pd.Series([matrix[cluster_labels == n] for n in range(num_clusters)])
-        print('Number of clusters: {}'.format(num_clusters))
-        print('Estimated number of noise points: %d' % n_noise_)
-
-        # adding cluster labels to gdf
-        cluster_gdf = gdf
-        cluster_gdf['cluster'] = cluster_labels
-
-        # removing noisy clusters
-        cluster_gdf_nn = cluster_gdf[cluster_gdf.cluster != -1]
-
-
-        return(cluster_gdf_nn)
+    if gdf.crs is None:
+        raise ValueError("GeoDataFrame has no CRS defined.")
+    if gdf.crs.to_epsg() != 4326:
+        gdf = gdf.to_crs(4326)
     
-    else:
-        print('input gdf must be in epsg crs 4326, must have lat and lng columns')
+    # must have lat and lng columns
+    gdf["lat"] = gdf.geometry.y
+    gdf["lng"] = gdf.geometry.x
+    
+    # clustering
+    matrix = gdf[['lat', 'lng']].to_numpy()
+
+    kms_per_radian = 6371.0088
+    epsilon = radius / kms_per_radian
+
+    db = DBSCAN(eps=epsilon, min_samples=min_points, algorithm='ball_tree', metric='haversine').fit(np.radians(matrix))
+    cluster_labels = db.labels_
+    num_clusters = len(set(cluster_labels))
+    n_noise_ = list(cluster_labels).count(-1)
+    #clusters_DBSCAN = pd.Series([matrix[cluster_labels == n] for n in range(num_clusters)])
+    print('Number of clusters: {}'.format(num_clusters))
+    print('Estimated number of noise points: %d' % n_noise_)
+
+    # adding cluster labels to gdf
+    cluster_gdf = gdf
+    cluster_gdf['cluster'] = cluster_labels
+
+    # removing noisy clusters
+    cluster_gdf_nn = cluster_gdf[cluster_gdf.cluster != -1]
+
+
+    return(cluster_gdf_nn)
+
 
 
 
