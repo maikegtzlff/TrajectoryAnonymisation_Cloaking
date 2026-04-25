@@ -16,7 +16,7 @@ Currently, the utility of securely anonymised trajectory data remains low for mo
 
 ## License
 
-This project is licensed under the ... License - see 'LICENSE' for details.
+This project is licensed under the MIT License - see 'LICENSE' for details.
   
   
 ## Contact
